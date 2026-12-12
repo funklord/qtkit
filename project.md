@@ -112,6 +112,37 @@ full with hydra's test; qtkit's is written fresh, not taken from either.
 The three new parts were each removed in turn and the suite failed on
 every one.
 
+## The icon theme {#icon-theme}
+
+Status: settled 2026-12-12
+Decides: icon-theme
+
+`include/qtkit/icons.h`, and called by `qtkit_follow_desktop`, so every
+program making that call gets it. On TDE Qt names the theme `hicolor`,
+which carries no action icons, and every `QIcon::fromTheme` comes back
+null; with the theme kdeglobals names (`crystalsvg`) they draw
+(claude-guidelines' inbox, 2026-11-24, measured on Qt 6.8.2). Two copies
+were read in full: hydra's `src/theme.cpp` (`apply_icon_theme`) and hull's
+`gui/src/icons.cpp`.
+
+| Part | Taken from | Why, and what the other did |
+|---|---|---|
+| A theme is kept only if `document-open` then loads | both | present is not usable: Adwaita is installed nearly everywhere and draws no action icons; hydra probed `go-previous`, the skill names `document-open` |
+| The XDG data directories added to the search path first | both | a Qt with no platform theme does not search them all |
+| `/opt/trinity/share/icons` searched | hull | where TDE installs crystalsvg; hydra found it only through `XDG_DATA_DIRS` |
+| One reader for kdeglobals, GTK's files and lxqt.conf | hydra | kdeglobals read under `[Icons]` alone, where a bare `Theme=` elsewhere is the colours'; hull read kdeglobals only; lxqt.conf's `icon_theme` is new |
+| The running session's file first | qtkit's theme | the order the colours are read in; hydra read GTK's files before kdeglobals, so a stale GTK file beat the desktop running |
+| A `-dark` variant on a dark scheme, where installed | hydra | hull had none |
+| crystalsvg, breeze, oxygen after the named one | hull, hydra | crystalsvg is TDE's default; hydra's Adwaita and hicolor never pass the probe |
+| No name left behind when nothing draws | both | a name that draws nothing is believed by the next thing to ask |
+
+The suite builds its own themes, one with an action icon and one without;
+with the probe reduced to "a name is set" it fails.
+
+Measured on the holder's TDE: crystalsvg carries no `network-*` icon at
+all, so a tray asking for `network-wireless` still draws its own fallback
+there. The theme gives buttons and menus their icons, not a status icon.
+
 ## Next
 
 Status: open
@@ -123,6 +154,10 @@ From the survey of 2026-11-20, what is left and why:
   make one `QMessageBox::about` call with their own text; the one shared
   lesson, escaping the address in rich text, is a paragraph in
   `project-attribution`, not code. beerssh's licences page is its own.
+- **TDE's fonts, from the same kdeglobals** (claude-guidelines' inbox,
+  2026-11-24): `[General]` `font=` and `fixed=` are a size smaller than
+  what Qt gives a program there, and `QFont::fromString` reads them.
+  Not yet taken: no tree has written it, so it waits for two.
 - **The desktop's fixed font** is one call,
   `QFontDatabase::systemFont(QFontDatabase::FixedFont)`, named in
   `harmonization.md`; a wrapper would add nothing.

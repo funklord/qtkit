@@ -6,12 +6,15 @@
 // desktop never answers.
 
 #include "qtkit/flow_layout.h"
+#include "qtkit/icons.h"
 #include "qtkit/theme.h"
 
 #include <QApplication>
 #include <QDir>
 #include <QFile>
 #include <QHBoxLayout>
+#include <QIcon>
+#include <QImage>
 #include <QStyle>
 #include <QStyleHints>
 #include <QTemporaryDir>
@@ -245,6 +248,68 @@ void test_flow_matches_a_row()
 	check(same, "the same places as a row at the natural width");
 }
 
+void test_icon_theme_files()
+{
+	QTemporaryDir dir;
+	const QString kde = dir.path() + "/kdeglobals", gtk = dir.path() + "/settings.ini";
+	write(kde, "[General]\nTheme=dark-colours\n[Icons]\nTheme=crystalsvg\n");
+	check(qtkit_icon_theme_from({kde}) == "crystalsvg", "kdeglobals: [Icons] Theme");
+	write(kde, "[General]\nTheme=dark-colours\n");
+	check(qtkit_icon_theme_from({kde}).isEmpty(), "kdeglobals: another section's Theme is the colours'");
+	write(gtk, "[Settings]\ngtk-icon-theme-name=breeze-dark\n");
+	check(qtkit_icon_theme_from({kde, gtk}) == "breeze-dark", "GTK's settings.ini, read whole");
+	write(gtk, "gtk-icon-theme-name = \"Papirus\"\n");
+	check(qtkit_icon_theme_from({gtk}) == "Papirus", "a gtkrc's quoted name");
+	write(gtk, "[General]\nicon_theme=oxygen\n");
+	check(qtkit_icon_theme_from({gtk}) == "oxygen", "lxqt.conf's icon_theme");
+	write(kde, "[Icons]\nTheme=\n");
+	check(qtkit_icon_theme_from({kde}).isEmpty(), "an empty name names nothing");
+}
+
+// An icon theme on disk; with `draws`, it carries an action icon.
+void make_icon_theme(const QString &icons, const QString &name, bool draws)
+{
+	write(icons + "/" + name + "/index.theme",
+	      "[Icon Theme]\nName=x\nDirectories=16x16/actions\n\n"
+	      "[16x16/actions]\nSize=16\nType=Fixed\n");
+	if (!draws)
+		return;
+	QImage image(16, 16, QImage::Format_ARGB32);
+	image.fill(Qt::red);
+	QDir().mkpath(icons + "/" + name + "/16x16/actions");
+	check(image.save(icons + "/" + name + "/16x16/actions/document-open.png"), "an icon is written");
+}
+
+void test_icons_follow()
+{
+	desktop tde("TDE");
+	const QString icons = tde.root.path() + "/data/icons";
+	qputenv("XDG_DATA_DIRS", (tde.root.path() + "/data").toLocal8Bit());
+	make_icon_theme(icons, "kitpad", true);
+	make_icon_theme(icons, "kitpad-dark", true);
+	make_icon_theme(icons, "symbolic", false);
+	QIcon::setThemeName(QString());
+
+	write(tde.trinity(), "[Icons]\nTheme=symbolic\n");
+	check(qtkit_follow_desktop_icons() != "symbolic", "present is not usable: a theme with no action icon is passed over");
+	check(QIcon::themeSearchPaths().contains(icons), "the XDG data directories are searched");
+
+	QIcon::setThemeName(QString());
+	write(tde.trinity(), "[Icons]\nTheme=kitpad\n");
+	check(qtkit_follow_desktop_icons() == "kitpad", "the theme the desktop names, where it draws");
+	check(!QIcon::fromTheme("document-open").isNull(), "  and an action icon then draws");
+
+	write(tde.trinity(), "[Icons]\nTheme=symbolic\n");
+	check(qtkit_follow_desktop_icons() == "kitpad", "a theme that already draws is kept");
+
+	QIcon::setThemeName(QString());
+	write(tde.trinity(), "[Icons]\nTheme=kitpad\n");
+	check(qtkit_follow_desktop_icons(qtkit_scheme::dark) == "kitpad-dark", "a dark scheme takes the -dark variant");
+	QIcon::setThemeName(QString());
+	check(qtkit_follow_desktop_icons(qtkit_scheme::light) == "kitpad", "and a light one the plain");
+	qunsetenv("XDG_DATA_DIRS");
+}
+
 void test_choice_names()
 {
 	check(qtkit_choice_from_name(" Dark ") == qtkit_choice::dark, "a choice read leniently");
@@ -265,6 +330,8 @@ int main(int argc, char **argv)
 	test_portal_gate();
 	test_order();
 	test_theme_follows(application);
+	test_icon_theme_files();
+	test_icons_follow();
 	test_choice_names();
 	test_flow_layout();
 	test_flow_matches_a_row();

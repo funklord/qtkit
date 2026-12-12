@@ -1,6 +1,7 @@
 // theme.cpp -- see include/qtkit/theme.h.
 
 #include "qtkit/theme.h"
+#include "qtkit/icons.h"
 
 #include <QApplication>
 #include <QDir>
@@ -421,6 +422,10 @@ void qtkit_theme::apply(qtkit_scheme scheme)
 qtkit_theme *qtkit_follow_desktop(QApplication &application,
                                   const char *override_variable)
 {
-	return new qtkit_theme(application, qtkit_choice::system, override_variable);
+	qtkit_theme *theme = new qtkit_theme(application, qtkit_choice::system, override_variable);
+	// The icons with the colours: on TDE neither reaches a Qt program unless
+	// it reads what the desktop wrote down (icons.h).
+	qtkit_follow_desktop_icons(theme->applied());
+	return theme;
 }
 
