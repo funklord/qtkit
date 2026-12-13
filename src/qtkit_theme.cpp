@@ -1,7 +1,7 @@
-// theme.cpp -- see include/qtkit/theme.h.
+// qtkit_theme.cpp -- see include/qtkit/qtkit_theme.h.
 
-#include "qtkit/theme.h"
-#include "qtkit/icons.h"
+#include "qtkit/qtkit_theme.h"
+#include "qtkit/qtkit_icons.h"
 
 #include <QApplication>
 #include <QDir>
@@ -20,7 +20,7 @@
 #include <QDBusReply>
 #include <QDBusVariant>
 
-#include "portal_listener.h"
+#include "qtkit_portal_listener.h"
 #endif
 
 namespace {
@@ -424,7 +424,7 @@ qtkit_theme *qtkit_follow_desktop(QApplication &application,
 {
 	qtkit_theme *theme = new qtkit_theme(application, qtkit_choice::system, override_variable);
 	// The icons with the colours: on TDE neither reaches a Qt program unless
-	// it reads what the desktop wrote down (icons.h).
+	// it reads what the desktop wrote down (qtkit_icons.h).
 	qtkit_follow_desktop_icons(theme->applied());
 	return theme;
 }

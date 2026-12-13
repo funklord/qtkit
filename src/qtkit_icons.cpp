@@ -1,6 +1,6 @@
-// icons.cpp -- see include/qtkit/icons.h.
+// qtkit_icons.cpp -- see include/qtkit/qtkit_icons.h.
 
-#include "qtkit/icons.h"
+#include "qtkit/qtkit_icons.h"
 
 #include <QDir>
 #include <QFile>
@@ -116,8 +116,9 @@ QString qtkit_desktop_icon_theme()
 		                  config + QStringLiteral("/gtk-3.0/settings.ini"),
 		                  home + QStringLiteral("/.gtkrc-2.0") };
 
-	// The running session's files first, as theme.cpp reads the colours: an
-	// old file of another desktop installed beside it says nothing here.
+	// The running session's files first, as qtkit_theme.cpp reads the
+	// colours: an old file of another desktop installed beside it says
+	// nothing here.
 	const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toUpper();
 	QStringList session;
 	if (desktop.contains(QLatin1String("TDE")))

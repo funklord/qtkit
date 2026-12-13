@@ -7,6 +7,17 @@
 #
 # The portal is asked only where the consumer links QtDBus: say QT += dbus
 # BEFORE the include, or this sees no dbus and leaves the portal out.
+#
+# Include it AFTER the .pro's own `SOURCES = ...` and `HEADERS = ...`: an
+# assignment below the include replaces what this added, and the link then
+# fails on qtkit_follow_desktop (raidcfgd, 2026-11-24). `+=` is safe either
+# side.
+#
+# Every file listed here is named qtkit_*: qmake names an object, and moc
+# its output, by the file's base name in one directory, so a theme.cpp here
+# and a sibling's theme.cpp built one over the other and the link failed
+# (fuzzypickles with snurra.pri, 2026-11-23). `make test` builds a consumer
+# holding a sibling with every unprefixed name, and checks this list.
 
 QTKIT_ROOT = $$PWD
 
@@ -15,15 +26,15 @@ CONFIG += c++17
 INCLUDEPATH += $$QTKIT_ROOT/include
 contains(QT, dbus) {
 	DEFINES += QTKIT_HAVE_DBUS
-	HEADERS += $$QTKIT_ROOT/src/portal_listener.h
+	HEADERS += $$QTKIT_ROOT/src/qtkit_portal_listener.h
 }
 
 SOURCES += \
-	$$QTKIT_ROOT/src/flow_layout.cpp \
-	$$QTKIT_ROOT/src/icons.cpp \
-	$$QTKIT_ROOT/src/theme.cpp
+	$$QTKIT_ROOT/src/qtkit_flow_layout.cpp \
+	$$QTKIT_ROOT/src/qtkit_icons.cpp \
+	$$QTKIT_ROOT/src/qtkit_theme.cpp
 
 HEADERS += \
-	$$QTKIT_ROOT/include/qtkit/flow_layout.h \
-	$$QTKIT_ROOT/include/qtkit/icons.h \
-	$$QTKIT_ROOT/include/qtkit/theme.h
+	$$QTKIT_ROOT/include/qtkit/qtkit_flow_layout.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_icons.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_theme.h

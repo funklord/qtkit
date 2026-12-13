@@ -35,7 +35,9 @@ line in the program's `.pro`:
 
 The sources compile into the program with its own flags, as softkeys
 does, so its `--gc-sections` drops whatever it does not call. Without
-`QT += dbus` the portal is left out and the rest works.
+`QT += dbus` the portal is left out and the rest
+works. The include goes after the `.pro`'s own `SOURCES = ...`, which
+would otherwise replace what it added (raidcfgd, 2026-11-24).
 
 Then, after the `QApplication` exists and before the first window:
 
@@ -44,12 +46,39 @@ Then, after the `QApplication` exists and before the first window:
 or a `qtkit_theme` held by the program where it offers a System / Light
 / Dark choice.
 
+### Every file is named qtkit_* {#file-names}
+
+Status: settled 2026-12-13
+Decides: file-names
+
+qmake names an object, and moc its output, by the file's base name in one
+build directory. fuzzypickles took qtkit beside `snurra.pri` (2026-11-23):
+both listed a `src/theme.cpp`, one `theme.o` was built over the other, and
+the link failed. A header has the same fault through moc -- two
+`desktop_notifier.h` with `Q_OBJECT` both make `moc_desktop_notifier.cpp`,
+measured with qmake 6.8.2 -- and hydra, fuzzypickles and raidcfgd each
+have one. So every file `qtkit.pri` lists is `qtkit_*`, headers included:
+`#include "qtkit/qtkit_theme.h"`.
+
+`make test` holds it two ways: `test/sibling.py` refuses an unprefixed
+file in `qtkit.pri`, and builds and runs a consumer that also includes a
+sibling holding every one of qtkit's names less the prefix. Renaming
+`qtkit_theme.cpp` back made both fail -- the name check, and with it
+skipped, the link.
+
+`theme.h`, `flow_layout.h` and `icons.h` stay as one-line forwarding
+headers, so a consumer's include builds unchanged; they are not in
+`qtkit.pri`, so moc never reads them. They go once *Who uses it* says
+nobody includes them. `CONFIG += object_parallel_to_source`, the
+workaround fuzzypickles and raidcfgd carry, fixes the objects but not
+moc's output.
+
 ## The theme {#theme}
 
 Status: settled 2026-11-20
 Decides: dark-desktop-detection
 
-`include/qtkit/theme.h`. Whether the desktop is dark, qtkit's dark
+`include/qtkit/qtkit_theme.h`. Whether the desktop is dark, qtkit's dark
 palette, and following the desktop when it changes. The consult order is
 the one `qt-desktop-integration` settles -- the program's choice, an
 override variable, Qt's hint, the portal, the desktop's files, the
@@ -89,12 +118,18 @@ and then read the hint; whether they stick on a desktop whose platform
 theme honours the request (GTK's, Plasma's) is theirs to measure, and it
 is recorded here, not reported as a fault.
 
+**Mid is darker than the window**, as Qt's order has it in any palette.
+snurra drew a waveform's unplayed part in Mid expecting a lighter shade,
+and on qtkit's dark palette it all but vanished (snurra 1aaaa00, the
+consumer's own fix). The header says so, and the suite pins Mid below the
+window and Midlight above it.
+
 ## The flow layout {#flow-layout}
 
 Status: settled 2026-11-20
 Decides: flow-layout
 
-`include/qtkit/flow_layout.h`. A row of widgets that wraps to more rows
+`include/qtkit/qtkit_flow_layout.h`. A row of widgets that wraps to more rows
 when it will not fit, so a narrow window reflows buttons instead of
 cutting their labels. Both copies, hydra's and fuzzypickles', were read in
 full with hydra's test; qtkit's is written fresh, not taken from either.
@@ -117,7 +152,7 @@ every one.
 Status: settled 2026-12-12
 Decides: icon-theme
 
-`include/qtkit/icons.h`, and called by `qtkit_follow_desktop`, so every
+`include/qtkit/qtkit_icons.h`, and called by `qtkit_follow_desktop`, so every
 program making that call gets it. On TDE Qt names the theme `hicolor`,
 which carries no action icons, and every `QIcon::fromTheme` comes back
 null; with the theme kdeglobals names (`crystalsvg`) they draw
@@ -157,7 +192,9 @@ From the survey of 2026-11-20, what is left and why:
 - **TDE's fonts, from the same kdeglobals** (claude-guidelines' inbox,
   2026-11-24): `[General]` `font=` and `fixed=` are a size smaller than
   what Qt gives a program there, and `QFont::fromString` reads them.
-  Not yet taken: no tree has written it, so it waits for two.
+  raidcfgd asked for a shared home (2026-11-24) and made one
+  `systemFont` call rather than a copy, so still no tree has written it:
+  it waits for two.
 - **The desktop's fixed font** is one call,
   `QFontDatabase::systemFont(QFontDatabase::FixedFont)`, named in
   `harmonization.md`; a wrapper would add nothing.
@@ -172,9 +209,10 @@ candidates now, with the theme copies.
 Status: open
 Decides: qtkit-adoption
 
-On 2026-11-23: snurra (submodule, at `vendor/qtkit`) and netcfgd (a
-pinned copy at `gui/vendor/qtkit`, made while qtkit had no remote) take
-the theme. hydra, beerssh, fuzzypickles and situ still carry their own
-theme, and hydra and fuzzypickles their own flow layout; each was told
-by its inbox the same day, with the move to `qtkit/` at the root for
-the two under `vendor/`. qtkit's remote is `funklord/qtkit`.
+On 2026-12-13, read from each tree's gitlink: snurra, fuzzypickles and
+situ at `b0c44cc`, raidcfgd and hull at `4e10799`, netcfgd at `e6325af`,
+all as `qtkit/` at the root. raidcfgd takes the theme (its 29b6da4) and
+netcfgd the flow layout as well (its 5b58fc37). hydra and beerssh carry
+their own theme still. An include of an old header name still builds
+(*Every file is named*, above). qtkit's remote is
+`funklord/qtkit`.

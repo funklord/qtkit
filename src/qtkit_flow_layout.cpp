@@ -1,6 +1,6 @@
-// flow_layout.cpp -- see include/qtkit/flow_layout.h.
+// qtkit_flow_layout.cpp -- see include/qtkit/qtkit_flow_layout.h.
 
-#include "qtkit/flow_layout.h"
+#include "qtkit/qtkit_flow_layout.h"
 
 #include <QStyle>
 #include <QWidget>

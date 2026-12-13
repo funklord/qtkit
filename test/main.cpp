@@ -5,9 +5,9 @@
 // the files it writes -- in a directory of its own, so the machine's real
 // desktop never answers.
 
-#include "qtkit/flow_layout.h"
-#include "qtkit/icons.h"
-#include "qtkit/theme.h"
+#include "qtkit/qtkit_flow_layout.h"
+#include "qtkit/qtkit_icons.h"
+#include "qtkit/qtkit_theme.h"
 
 #include <QApplication>
 #include <QDir>
@@ -143,6 +143,11 @@ void test_theme_follows(QApplication &application)
 	check(application.palette().color(QPalette::Mid).lightness() <
 	          application.palette().color(QPalette::WindowText).lightness(),
 	      "the shading roles are dark too");
+	check(application.palette().color(QPalette::Mid).lightness() <
+	              application.palette().color(QPalette::Window).lightness() &&
+	          application.palette().color(QPalette::Midlight).lightness() >
+	              application.palette().color(QPalette::Window).lightness(),
+	      "Mid below the window and Midlight above it, as the header says");
 
 	theme.reapply();
 	check(notices == 0, "nothing changed, nothing re-applied");

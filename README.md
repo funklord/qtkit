@@ -45,7 +45,10 @@ As a submodule, and one line in the program's `.pro`:
     QT += dbus                      # optional: the portal, and its signal
     include(qtkit/qtkit.pri)
 
-then, after the `QApplication` exists:
+after the `.pro`'s own `SOURCES =` line; then, after the `QApplication`
+exists:
+
+    #include "qtkit/qtkit_theme.h"
 
     qtkit_follow_desktop(application);
 

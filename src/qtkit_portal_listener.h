@@ -1,11 +1,11 @@
-// portal_listener.h -- the portal's change signal, for qtkit_theme. Private
-// to src/: a slot taking QDBusVariant cannot sit in the public header, which
-// must not need QtDBus.
+// qtkit_portal_listener.h -- the portal's change signal, for qtkit_theme.
+// Private to src/: a slot taking QDBusVariant cannot sit in the public
+// header, which must not need QtDBus.
 
 #ifndef QTKIT_PORTAL_LISTENER_H
 #define QTKIT_PORTAL_LISTENER_H
 
-#include "qtkit/theme.h"
+#include "qtkit/qtkit_theme.h"
 
 #include <QDBusConnection>
 #include <QDBusVariant>
