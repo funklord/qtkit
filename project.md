@@ -35,7 +35,7 @@ line in the program's `.pro`:
 
 The sources compile into the program with its own flags, as softkeys
 does, so its `--gc-sections` drops whatever it does not call. Without
-`QT += dbus` the portal is left out and the rest
+`QT += dbus` the portal and the notifier's bus are left out and the rest
 works. The include goes after the `.pro`'s own `SOURCES = ...`, which
 would otherwise replace what it added (raidcfgd, 2026-11-24).
 
@@ -178,6 +178,39 @@ Measured on the holder's TDE: crystalsvg carries no `network-*` icon at
 all, so a tray asking for `network-wireless` still draws its own fallback
 there. The theme gives buttons and menus their icons, not a status icon.
 
+## The desktop notifier {#desktop-notifier}
+
+Status: settled 2026-12-13
+Decides: desktop-notifier
+
+`include/qtkit/qtkit_desktop_notifier.h`. A notification of the
+program's own through `org.freedesktop.Notifications`, one per key,
+replaced rather than stacked. Three copies were read in full: hydra's
+`src/desktop_notifier`, fuzzypickles' `gui/src/desktop_notifier`
+(modelled on hydra's; fuzzypickles' inbox, 2026-12-05), and raidcfgd's
+`src/desktop_notifier`, written apart from both and wrapped round its
+alerts.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| One notification per key, replaces_id from the last reply | hydra, fuzzypickles | raidcfgd sends 0 every time; its alerts are batches |
+| Asynchronous calls only | all three | a wedged server costs an error reply, not a frozen window |
+| Nothing asked with no bus address | all three | `sessionBus()` autolaunches a daemon nothing reaps |
+| Caller's actions, app name and desktop entry at construction, `withdraw(key)` | fuzzypickles | hydra hard-coded all three and had only `withdraw_all` |
+| `act()` and `asked`, for a suite with no server | fuzzypickles | |
+| Category hint, `live()`, `withdraw_all()` | hydra | |
+| The body escaped only for a server with `body-markup` | raidcfgd | hydra and fuzzypickles always escaped, so a plain-text server showed `&lt;` |
+| Urgency as a byte | raidcfgd | an int goes as `i`, which some servers read as none |
+| A bus of the caller's choosing; the suite's private dbus-daemon and fake server | raidcfgd | the other two could not test a call at all |
+| A show for a key whose last call is unanswered waits for that answer | new | all three sent at once, replacing nothing, so two quick shows stacked |
+
+Actions are sent whatever the server says: the specification lets a
+client send them to a server without `actions`, which then shows none.
+raidcfgd withholds them there; nothing measured says a server refuses.
+
+The new part and the markup rule were each broken in turn and the suite
+failed on both.
+
 ## Next
 
 Status: open
@@ -204,6 +237,51 @@ session next touches the code it replaces; qtkit does not edit them.
 hydra's `flow_layout` and fuzzypickles' `fzp_flow_layout` are the
 candidates now, with the theme copies.
 
+### Written twice, not yet taken {#candidates}
+
+Status: open
+Decides: qtkit-candidates
+
+Reported 2026-12-11 by netcfgd and 2026-12-12 by fuzznet. Each is
+written in two trees or more, which earns a look, not a move; what holds
+each back:
+
+- **Android's bars over the window** (fuzzypickles `android_insets`,
+  bbq-predictor `apply_safe_area`, netcfgd `ClearOfBars.java` with
+  `layout.cpp`) and **Back taken from Qt** (bbq-predictor `BackKey.java`,
+  netcfgd `one_back.cpp`). Both are half Java in the consumer's own
+  package (`se.vibes.netcfgd`), and qtkit has no Android build: taking
+  them means `qtkit.pri` adding Java to `ANDROID_PACKAGE_SOURCE_DIR` it
+  does not own, and a hull phone in qtkit's suite, since the faults show
+  only on a device (netcfgd's freeze: 5 of 24 cold starts). Worth doing
+  as its own piece of work, with the android-build skill, not in passing.
+- **Popups under TalkBack** (fuzzypickles `in_window.h`; fuzznet
+  `combo.h`, `menu_exec.h`, `press_again.h`). Every user it reaches uses
+  a screen reader, so it matters most of these; but the copies answer
+  differently, and only an emulator running TalkBack can say which
+  answer holds. Android again.
+- **Touch sizing** (fuzzypickles' `touch_style` QProxyStyle, beerssh's
+  per-widget 48 dp floor, fuzznet's per-view lists). fuzznet calls the
+  proxy style the general one; beerssh chose otherwise, and why has not
+  been read. The best of three needs that read first.
+- **A notice line in place of a message box** (fuzzypickles
+  `notice_bar`, fuzznet `notice_line.h`), **a reader's place kept
+  across a refresh** (fuzzypickles `keep_scroll.h`, fuzznet
+  `keep_place.h` -- not the same thing: a scroll offset against a
+  chosen row's key), **a long press opening a menu** (beerssh
+  `long_press.h`, fuzznet's conversation view, inline), and **the flow
+  layout's third copy** (fuzznet's `flow_row`). Each has one writer in
+  fuzznet, which does not vendor qtkit: a library taking qtkit puts it
+  in fuzzypickles and snurra through fuzznet's views, and under *the
+  leaf decides* fuzznet would keep its own submodule and take qtkit's
+  directory from outside. Whether it does is fuzznet's decision; until
+  then a qtkit copy serves fuzzypickles and beerssh alone.
+- **Colour emoji in ordinary text**: fuzznet measured the application
+  font form (`{QFontInfo(app.font()).family(), "Noto Color Emoji"}`) and
+  beerssh wrote a per-cell face finder for its terminal. Two halves of
+  different problems, and the application-font form is written nowhere
+  yet: it waits for a tree to write it.
+
 ## Who uses it
 
 Status: open
@@ -214,5 +292,7 @@ situ at `b0c44cc`, raidcfgd and hull at `4e10799`, netcfgd at `e6325af`,
 all as `qtkit/` at the root. raidcfgd takes the theme (its 29b6da4) and
 netcfgd the flow layout as well (its 5b58fc37). hydra and beerssh carry
 their own theme still. An include of an old header name still builds
-(*Every file is named*, above). qtkit's remote is
+(*Every file is named*, above); hydra,
+fuzzypickles and raidcfgd each carry a notifier qtkit now has, and
+were told by their inboxes on 2026-12-13. qtkit's remote is
 `funklord/qtkit`.

@@ -26,6 +26,12 @@ labels are cut, and keeps any dialog holding it at least as wide as all of
 them together; this one wraps, gives the window the height the wrap needs,
 and on a wide window lays out exactly as the plain row would.
 
+**Its desktop notifier** puts up the program's own notification --
+an alarm, new messages -- and replaces it rather than stacking another
+when the same thing happens again. It never waits on the notification
+server, so a server that has hung cannot freeze the window, and asks
+nothing where no session bus is named.
+
 How it differs from what programs do without it:
 
 - **Qt alone** follows the desktop only where a platform theme connects
@@ -42,7 +48,7 @@ How it differs from what programs do without it:
 
 As a submodule, and one line in the program's `.pro`:
 
-    QT += dbus                      # optional: the portal, and its signal
+    QT += dbus                      # optional: the portal and the notifier
     include(qtkit/qtkit.pri)
 
 after the `.pro`'s own `SOURCES =` line; then, after the `QApplication`

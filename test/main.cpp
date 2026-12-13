@@ -5,11 +5,21 @@
 // the files it writes -- in a directory of its own, so the machine's real
 // desktop never answers.
 
+#include "qtkit/qtkit_desktop_notifier.h"
 #include "qtkit/qtkit_flow_layout.h"
 #include "qtkit/qtkit_icons.h"
 #include "qtkit/qtkit_theme.h"
 
 #include <QApplication>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusVirtualObject>
+#include <QElapsedTimer>
+#include <QEventLoop>
+#include <QProcess>
+#include <QTimer>
+#include <QVariantMap>
 #include <QDir>
 #include <QFile>
 #include <QHBoxLayout>
@@ -20,7 +30,11 @@
 #include <QTemporaryDir>
 #include <QWidget>
 
+#include <csignal>
 #include <cstdio>
+#include <functional>
+#include <utility>
+#include <sys/prctl.h>
 
 namespace {
 
@@ -315,6 +329,297 @@ void test_icons_follow()
 	qunsetenv("XDG_DATA_DIRS");
 }
 
+// Spin the event loop until `done` holds or `ms` have passed: QtDBus
+// delivers calls and replies through it.
+bool wait_until(const std::function<bool()> &done, int ms = 5000)
+{
+	QElapsedTimer clock;
+	clock.start();
+	while (!done() && clock.elapsed() < ms) {
+		QEventLoop loop;
+		QTimer::singleShot(10, &loop, &QEventLoop::quit);
+		loop.exec();
+	}
+	return done();
+}
+
+// A bus of the suite's own, from raidcfgd's test_notifier: the session bus
+// is somebody's desktop. What stops it: SIGTERM from the destructor, and
+// PR_SET_PDEATHSIG for a suite that ends any other way. Its socket is in a
+// temporary directory removed with it.
+struct private_bus {
+	QTemporaryDir dir;
+	QProcess daemon;
+	QString address;
+
+	bool start()
+	{
+		if (!dir.isValid())
+			return false;
+		const QString config = dir.filePath(QStringLiteral("bus.conf"));
+		QFile file(config);
+		if (!file.open(QIODevice::WriteOnly))
+			return false;
+		file.write(QStringLiteral(
+		               "<!DOCTYPE busconfig PUBLIC \"-//freedesktop//DTD D-Bus Bus "
+		               "Configuration 1.0//EN\" \"http://www.freedesktop.org/standards/"
+		               "dbus/1.0/busconfig.dtd\">\n<busconfig><type>session</type>"
+		               "<listen>unix:dir=%1</listen><auth>EXTERNAL</auth>"
+		               "<policy context=\"default\"><allow send_destination=\"*\"/>"
+		               "<allow receive_sender=\"*\"/>"
+		               "<allow own=\"*\"/></policy></busconfig>\n")
+		               .arg(dir.path())
+		               .toUtf8());
+		file.close();
+		daemon.setChildProcessModifier([] { prctl(PR_SET_PDEATHSIG, SIGTERM); });
+		daemon.setProcessChannelMode(QProcess::ForwardedErrorChannel);
+		daemon.start(QStringLiteral("dbus-daemon"),
+		             { QStringLiteral("--config-file=") + config, QStringLiteral("--nofork"),
+		               QStringLiteral("--print-address") });
+		if (!daemon.waitForStarted(5000))
+			return false;
+		QElapsedTimer clock;
+		clock.start();
+		while (!daemon.canReadLine() && clock.elapsed() < 5000)
+			daemon.waitForReadyRead(200);
+		address = QString::fromLatin1(daemon.readLine()).trimmed();
+		return !address.isEmpty();
+	}
+
+	~private_bus()
+	{
+		if (daemon.state() == QProcess::NotRunning)
+			return;
+		daemon.terminate();
+		if (!daemon.waitForFinished(3000)) {
+			daemon.kill();
+			daemon.waitForFinished(3000);
+		}
+	}
+};
+
+// The notification server, faked: every call kept as it arrived, read off
+// the message so the wire's types are what is checked.
+struct fake_server : QDBusVirtualObject {
+	struct call {
+		QString member;
+		QVariantList arguments;
+	};
+	QStringList capabilities;
+	QList<call> received;
+	uint next_id = 40;
+	// Replies held back, to put a second show behind an unanswered first.
+	bool hold = false;
+	QList<QDBusMessage> held;
+	QDBusConnection *connection = nullptr;
+
+	QString introspect(const QString &) const override { return QString(); }
+
+	bool handleMessage(const QDBusMessage &message, const QDBusConnection &bus) override
+	{
+		if (message.type() != QDBusMessage::MethodCallMessage)
+			return false;
+		received.append({ message.member(), message.arguments() });
+		if (message.member() == QLatin1String("GetCapabilities")) {
+			bus.send(message.createReply(QVariant(capabilities)));
+		} else if (message.member() == QLatin1String("Notify")) {
+			const uint replaces = message.arguments().value(1).toUInt();
+			const QDBusMessage reply =
+			    message.createReply(QVariant::fromValue<uint>(replaces ? replaces : ++next_id));
+			if (hold)
+				held.append(reply);
+			else
+				bus.send(reply);
+		} else {
+			bus.send(message.createReply());
+		}
+		return true;
+	}
+
+	int count(const char *member) const
+	{
+		int n = 0;
+		for (const call &c : received)
+			n += c.member == QLatin1String(member);
+		return n;
+	}
+
+	const call *last(const char *member) const
+	{
+		for (int i = int(received.size()) - 1; i >= 0; --i)
+			if (received.at(i).member == QLatin1String(member))
+				return &received.at(i);
+		return nullptr;
+	}
+};
+
+void test_notifier_without_bus()
+{
+	qputenv("DBUS_SESSION_BUS_ADDRESS", "");
+	qtkit_desktop_notifier notifier(QStringLiteral("Test"), QStringLiteral("se.vibes.test"));
+	QStringList asked;
+	QObject::connect(&notifier, &qtkit_desktop_notifier::asked,
+	                 [&](const QString &key, const QString &summary, const QStringList &) {
+		asked << key + QLatin1Char('=') + summary;
+	});
+	QStringList acted;
+	QObject::connect(&notifier, &qtkit_desktop_notifier::acted,
+	                 [&](const QString &key, const QString &action) {
+		acted << key + QLatin1Char('=') + action;
+	});
+	notifier.show(QStringLiteral("alarm"), QStringLiteral("Wake"), QStringLiteral("now"),
+	              { QStringLiteral("default"), QStringLiteral("Open") });
+	notifier.act(QStringLiteral("alarm"), QStringLiteral("default"));
+	check(!notifier.on_bus(), "notifier: no bus named, none asked");
+	check(asked == QStringList{ QStringLiteral("alarm=Wake") },
+	      "notifier: a show with no bus is still observed");
+	check(acted == QStringList{ QStringLiteral("alarm=default") },
+	      "notifier: act() is driven without a server");
+	check(notifier.live() == 0, "notifier: nothing is up with no bus");
+}
+
+void test_notifier_on_a_bus()
+{
+	private_bus bus;
+	if (!bus.start()) {
+		std::printf("note: no private dbus-daemon could start; the notifier's "
+		            "calls went unchecked\n");
+		return;
+	}
+	const QString service = QStringLiteral("org.freedesktop.Notifications");
+	QDBusConnection server_side =
+	    QDBusConnection::connectToBus(bus.address, QStringLiteral("qtkit-test-server"));
+	fake_server fake;
+	fake.capabilities = { QStringLiteral("actions"), QStringLiteral("body") };
+	check(server_side.registerService(service) &&
+	          server_side.registerVirtualObject(QStringLiteral("/org/freedesktop/Notifications"),
+	                                            &fake),
+	      "notifier: the fake server takes the name on a private bus");
+
+	{
+		qtkit_desktop_notifier notifier(QStringLiteral("Test"), QStringLiteral("se.vibes.test"),
+		                                bus.address);
+		QStringList acted;
+		QObject::connect(&notifier, &qtkit_desktop_notifier::acted,
+		                 [&](const QString &key, const QString &action) {
+			acted << key + QLatin1Char('=') + action;
+		});
+		check(notifier.on_bus(), "notifier: on the bus it was given");
+
+		qtkit_notification first;
+		first.summary = QStringLiteral("Anna");
+		first.body = QStringLiteral("a < b & c");
+		first.actions = QStringList{ QStringLiteral("default"), QStringLiteral("Open") };
+		first.category = QStringLiteral("im.received");
+		first.urgency = 2;
+		notifier.show(QStringLiteral("anna"), first);
+		check(wait_until([&] { return notifier.live() == 1; }), "notifier: one is up");
+		check(notifier.capabilities_known() &&
+		          fake.received.value(0).member == QLatin1String("GetCapabilities"),
+		      "notifier: the capabilities are asked before the first Notify");
+		const fake_server::call *call = fake.last("Notify");
+		const QVariantList a = call ? call->arguments : QVariantList();
+		check(a.size() == 8, "notifier: Notify has its eight arguments");
+		if (a.size() == 8) {
+			const QVariantMap hints = qdbus_cast<QVariantMap>(a.at(6));
+			check(a.at(0).toString() == QLatin1String("Test") && a.at(1).toUInt() == 0 &&
+			          a.at(2).toString() == QLatin1String("se.vibes.test") &&
+			          a.at(3).toString() == QLatin1String("Anna"),
+			      "notifier: app name, nothing replaced, icon and summary");
+			check(a.at(4).toString() == QLatin1String("a < b & c"),
+			      "notifier: the body unescaped for a server without body-markup");
+			check(qdbus_cast<QStringList>(a.at(5)) == first.actions,
+			      "notifier: the caller's actions");
+			check(hints.value(QStringLiteral("desktop-entry")).toString() ==
+			              QLatin1String("se.vibes.test") &&
+			          hints.value(QStringLiteral("category")).toString() ==
+			              QLatin1String("im.received"),
+			      "notifier: the desktop entry and the category as hints");
+			check(hints.value(QStringLiteral("urgency")).userType() == QMetaType::UChar &&
+			          hints.value(QStringLiteral("urgency")).toInt() == 2,
+			      "notifier: urgency as the byte the specification names");
+			check(a.at(7).toInt() == -1, "notifier: the server's own timeout");
+		}
+
+		// The same key again replaces the one up.
+		notifier.show(QStringLiteral("anna"), QStringLiteral("Anna"), QStringLiteral("two"));
+		check(wait_until([&] { return fake.count("Notify") == 2; }) &&
+		          fake.last("Notify")->arguments.value(1).toUInt() == 41,
+		      "notifier: a second show for a key replaces the first");
+
+		// Two shows before the first is answered: the second waits for the id.
+		fake.hold = true;
+		notifier.show(QStringLiteral("bo"), QStringLiteral("Bo"), QStringLiteral("one"));
+		notifier.show(QStringLiteral("bo"), QStringLiteral("Bo"), QStringLiteral("two"));
+		wait_until([&] { return fake.held.size() == 1; });
+		wait_until([] { return false; }, 100);
+		check(fake.count("Notify") == 3, "notifier: the second show waits for the first");
+		fake.hold = false;
+		for (const QDBusMessage &reply : std::exchange(fake.held, {}))
+			server_side.send(reply);
+		check(wait_until([&] { return fake.count("Notify") == 4; }) &&
+		          fake.last("Notify")->arguments.value(1).toUInt() == 42 &&
+		          fake.last("Notify")->arguments.value(4).toString() == QLatin1String("two"),
+		      "notifier: and then replaces it, not stacked beside it");
+		check(wait_until([&] { return notifier.live() == 2; }), "notifier: two keys, two up");
+
+		// Signals are broadcast: only this object's ids act.
+		auto signal = [&](const char *member, const QVariantList &arguments) {
+			QDBusMessage message = QDBusMessage::createSignal(
+			    QStringLiteral("/org/freedesktop/Notifications"), service,
+			    QString::fromLatin1(member));
+			message.setArguments(arguments);
+			server_side.send(message);
+		};
+		signal("ActionInvoked", { QVariant::fromValue<uint>(99), QStringLiteral("default") });
+		signal("ActionInvoked", { QVariant::fromValue<uint>(41), QStringLiteral("default") });
+		check(wait_until([&] { return !acted.isEmpty(); }) &&
+		          acted == QStringList{ QStringLiteral("anna=default") },
+		      "notifier: an action on our id acts, another's is ignored");
+		signal("NotificationClosed", { QVariant::fromValue<uint>(42), QVariant::fromValue<uint>(2) });
+		check(wait_until([&] { return notifier.live() == 1; }),
+		      "notifier: one the server closed is no longer up");
+
+		notifier.withdraw(QStringLiteral("anna"));
+		check(wait_until([&] { return fake.count("CloseNotification") == 1; }) &&
+		          fake.last("CloseNotification")->arguments.value(0).toUInt() == 41 &&
+		          notifier.live() == 0,
+		      "notifier: withdraw closes the key's notification");
+	}
+
+	{
+		fake.capabilities << QStringLiteral("body-markup");
+		qtkit_desktop_notifier notifier(QStringLiteral("Test"), QString(), bus.address);
+		notifier.show(QStringLiteral("k"), QStringLiteral("s"), QStringLiteral("a < b"));
+		check(wait_until([&] { return notifier.live() == 1; }) &&
+		          fake.last("Notify")->arguments.value(4).toString() == QLatin1String("a &lt; b"),
+		      "notifier: the body escaped for a server that reads markup");
+		notifier.show(QStringLiteral("j"), QStringLiteral("s"), QStringLiteral("b"));
+		wait_until([&] { return notifier.live() == 2; });
+		const int closes = fake.count("CloseNotification");
+		notifier.withdraw_all();
+		check(wait_until([&] { return fake.count("CloseNotification") == closes + 2; }) &&
+		          notifier.live() == 0,
+		      "notifier: withdraw_all closes every one");
+	}
+
+	{
+		// Nobody owns the name: refused through the event loop, not waited on.
+		server_side.unregisterService(service);
+		qtkit_desktop_notifier notifier(QStringLiteral("Test"), QString(), bus.address);
+		QString why;
+		QObject::connect(&notifier, &qtkit_desktop_notifier::refused,
+		                 [&](const QString &, const QString &said) { why = said; });
+		QElapsedTimer clock;
+		clock.start();
+		notifier.show(QStringLiteral("k"), QStringLiteral("s"), QStringLiteral("b"));
+		check(clock.elapsed() < 1000, "notifier: show returns at once with no server");
+		check(wait_until([&] { return !why.isEmpty(); }) && notifier.live() == 0,
+		      "notifier: with no server the show is refused, and says why");
+	}
+	QDBusConnection::disconnectFromBus(QStringLiteral("qtkit-test-server"));
+}
+
 void test_choice_names()
 {
 	check(qtkit_choice_from_name(" Dark ") == qtkit_choice::dark, "a choice read leniently");
@@ -340,6 +645,8 @@ int main(int argc, char **argv)
 	test_choice_names();
 	test_flow_layout();
 	test_flow_matches_a_row();
+	test_notifier_without_bus();
+	test_notifier_on_a_bus();
 	std::printf("%d check(s), %d failure(s)\n", checks, failures);
 	return failures == 0 && checks > 0 ? 0 : 1;
 }

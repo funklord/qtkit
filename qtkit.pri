@@ -5,8 +5,9 @@
 # its own flags and its own Qt anyway, and its --gc-sections drops whatever
 # of qtkit it does not call.
 #
-# The portal is asked only where the consumer links QtDBus: say QT += dbus
-# BEFORE the include, or this sees no dbus and leaves the portal out.
+# The portal and the desktop notifier ask the bus only where the consumer
+# links QtDBus: say QT += dbus BEFORE the include, or this sees no dbus and
+# leaves them out.
 #
 # Include it AFTER the .pro's own `SOURCES = ...` and `HEADERS = ...`: an
 # assignment below the include replaces what this added, and the link then
@@ -30,11 +31,13 @@ contains(QT, dbus) {
 }
 
 SOURCES += \
+	$$QTKIT_ROOT/src/qtkit_desktop_notifier.cpp \
 	$$QTKIT_ROOT/src/qtkit_flow_layout.cpp \
 	$$QTKIT_ROOT/src/qtkit_icons.cpp \
 	$$QTKIT_ROOT/src/qtkit_theme.cpp
 
 HEADERS += \
+	$$QTKIT_ROOT/include/qtkit/qtkit_desktop_notifier.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_flow_layout.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_icons.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_theme.h

@@ -71,11 +71,14 @@ def main():
 	      # The old names, kept as forwarding headers, still build.
 	      '#include "qtkit/flow_layout.h"\n#include "qtkit/icons.h"\n'
 	      '#include "qtkit/theme.h"\n'
+	      '#include "qtkit/qtkit_desktop_notifier.h"\n'
 	      "#include <QByteArray>\n#include <QColor>\n#include <cstdio>\n"
 	      "int main()\n{\n\tbool ok = true;\n" + checks +
 	      "\tok = ok && qtkit_scheme_of(QColor(Qt::black), QColor(Qt::white)) == qtkit_scheme::dark;\n"
 	      "\tok = ok && qtkit_theme::staticMetaObject.className() == QByteArray(\"qtkit_theme\");\n"
 	      "\tok = ok && qtkit_flow_layout::staticMetaObject.className() == QByteArray(\"qtkit_flow_layout\");\n"
+	      "\tok = ok && qtkit_desktop_notifier::staticMetaObject.className() =="
+	      " QByteArray(\"qtkit_desktop_notifier\");\n"
 	      "\tstd::printf(\"%%s: qtkit and a sibling holding %d of its names, in one program\\n\",\n"
 	      "\t            ok ? \"ok\" : \"FAILED\");\n"
 	      "\treturn ok ? 0 : 1;\n}\n" % len(names))
