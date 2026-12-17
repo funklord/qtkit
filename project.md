@@ -584,23 +584,23 @@ From the survey of 2026-11-20, what is left and why:
   raidcfgd asked for a shared home (2026-11-24) and made one
   `systemFont` call rather than a copy, so still no tree has written it:
   it waits for two.
-- **The desktop's fixed font** is one call,
-  `QFontDatabase::systemFont(QFontDatabase::FixedFont)`, named in
-  `harmonization.md`; a wrapper would add nothing.
+- **The pieces for a phone have run on none from here**: fingers, Back, the
+  sheet and a finger's sizes are held by the suite with made touches and
+  keys, and compile for Android. Each came from a tree that had tried its
+  own there. The trees were asked on 2026-12-17 to look on an emulator as
+  they take one and to write back, TalkBack with the sheet above all.
 
 Moving a program onto qtkit is that program's own work, done when its
 session next touches the code it replaces; qtkit does not edit them.
 hydra's `flow_layout` and fuzzypickles' `fzp_flow_layout` are the
 candidates now, with the theme copies.
 
-### Written twice, not yet taken {#candidates}
+### Not yet taken {#candidates}
 
 Status: open
 Decides: qtkit-candidates
 
-Reported 2026-12-11 by netcfgd and 2026-12-12 by fuzznet. Each is
-written in two trees or more, which earns a look, not a move; what holds
-each back:
+Reported by the trees since 2026-12-11. What holds each back:
 
 - **Android's bars over the window** (fuzzypickles `android_insets`,
   bbq-predictor `apply_safe_area`, netcfgd `ClearOfBars.java` with
