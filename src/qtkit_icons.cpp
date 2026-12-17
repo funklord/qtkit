@@ -159,5 +159,8 @@ QString qtkit_follow_desktop_icons(qtkit_scheme scheme)
 	// A name that draws nothing is worse than none: the next thing to ask
 	// themeName() would believe it.
 	QIcon::setThemeName(QString());
+	// And again: with no name set Qt drops the search paths given it, and a
+	// program's own icon, installed beside hicolor, would not be found.
+	seed_search_paths();
 	return QString();
 }

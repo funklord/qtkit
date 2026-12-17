@@ -170,6 +170,7 @@ were read in full: hydra's `src/theme.cpp` (`apply_icon_theme`) and hull's
 | A `-dark` variant on a dark scheme, where installed | hydra | hull had none |
 | crystalsvg, breeze, oxygen after the named one | hull, hydra | crystalsvg is TDE's default; hydra's Adwaita and hicolor never pass the probe |
 | No name left behind when nothing draws | both | a name that draws nothing is believed by the next thing to ask |
+| The search paths given again after that | new | Qt drops them when the name is cleared, so a program's own icon beside hicolor was not found; seen on the NAS, which has no theme that draws, where this machine's crystalsvg had hidden it |
 
 The suite builds its own themes, one with an action icon and one without;
 with the probe reduced to "a name is set" it fails.
