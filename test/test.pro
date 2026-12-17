@@ -16,4 +16,7 @@ include(../qtkit.pri)
 QMAKE_CXXFLAGS += -Wall -Wextra
 QMAKE_CXXFLAGS_RELEASE -= -O2
 QMAKE_CXXFLAGS_RELEASE += -Os
-SOURCES += main.cpp
+SOURCES += \
+	check.cpp \
+	main.cpp \
+	style_checks.cpp

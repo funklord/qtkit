@@ -20,6 +20,14 @@ and headers with, and follows the desktop when it changes. It never asks
 the session bus when none is named, because doing so starts a bus daemon
 that nothing stops.
 
+**Its style** makes a window as compact as the desktop's own programs.
+Qt puts nine pixels round every layout, met again in every page inside a
+page, and gives a table's row 30 pixels for a line of 15; with a mouse
+these become four pixels and the height of the text, and with a
+touchscreen they stay. It also outlines tick boxes on a dark desktop,
+where Qt draws an unticked one in black on near-black. The theme puts it
+on, and a layout or table that sets its own sizes keeps them.
+
 **Its flow layout** puts a row of buttons on as many lines as the window
 needs. A plain horizontal row can only squeeze its buttons until their
 labels are cut, and keeps any dialog holding it at least as wide as all of

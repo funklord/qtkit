@@ -15,8 +15,13 @@ takes the update, instead of in the one tree whose session noticed.
 
 ### What belongs here
 
-- **A piece moves in when two trees have written it**, not when one
-  might. What only one program uses stays in that program.
+- **A basic widget made to do better what every program wants of it
+  moves in at the first copy** (holder, 2026-12-17;
+  `harmonization.md`, *Sharing technology*): a label, button, field, list,
+  table, menu, scroll area or layout. What it mends is Qt's, so every GUI
+  has the fault whether it has noticed or not.
+- **Anything else moves in when two trees have written it**, not when one
+  might. What knows what its program is about stays in that program.
 - **The best of the copies, not the first**: every copy is read, the
   parts compared, and the reasons for each choice written below. A copy
   picked arbitrarily would lose what the others learned.
@@ -32,6 +37,10 @@ line in the program's `.pro`:
 
     QT += dbus                      # optional, and BEFORE the include
     include(qtkit/qtkit.pri)
+
+A consumer that also builds with fmake excludes `qtkit/test` and
+`qtkit/tool` in its `fmake.toml`, or fmake reads `test/main.cpp` as a
+program of its own (hydra, 2026-12-13).
 
 The sources compile into the program with its own flags, as softkeys
 does, so its `--gc-sections` drops whatever it does not call. Without
@@ -123,6 +132,56 @@ snurra drew a waveform's unplayed part in Mid expecting a lighter shade,
 and on qtkit's dark palette it all but vanished (snurra 1aaaa00, the
 consumer's own fix). The header says so, and the suite pins Mid below the
 window and Midlight above it.
+
+## The style {#style}
+
+Status: settled 2026-12-17
+Decides: compact-desktop, finger, visible-checks
+
+`include/qtkit/qtkit_style.h`. One `QProxyStyle` over the application's
+style: compact gaps and table rows under a mouse, Qt's own where there is
+a finger, and a tick box that can be seen on a dark ground. The holder,
+2026-12-17: "all the widgets are much taller than they'd normally be,
+wasting space and decreasing readability", with TDE's programs as the
+model (`harmonization.md`, *As compact as the desktop's own programs*).
+
+**`qtkit_theme` puts it on and keeps it on**, so a program that follows
+the desktop does nothing. Three trees put a proxy of their own over the
+theme's style and had to again at each `applied_changed`, since turning
+dark sets a style and drops whatever proxy was there. One style rather
+than three stacked, for the same reason.
+
+Read in full: qtview's `app/compact` (96ddc78; hull's and situ's are
+copies of it), fuzzypickles' `gui/src/touch_style`, diskcfgd's
+`src/visible_checks`, and the question of the finger in softkeys'
+`src/key_row.cpp`.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| Margins and gaps of 4, through `pixelMetric` | qtview, fuzzypickles | a view that says none follows; one that says its own keeps it |
+| `layoutSpacing` too | fuzzypickles | a style that answers it is asked before the metric, so qtview's gaps would stay wide there |
+| Made over the style there is, by its name | qtview | fuzzypickles took the platform's default, whatever was set |
+| A name nothing makes refused | new | `QProxyStyle` takes the platform's style for an unknown name and says nothing |
+| Table rows through the style's own metric | new | qtview's `compact_rows` was a call per table; the header asks `PM_HeaderDefaultSectionSizeVertical`, so every table follows, and one that sets its own size keeps it |
+| Rows asked for again when the font changes | new | a header reads the metric when made and at a style change only: at 40 px of font the row stayed 21 |
+| A finger is Android or a `TouchScreen` | fuzzypickles, softkeys | not the phone's layout, which may be chosen under a mouse |
+| `qtkit_set_finger` for a test | fuzzypickles | a test has no devices |
+| The box outlined halfway to the text, a third when disabled | diskcfgd | over Fusion alone here, since another style draws its own shape |
+| The palette left as it was | new | diskcfgd set it again after the style, which marks it as the program's choice; `setStyle` keeps it by itself, and the suite checks the mask |
+
+Measured on the dark palette, the brightest pixel of an unticked box above
+its ground: Fusion 2 of 255 (a radio button 0), qtkit 98 (80).
+
+**What it does not do**: the 48 px controls a finger wants. That is *Touch
+sizing* under the candidates. **A program on a terminal with qtty calls
+neither it nor the theme**, four pixels there being four cells; situ's
+does not already. **A program's own proxy style** has no name to make
+another by, so `install` leaves it and answers false; give it qtkit's as
+its base, `new their_style(new qtkit_style("Fusion"))`, and put it on again
+at `applied_changed`.
+
+Each was broken in turn and the suite failed: the theme setting a bare
+Fusion, the font change not followed, the box not outlined.
 
 ## The flow layout {#flow-layout}
 
@@ -288,12 +347,10 @@ each back:
 Status: open
 Decides: qtkit-adoption
 
-On 2026-12-13, read from each tree's gitlink: snurra, fuzzypickles and
-situ at `b0c44cc`, raidcfgd and hull at `4e10799`, netcfgd at `e6325af`,
-all as `qtkit/` at the root. raidcfgd takes the theme (its 29b6da4) and
-netcfgd the flow layout as well (its 5b58fc37). hydra and beerssh carry
-their own theme still. An include of an old header name still builds
-(*Every file is named*, above); hydra,
-fuzzypickles and raidcfgd each carry a notifier qtkit now has, and
-were told by their inboxes on 2026-12-13. qtkit's remote is
+On 2026-12-17, read from each tree's gitlink, all as `qtkit/` at the
+root: fuzznet, fuzzypickles, hydra and snurra at `c56e232`, qtview at
+`6eb95cc`, diskcfgd and hull at `4e10799`, netcfgd at `e6325af`, situ at
+`b0c44cc`. hydra takes the notifier alone (its 45b86e1) and beerssh
+vendors nothing yet; both carry their own theme. An include of an old
+header name still builds (*Every file is named*, above). qtkit's remote is
 `funklord/qtkit`.

@@ -9,5 +9,12 @@
 test-env = ["QT_QPA_PLATFORM=offscreen", "DBUS_SESSION_BUS_ADDRESS="]
 exclude = ["build", "build-test"]
 
-[target.test]
-name = "qtkit-tests"
+# The library is src/ alone: the suite is more than one file, and fmake took
+# those without a main() for the library's.
+[target.qtkit]
+kind = "static"
+sources = ["src/*.cpp"]
+
+[target.qtkit-tests]
+root = "test/main.cpp"
+sources = ["src/*.cpp", "test/*.cpp"]

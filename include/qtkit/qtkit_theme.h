@@ -84,7 +84,8 @@ qtkit_choice qtkit_choice_from_name(const QString &name);
 // Applies the scheme to the application and keeps it applied: Qt's own
 // change signal and the portal's are followed, and a change of choice is
 // applied at once. One per application, made after the QApplication and
-// before the first window is shown.
+// before the first window is shown. It puts qtkit_style.h's style over the
+// application's and keeps it there.
 class qtkit_theme : public QObject {
 	Q_OBJECT
 

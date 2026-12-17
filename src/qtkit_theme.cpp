@@ -2,13 +2,13 @@
 
 #include "qtkit/qtkit_theme.h"
 #include "qtkit/qtkit_icons.h"
+#include "qtkit/qtkit_style.h"
 
 #include <QApplication>
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
 #include <QStyle>
-#include <QStyleFactory>
 #include <QStyleHints>
 #include <QTextStream>
 
@@ -343,6 +343,9 @@ qtkit_theme::qtkit_theme(QApplication &application, qtkit_choice choice,
     : QObject(&application), m_application(application), m_choice(choice),
       m_override(override_variable)
 {
+	// Whatever the desktop answers: a light one that never changes applies
+	// nothing below.
+	qtkit_style::install(application);
 	// Our own setColorScheme raises this too; reapply() ignores it then.
 	if (QStyleHints *hints = QGuiApplication::styleHints())
 		connect(hints, &QStyleHints::colorSchemeChanged, this,
@@ -391,9 +394,9 @@ void qtkit_theme::apply(qtkit_scheme scheme)
 	m_applying = true;
 	if (scheme == qtkit_scheme::dark) {
 		// Fusion draws every control from the palette; a native style may
-		// not, and would leave light buttons on the dark ground.
-		if (QStyle *fusion = QStyleFactory::create(QStringLiteral("Fusion")))
-			m_application.setStyle(fusion);
+		// not, and would leave light buttons on the dark ground. Under
+		// qtkit's own, which a bare Fusion would have replaced.
+		qtkit_style::install(m_application, QStringLiteral("Fusion"));
 		m_application.setPalette(qtkit_dark_palette());
 	} else if (m_applied == qtkit_scheme::dark) {
 		// Back to what the style would choose on its own, not a hand-written

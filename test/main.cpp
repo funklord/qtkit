@@ -5,6 +5,9 @@
 // the files it writes -- in a directory of its own, so the machine's real
 // desktop never answers.
 
+#include "check.h"
+#include "style_checks.h"
+
 #include "qtkit/qtkit_desktop_notifier.h"
 #include "qtkit/qtkit_flow_layout.h"
 #include "qtkit/qtkit_icons.h"
@@ -37,18 +40,6 @@
 #include <sys/prctl.h>
 
 namespace {
-
-int failures = 0;
-int checks = 0;
-
-void check(bool ok, const char *what)
-{
-	++checks;
-	if (!ok) {
-		++failures;
-		std::fprintf(stderr, "FAIL: %s\n", what);
-	}
-}
 
 void write(const QString &path, const char *text)
 {
@@ -647,6 +638,7 @@ int main(int argc, char **argv)
 	test_flow_matches_a_row();
 	test_notifier_without_bus();
 	test_notifier_on_a_bus();
-	std::printf("%d check(s), %d failure(s)\n", checks, failures);
-	return failures == 0 && checks > 0 ? 0 : 1;
+	test_style(application);
+	std::printf("%d check(s), %d failure(s)\n", checks_made(), checks_failed());
+	return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
 }

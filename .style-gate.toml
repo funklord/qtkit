@@ -12,3 +12,7 @@ exclude = ["build", "build-test", "__pycache__", ".claude"]
 
 # ASCII outside string literals (code-style.md).
 ascii_only = true
+
+# Qt's categories, "qtkit.<piece>", silent until a program turns one on.
+log_calls = ["qCDebug", "qCInfo", "qCWarning"]
+log_none = ["test/*"]
