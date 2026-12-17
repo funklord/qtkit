@@ -407,17 +407,59 @@ fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
 | Back closes it | new | fuzzypickles' window asks for the open one itself; `qtkit_back_key` does here |
 | Rows 48 px for a finger by themselves | new | fuzzypickles' come of its touch style |
 | A label's Copy by it | new | `Qt::ActionsContextMenu` always makes a window |
+| With a sheet open, the window has no other child for a screen reader | snurra's `in_window`, 2026-12-17 | Qt finds what a finger explores by the first child that has the place, and the sheet is the last: a row touched read out the list behind it, and a double tap worked that. snurra's is for a window that is a plain `QWidget`; here a `QMainWindow` and a `QDialog` too |
+| The row a double tap turned on, and it alone left selected | new, for snurra's report | the first selected was taken, so in a list of which many can be selected nothing came of the second row on |
 | On a desktop a message is a `QMessageBox` | new | fuzzypickles' is a sheet there too |
 
-The suite counts the windows, and chooses as TalkBack does, by the cell's
-toggle action. **Under TalkBack itself it is fuzzypickles' that was tried,
-not this.** A question, with more than one answer, is the notice bar's.
+The suite counts the windows, chooses as TalkBack does, by the cell's
+toggle action, and asks what is at a place as Qt's Android half does.
+**Tried under TalkBack itself on 2026-12-17**, Android 16 on an emulator, by
+touches TalkBack sees: a row over a main window with a list behind it is read
+and chosen, and the window behind can be explored once it has closed. snurra
+has tried a submenu, a combo box, a sheet over a dialog and Back on
+Android 14. A question, with more than one answer, is the notice bar's.
 fuzznet's `press_again.h` (the same button twice within ten seconds) and
 its `fzn_select_rows_through_cells`, for a tree under a screen reader,
 stay there: no second tree has wanted either.
 
 **A program's own `QMenu::exec`, `setMenu` and `QDialog` still make
-windows.** This is what to call instead; nothing here finds them.
+windows**, as do a line edit's own menu, `Qt::ActionsContextMenu` and
+tooltips. Nothing here finds them: the guard below makes them safe.
+
+**One thing is left**: in a list of which many can be selected, a double tap
+on the row already chosen takes it out of the selection and does nothing
+else, as a list being cleared looks the same; the next chooses it again.
+
+## A second window {#second-window}
+
+Status: settled 2026-12-17
+Decides: surface-guard
+
+`include/qtkit/qtkit_surface_guard.h`, from beerssh's
+`src/platform/android_surface_guard`, its one copy: one call in `main()`, and
+no window of the program ends it under a screen reader. The abort is Qt's, in
+`eglSurface()` at a window's first drawing while Android's thread waits in an
+accessibility query; the guard makes the surface first, at a moment when none
+is under way. What each wait is for is in the source.
+
+Measured here on 2026-12-17 with a small program on an emulator (Android 16,
+Qt 6.12.0, TalkBack), opening Qt's own menu and then its submenu: **without it
+the program ended in 10 tries of 10, with it in 0 of 10**. beerssh had 25 of
+25 and 0 of 25 in its own. A window took 0.2 to 0.5 s to come up with it on
+that loaded machine, where beerssh measured 0.1.
+
+**Both are wanted, and for different things.** A dialog of Qt's is read and
+worked by TalkBack as it should be, so the guard is all it needs. **A menu of
+Qt's is not**: an entry chosen by a double tap does its work and the menu
+stays open over the window. The sheet closes, so menus go through the sheet.
+
+Not covered, says beerssh: a surface Android asks for anew when the program
+comes back, the same lock at a moment this does not see. The suite holds
+nothing of it, as it is Android's alone; off Android the call does nothing.
+
+Not taken, as the guard does their work: snurra's dialogs laid inside the
+window under a title and a close button, and its filter for the three
+windows named above (`in_window`).
 
 ## Back {#back}
 
@@ -587,11 +629,12 @@ From the survey of 2026-11-20, what is left and why:
   raidcfgd asked for a shared home (2026-11-24) and made one
   `systemFont` call rather than a copy, so still no tree has written it:
   it waits for two.
-- **The pieces for a phone have run on none from here**: fingers, Back, the
-  sheet and a finger's sizes are held by the suite with made touches and
-  keys, and compile for Android. Each came from a tree that had tried its
-  own there. The trees were asked on 2026-12-17 to look on an emulator as
-  they take one and to write back, TalkBack with the sheet above all.
+- **Some of the pieces for a phone have run on none from here**: fingers,
+  Back and a finger's sizes are held by the suite with made touches and
+  keys, and compile for Android. The sheet and the guard have been tried
+  under TalkBack (*In the window*, *A second window*). Each came from a
+  tree that had tried its own there. The trees were asked on 2026-12-17 to
+  look on an emulator as they take one and to write back.
 
 Moving a program onto qtkit is that program's own work, done when its
 session next touches the code it replaces; qtkit does not edit them.

@@ -71,6 +71,10 @@ a screen reader is running, which is for the people who need it read out.
 A row in them can be chosen by the screen reader, which in Qt's own lists
 only marks it.
 
+**A dialog under a screen reader** on Android no longer ends the program
+either, nor any other window of its own: one call in `main()`,
+`qtkit_guard_surfaces(app)`, for every window there is.
+
 **A phone's Back** closes the menu or the dialog that is open, or goes one
 step back in the program, and leaves it only when there is nothing to go
 back from. Qt leaves it with the dialog still up.

@@ -4,9 +4,11 @@
 //
 // Qt 6.12 on Android aborts a Widgets program that makes a second window
 // while an accessibility service is running. TalkBack is one, so those it
-// ends it for are those who have the screen read to them. Making the window
-// is what does it, so nothing here makes one: the menu is the model, and a
-// sheet at the bottom of the window lists it. On a desktop they are Qt's.
+// ends it for are those who have the screen read to them. Nothing here makes
+// one: the menu is the model, and a sheet at the bottom of the window lists
+// it. qtkit_surface_guard.h stops the abort for every other window, dialogs
+// above all; a menu is better here even so, since Qt's stays open after a
+// double tap has chosen from it. On a desktop they are Qt's.
 
 #ifndef QTKIT_SHEET_H
 #define QTKIT_SHEET_H
@@ -57,14 +59,16 @@ public:
 bool qtkit_combo_sheet(QComboBox *combo);
 
 // What is open over a window, for Back to close first; qtkit_back_key asks.
-// An overlay of the program's own says here that it is, and a sheet opened
-// from inside it leaves it open.
+// An overlay of the program's own says here that it is, each time it is shown:
+// a sheet opened from inside it leaves it open, and a screen reader is told of
+// nothing behind it where it is the window's own child.
 QWidget *qtkit_open_sheet();
 void qtkit_note_open_sheet(QWidget *overlay);
 
 // A row chosen by a screen reader, made current and then given to `act`. Its
 // double tap only selects, so a list that acts on a click could be read and
-// not chosen from. A mouse, a finger and the keys do not come here. Made
+// not chosen from. It is left the only row selected, but where the list's
+// selection is QAbstractItemView::MultiSelection. A mouse, a finger and the keys do not come here. Made
 // again if the view is given another model.
 void qtkit_choose_by_screen_reader(QAbstractItemView *view,
                                    std::function<void(const QModelIndex &)> act = {});
