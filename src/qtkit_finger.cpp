@@ -27,7 +27,7 @@ namespace {
 Q_LOGGING_CATEGORY(finger_log, "qtkit.finger", QtInfoMsg)
 
 // Android's own time for a long press.
-constexpr int k_hold_ms = 500;
+constexpr quint64 k_hold_ms = 500;
 // How far a finger held still may stray: a thumb is never quite still.
 constexpr int k_hold_slop = 12;
 
@@ -36,6 +36,16 @@ constexpr int k_hold_slop = 12;
 void let_go(QWidget *widget, Qt::KeyboardModifiers modifiers)
 {
 	const QPointF away(-10000, -10000);
+	// A button says it was released as the pointer leaves it, and nothing at
+	// a release elsewhere: one that works while it is held would go on.
+	if (qobject_cast<QAbstractButton *>(widget)) {
+		const QPointer<QWidget> still(widget);
+		QMouseEvent leave(QEvent::MouseMove, away, away, away, Qt::NoButton, Qt::LeftButton, modifiers,
+		                  Qt::MouseEventSynthesizedByApplication);
+		QApplication::sendEvent(widget, &leave);
+		if (!still)
+			return;
+	}
 	QMouseEvent release(QEvent::MouseButtonRelease, away, away, away, Qt::LeftButton, Qt::NoButton,
 	                    modifiers, Qt::MouseEventSynthesizedByApplication);
 	QApplication::sendEvent(widget, &release);
@@ -224,14 +234,7 @@ private:
 
 class hold_filter : public QObject {
 public:
-	explicit hold_filter(QWidget *widget) : QObject(widget)
-	{
-		m_timer.setSingleShot(true);
-		m_timer.setInterval(k_hold_ms);
-		// Held long enough: the menu is opened as the finger lifts, since
-		// one opened under it is shut by its release.
-		connect(&m_timer, &QTimer::timeout, this, [this] { m_held = true; });
-	}
+	explicit hold_filter(QWidget *widget) : QObject(widget) {}
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
@@ -239,21 +242,24 @@ protected:
 		const QMouseEvent *mouse = static_cast<QMouseEvent *>(event);
 		switch (event->type()) {
 		case QEvent::MouseButtonPress:
-			m_held = false;
-			m_timer.stop();
+			m_down = false;
 			// A mouse has a button for this, and holds to select.
 			if (of_a_finger(mouse) && mouse->button() == Qt::LeftButton) {
 				m_at = mouse->position().toPoint();
-				m_timer.start();
+				m_since = mouse->timestamp();
+				m_down = true;
 			}
 			break;
 		case QEvent::MouseMove:
 			if ((mouse->position().toPoint() - m_at).manhattanLength() > k_hold_slop)
-				forget();
+				m_down = false;
 			break;
 		case QEvent::MouseButtonRelease: {
-			const bool held = m_held;
-			forget();
+			// The menu opens as the finger lifts, since one opened under it is
+			// shut by its release. By the touches' own times: to a program
+			// that was busy between the two, a tap had been held for long.
+			const bool held = m_down && mouse->timestamp() - m_since >= k_hold_ms;
+			m_down = false;
 			// The release sent from far outside is no finger lifting.
 			if (!held || !of_a_finger(mouse))
 				break;
@@ -268,7 +274,7 @@ protected:
 		}
 		case QEvent::Hide:
 		case QEvent::Leave:
-			forget();
+			m_down = false;
 			break;
 		default:
 			break;
@@ -277,15 +283,9 @@ protected:
 	}
 
 private:
-	void forget()
-	{
-		m_timer.stop();
-		m_held = false;
-	}
-
-	QTimer m_timer;
 	QPoint m_at;
-	bool m_held = false;
+	quint64 m_since = 0;
+	bool m_down = false;
 };
 
 class own_finger : public QObject {

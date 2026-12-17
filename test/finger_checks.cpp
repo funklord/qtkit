@@ -72,6 +72,7 @@ struct page {
 	QScrollArea area;
 	QWidget *inside = new QWidget;
 	int pressed = 0;
+	int down = 0; // as the buttons said, pressed() less released()
 
 	page()
 	{
@@ -80,6 +81,8 @@ struct page {
 			QPushButton *button = new QPushButton(QStringLiteral("Remove"));
 			button->setMinimumHeight(110);
 			QObject::connect(button, &QPushButton::clicked, inside, [this] { ++pressed; });
+			QObject::connect(button, &QPushButton::pressed, inside, [this] { ++down; });
+			QObject::connect(button, &QPushButton::released, inside, [this] { --down; });
 			column->addWidget(button);
 		}
 		area.setWidget(inside);
@@ -112,11 +115,12 @@ void test_scrolling()
 	finger(&some.area, QPoint(100, 330), QPoint(100, 220), 11);
 	check(some.area.verticalScrollBar()->value() > 0 && some.pressed == 0,
 	      "a page goes with the finger, which presses nothing");
+	check(some.down == 0, "and the button it was put down on has said it was let go");
 	at_rest(&some.area);
 	tap(&some.area, some.on_a_button());
 	check(some.pressed == 1, "a tap presses");
 	taken_away(&some.area, some.on_a_button());
-	check(some.pressed == 1, "a finger the system takes away does not");
+	check(some.pressed == 1 && some.down == 0, "a finger the system takes away does not, and lets go");
 	tap(&some.area, some.on_a_button());
 	check(some.pressed == 2, "and the next tap does again");
 	QTest::mouseClick(some.inside->findChild<QPushButton *>(), Qt::LeftButton);
@@ -235,6 +239,16 @@ void test_hold()
 	QTest::mouseRelease(list.viewport(), Qt::LeftButton, Qt::NoModifier, row);
 	QTest::qWait(20);
 	check(menus == 1, "nor a mouse held, which has a button for it");
+	// A tap whose release is only heard after the program has been busy.
+	for (const bool press : { true, false }) {
+		QMouseEvent late(press ? QEvent::MouseButtonPress : QEvent::MouseButtonRelease, row, row,
+		                 list.viewport()->mapToGlobal(row), Qt::LeftButton,
+		                 press ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier, Qt::MouseEventSynthesizedByQt);
+		late.setTimestamp(press ? 100000 : 100090);
+		QApplication::sendEvent(list.viewport(), &late);
+		QTest::qWait(press ? 700 : 20);
+	}
+	check(menus == 1, "nor a tap that a busy program hears late");
 }
 
 void test_two_fingers()
