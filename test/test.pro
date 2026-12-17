@@ -20,4 +20,5 @@ SOURCES += \
 	check.cpp \
 	label_checks.cpp \
 	main.cpp \
-	style_checks.cpp
+	style_checks.cpp \
+	wheel_checks.cpp

@@ -34,6 +34,10 @@ asks for the height at the width it has, and breaks a key or a path no
 line has room for rather than making the window as wide as it. Help text
 can be put with the control it explains, nearer to it than to the next.
 
+**Its wheel guard** lets a settings page be scrolled past its combo
+boxes, sliders and number fields without changing them. In Qt each takes
+the wheel when the pointer happens to be over it, focused or not.
+
 **Its flow layout** puts a row of buttons on as many lines as the window
 needs. A plain horizontal row can only squeeze its buttons until their
 labels are cut, and keeps any dialog holding it at least as wide as all of

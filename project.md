@@ -214,6 +214,30 @@ fault, see the candidates).
 Text that is selectable, rich, or has a buddy breaks between words only, as
 `QLabel` does.
 
+## The wheel {#wheel}
+
+Status: settled 2026-12-17
+Decides: wheel-to-page
+
+`include/qtkit/qtkit_wheel.h`. Inside a scroll area the wheel scrolls it,
+whatever control the pointer is over, and changes none. One copy, beerssh's
+`src/ui/scroll_guard`, written after its person scrolled past the colour
+scheme and had it changed, applied and saved.
+
+| Part | Taken from | Why |
+|---|---|---|
+| Focus or no focus | beerssh | who has just chosen a value is the likeliest to wheel next |
+| Scroll bars left out | beerssh | they are sliders, and forwarding through them recursed until the stack ended |
+| Controls added later | new | beerssh's is called when the page is full; here a child's arrival is watched |
+| The notch given to the bar's own `event()` | new | beerssh worked out lines and pages itself, and dropped what a touchpad's small steps leave over; called directly it meets no filter and no parent, so it cannot come round |
+| A list with nowhere to scroll passed over | new | beerssh stopped at the nearest scroll area, so a combo box in a short list held the page still |
+| Not past the window's edge | new | a dialog's parent may be on a page, which beerssh's scrolled from inside the dialog |
+| A tab bar too | new | it turns by the wheel in the same way |
+| Kept from a control on a page that fits | beerssh | it would otherwise change by the wheel or not by the window's height |
+
+Asked for by a page, not done by the style to every program: a slider on a
+page that scrolls may be one its program wants turned by the wheel.
+
 ## The flow layout {#flow-layout}
 
 Status: settled 2026-11-20
