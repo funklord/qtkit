@@ -8,8 +8,10 @@ class QApplication;
 
 // Called once, in main(), after the application is made and before its first
 // window: every menu, drop-down and dialog of the program is safe from then
-// on, as it is. Nothing is done, and nothing costs, while no accessibility
-// service runs; with one, about a tenth of a second for each window opened.
+// on, as it is, and what is in them and in the window behind can be read.
+// Nothing is done, and nothing costs, while no accessibility service runs;
+// with one, a tenth of a second or more for each window opened and as much
+// again after it closes.
 // Off Android it does nothing.
 void qtkit_guard_surfaces(QApplication &application);
 

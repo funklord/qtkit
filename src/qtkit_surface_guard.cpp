@@ -9,15 +9,23 @@
 #include <QAccessible>
 #include <QElapsedTimer>
 #include <QEvent>
+#include <QJniEnvironment>
+#include <QJniObject>
 #include <QLoggingCategory>
+#include <QMenu>
 #include <QOpenGLContext>
+#include <QOpenGLFunctions>
 #include <QPointer>
 #include <QSemaphore>
 #include <QSet>
 #include <QThread>
+#include <QTimer>
 #include <QWindow>
 
 #include <QtCore/private/qjnihelpers_p.h>
+#include <QtGui/private/qguiapplication_p.h>
+#include <qpa/qplatforminputcontext.h>
+#include <qpa/qplatformintegration.h>
 
 #include <memory>
 
@@ -31,6 +39,8 @@ constexpr int k_arrive_ms = 1000;  // for Android's thread to come
 // Android's thread is held for this after being told to go on: the surface
 // takes the lock meanwhile.
 constexpr int k_hold_ms = 50;
+constexpr int k_settled_ms = 300; // after a window came or went
+constexpr int k_android_content = 0x01020002; // android.R.id.content
 
 struct meeting {
 	QSemaphore arrived;
@@ -45,42 +55,66 @@ struct meeting {
 // So the surface is made here first, at a moment chosen for it: the queries
 // under way answered, Android's thread held so that no other begins, and the
 // surface asked for then.
+//
+// And what is in the windows is kept within a reader's reach afterwards,
+// which Qt loses in three ways; each is told of where it is mended.
 class surface_guard : public QObject {
 public:
-	explicit surface_guard(QObject *application) : QObject(application) { application->installEventFilter(this); }
+	explicit surface_guard(QObject *application) : QObject(application)
+	{
+		application->installEventFilter(this);
+		m_settled.setSingleShot(true);
+		m_settled.setInterval(k_settled_ms);
+		connect(&m_settled, &QTimer::timeout, this, [this] { count_a_surface(); });
+	}
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
+		if (event->type() == QEvent::Show && QAccessible::isActive())
+			if (const QMenu *menu = qobject_cast<QMenu *>(watched))
+				own_the_entries(menu);
 		if (!watched->isWindowType())
 			return false;
 		QWindow *window = static_cast<QWindow *>(watched);
+		if (window == m_dot)
+			return false;
 		if (event->type() == QEvent::Hide || event->type() == QEvent::PlatformSurface) {
 			// Its surface goes with it; shown again, it is made again.
-			m_made.remove(watched);
+			if (m_made.remove(watched) && QAccessible::isActive())
+				m_settled.start();
 		} else if (event->type() == QEvent::Expose && !m_making && QAccessible::isActive() &&
 		           window->isTopLevel() && window->isVisible() && !m_made.contains(watched)) {
-			m_making = true;
 			m_made.insert(watched);
 			make_surface(window);
-			m_making = false;
+			lift_the_reader();
+			m_settled.start();
 		}
 		return false;
 	}
 
 private:
-	static void make_surface(QWindow *window)
+	void make_surface(QWindow *window)
+	{
+		m_making = true;
+		surface_of(window);
+		m_making = false;
+	}
+
+	void surface_of(QWindow *window)
 	{
 		const QPointer<QWindow> still(window);
 		// The lock, which a query holds while Android's thread waits for this
 		// one to answer it. The answer is a call queued to this thread, so
-		// those are run until the lock is free; this is called from the event
-		// loop, which would have run them next.
+		// those are run until the lock is free. Those alone: another queued
+		// call may open a dialog and wait in it, as the password prompt of a
+		// link did, whose window then came up in here, unguarded, and ended
+		// the program (beerssh, 2026-12-17).
 		QElapsedTimer waited;
 		waited.start();
 		bool held = QtAndroidPrivate::acquireAndroidDeadlockProtector();
 		while (!held && waited.elapsed() < k_queries_ms) {
-			QCoreApplication::sendPostedEvents(nullptr, QEvent::MetaCall);
+			answer_queries();
 			QThread::usleep(200);
 			held = QtAndroidPrivate::acquireAndroidDeadlockProtector();
 		}
@@ -120,15 +154,133 @@ private:
 		QtAndroidPrivate::releaseAndroidDeadlockProtector();
 		met->go.release();
 		const bool made = created && window->supportsOpenGL() && context.makeCurrent(window);
-		if (made)
+		if (made) {
+			if (window == m_dot) {
+				// Nothing to see of it.
+				context.functions()->glClearColor(0, 0, 0, 0);
+				context.functions()->glClear(GL_COLOR_BUFFER_BIT);
+				context.swapBuffers(window);
+			}
 			context.doneCurrent();
+		}
 		qCDebug(surface_log, "the surface of %s %s after %lld ms, Android's thread %s",
 		        qPrintable(window->objectName()), made ? "made" : "left to Qt", waited.elapsed(),
 		        here ? "held" : "not come");
 	}
 
+	// The two that Qt has Android's thread wait for with the lock held: what
+	// a reader asks, which goes to a bare QObject under the application, and
+	// what the keyboard asks.
+	static void answer_queries()
+	{
+		for (QObject *child : QCoreApplication::instance()->children())
+			if (child->metaObject() == &QObject::staticMetaObject)
+				QCoreApplication::sendPostedEvents(child, QEvent::MetaCall);
+		const QPlatformIntegration *platform = QGuiApplicationPrivate::platformIntegration();
+		if (QPlatformInputContext *keyboard = platform ? platform->inputContext() : nullptr)
+			QCoreApplication::sendPostedEvents(keyboard, QEvent::MetaCall);
+	}
+
+	// An entry belongs, for Qt, to the first menu it was asked about in, and
+	// shown in another it was called invisible. Such a one is forgotten as
+	// the menu opens.
+	static void own_the_entries(const QMenu *menu)
+	{
+		for (QAction *entry : menu->actions()) {
+			QAccessibleInterface *known = QAccessible::queryAccessibleInterface(entry);
+			if (!known)
+				continue;
+			const QAccessibleInterface *owner = known->parent();
+			if (!owner || owner->object() != menu)
+				QAccessible::deleteAccessibleInterface(QAccessible::uniqueId(known));
+		}
+	}
+
+	// Qt's view for a reader lies over the windows there were when it was
+	// made and under each later one, so that a finger on a dialog's button
+	// found one nameless window. To the top again with it.
+	static void lift_the_reader()
+	{
+		QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] {
+			QJniEnvironment env;
+			const jclass group_class = env.findClass("android/view/ViewGroup");
+			const QJniObject activity = QNativeInterface::QAndroidApplication::context();
+			const QJniObject host = activity.callObjectMethod("getWindow", "()Landroid/view/Window;");
+			if (!host.isValid() || !group_class)
+				return;
+			// The one plain View among Qt's windows, which are groups of views;
+			// theirs is the only layout under the activity's content.
+			QJniObject group = host.callObjectMethod("getDecorView", "()Landroid/view/View;")
+			                       .callObjectMethod("findViewById", "(I)Landroid/view/View;",
+			                                         jint(k_android_content));
+			for (int depth = 0; depth < 3 && group.isValid(); ++depth) {
+				const jint count = group.callMethod<jint>("getChildCount");
+				QJniObject within;
+				for (jint i = 0; i < count; ++i) {
+					const QJniObject view =
+					    group.callObjectMethod("getChildAt", "(I)Landroid/view/View;", i);
+					if (env->IsInstanceOf(view.object(), group_class)) {
+						if (!within.isValid())
+							within = view;
+						continue;
+					}
+					const QString name = view.callObjectMethod("getClass", "()Ljava/lang/Class;")
+					                         .callObjectMethod<jstring>("getName")
+					                         .toString();
+					if (name != QLatin1String("android.view.View"))
+						continue;
+					if (i != count - 1)
+						view.callMethod<void>("bringToFront");
+					qCDebug(surface_log, "Qt's view for a screen reader was %d of %d", int(i), int(count));
+					return;
+				}
+				group = within;
+			}
+			qCWarning(surface_log, "Qt's view for a screen reader was not found; what is in a second "
+			          "window may not be read");
+		});
+	}
+
+	// Qt answers a reader only while it counts a surface, and counts one too
+	// few: clearSurface() takes one off whether or not there was any, and is
+	// called before each is made, so the count never passes 1 and the first
+	// window closed leaves 0, with the one behind it in plain sight and
+	// every control in it gone for TalkBack. Making a surface always ends at
+	// 1, so once windows have settled a dot of a child window has its own
+	// made anew.
+	void count_a_surface()
+	{
+		if (!QAccessible::isActive() || QGuiApplication::applicationState() != Qt::ApplicationActive)
+			return;
+		if (m_making) {
+			m_settled.start();
+			return;
+		}
+		QWindow *home = nullptr;
+		for (QWindow *window : QGuiApplication::topLevelWindows())
+			if (window->isVisible() && window->type() == Qt::Window && m_made.contains(window))
+				home = window;
+		if (!home)
+			return;
+		// A child, since it takes neither the focus nor a place among the
+		// windows, and Qt tells a reader of the focused window's controls.
+		delete m_dot;
+		m_dot = new QWindow(home);
+		m_dot->setObjectName(QStringLiteral("qtkit_surface_dot"));
+		m_dot->setSurfaceType(QSurface::OpenGLSurface);
+		m_dot->setFlags(Qt::WindowTransparentForInput | Qt::WindowDoesNotAcceptFocus);
+		QSurfaceFormat format = m_dot->requestedFormat();
+		format.setAlphaBufferSize(8);
+		m_dot->setFormat(format);
+		m_dot->setGeometry(0, 0, 1, 1);
+		m_dot->show();
+		make_surface(m_dot);
+	}
+
 	QSet<QObject *> m_made; // windows whose surface was made, until hidden
 	bool m_making = false;
+	QTimer m_settled;
+	QPointer<QWindow> m_dot;
 };
 
 }
