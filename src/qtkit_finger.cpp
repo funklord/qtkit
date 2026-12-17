@@ -239,8 +239,13 @@ public:
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
+		const QEvent::Type type = event->type();
+		if (type == QEvent::Hide || type == QEvent::Leave)
+			m_down = false;
+		if (type != QEvent::MouseButtonPress && type != QEvent::MouseMove && type != QEvent::MouseButtonRelease)
+			return QObject::eventFilter(watched, event);
 		const QMouseEvent *mouse = static_cast<QMouseEvent *>(event);
-		switch (event->type()) {
+		switch (type) {
 		case QEvent::MouseButtonPress:
 			m_down = false;
 			// A mouse has a button for this, and holds to select.
@@ -272,10 +277,6 @@ protected:
 			});
 			return true;
 		}
-		case QEvent::Hide:
-		case QEvent::Leave:
-			m_down = false;
-			break;
 		default:
 			break;
 		}

@@ -54,14 +54,21 @@ public:
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
-		if (watched == m_view->viewport()) {
-			if (event->type() == QEvent::Resize)
+		// The view is asked nothing until the event is one of these: others
+		// come while it is being destroyed, and is a view no longer.
+		switch (event->type()) {
+		case QEvent::Resize:
+			if (watched == m_view->viewport())
 				fit();
-		} else if (event->type() == QEvent::MouseButtonPress ||
-		           event->type() == QEvent::MouseButtonDblClick) {
-			m_held = true;
-		} else if (event->type() == QEvent::MouseButtonRelease) {
-			m_held = false;
+			break;
+		case QEvent::MouseButtonPress:
+		case QEvent::MouseButtonDblClick:
+		case QEvent::MouseButtonRelease:
+			if (watched != m_view->viewport())
+				m_held = event->type() != QEvent::MouseButtonRelease;
+			break;
+		default:
+			break;
 		}
 		return QObject::eventFilter(watched, event);
 	}
