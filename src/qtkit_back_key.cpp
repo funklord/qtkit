@@ -8,6 +8,8 @@
 #include <QDialog>
 #include <QKeyEvent>
 #include <QLoggingCategory>
+#include <QScreen>
+#include <QTouchEvent>
 #include <QWidget>
 #include <QWindow>
 
@@ -26,12 +28,14 @@ namespace {
 Q_LOGGING_CATEGORY(back_log, "qtkit.back", QtInfoMsg)
 
 // How long a swipe's Back may take after its finger closed a menu: 130 ms
-// for a quick one, and a slow one is held at the edge while looking. Where
-// Android says the finger lifted, as for one swipe in seven, it is there in
-// 150, and a shorter wait keeps the tap that picks an entry from taking the
-// next Back (beerssh and bbq-predictor, on emulators, 2026-12).
+// for a quick one, and a slow one is held at the edge while looking.
 constexpr int k_swipe_ms = 1500;
-constexpr int k_swipe_lifted_ms = 400;
+// Android says of one swipe in seven that its finger lifted, as of a tap, and
+// the tap that picks an entry is not to take the next Back. A time told them
+// apart, 400 ms, until a busy emulator was later than that (2026-12-17): a
+// swipe begins at a side of the screen, within this, and goes somewhere.
+constexpr int k_edge = 48;
+
 // One Back may come as two, press, press, release, release, the second as
 // late as Android's thread was busy: over 333 ms, where this stood, on a
 // loaded emulator (2026-12-17). A press later than this is another, the
@@ -98,6 +102,7 @@ qtkit_back_key::qtkit_back_key(QApplication &application, std::function<bool()> 
 	        Qt::QueuedConnection);
 #ifdef Q_OS_ANDROID
 	m_dropped = std::make_unique<dropped_keys>(*this);
+	m_taken = take_from_android();
 #endif
 }
 
@@ -154,10 +159,13 @@ bool qtkit_back_key::taken(bool press, bool repeat)
 
 bool qtkit_back_key::went_back()
 {
-	const bool swiped = !m_swiped.hasExpired();
-	m_swiped = QDeadlineTimer();
-	// That touch is over, whatever was said of it.
-	m_touching = false;
+	// Gone counts before it has said so: a menu being closed has events
+	// handled, and the Back may be among them.
+	const bool gone = m_hid || (m_popup && QApplication::activePopupWidget() != m_popup);
+	const bool swiped = gone && !m_swiped.hasExpired();
+	// That touch is over, whatever was said of it. All of it: of the next
+	// there may be a cancel alone, where it begins behind a dialog.
+	forget_touch();
 	if (swiped) {
 		qCDebug(back_log, "Back, by the swipe whose finger has just closed a menu: that was its work");
 		return true;
@@ -188,22 +196,55 @@ bool qtkit_back_key::went_back()
 	return m_step && m_step();
 }
 
+static QPointF touched(const QEvent *event)
+{
+	const QList<QEventPoint> points = static_cast<const QTouchEvent *>(event)->points();
+	return points.isEmpty() ? QPointF() : points.constFirst().globalPosition();
+}
+
+bool qtkit_back_key::swiped(const QObject *window, const QPointF &to) const
+{
+	const QRect screen = static_cast<const QWindow *>(window)->screen()->geometry();
+	return (m_from.x() < screen.left() + k_edge || m_from.x() > screen.right() - k_edge) &&
+	       qAbs(to.x() - m_from.x()) > 2 * QApplication::startDragDistance();
+}
+
+void qtkit_back_key::forget_touch()
+{
+	m_touching = m_hid = false;
+	m_popup = nullptr;
+	m_swiped = QDeadlineTimer();
+}
+
 void qtkit_back_key::watch_touch(const QObject *window, const QEvent *event)
 {
 	switch (event->type()) {
-	case QEvent::TouchBegin:
+	case QEvent::TouchBegin: {
+		// One finger may be said to come down twice, to the menu and, that
+		// closed, to the window behind it.
+		const QWidget *popup = QApplication::activePopupWidget();
+		if (popup || !m_touching)
+			m_popup = popup;
+		m_from = touched(event);
 		m_touching = true;
-		m_swiped = QDeadlineTimer();
+		m_hid = false;
+		m_swiped = QDeadlineTimer(QDeadlineTimer::Forever);
 		break;
+	}
 	case QEvent::Hide:
-		if (m_touching && static_cast<const QWindow *>(window)->type() == Qt::Popup)
+		if (m_touching && static_cast<const QWindow *>(window)->type() == Qt::Popup) {
+			m_hid = true;
 			m_swiped = QDeadlineTimer(k_swipe_ms);
+		}
 		break;
 	case QEvent::TouchEnd:
 	case QEvent::TouchCancel:
-		m_touching = false;
-		if (!m_swiped.hasExpired())
-			m_swiped = QDeadlineTimer(event->type() == QEvent::TouchEnd ? k_swipe_lifted_ms : k_swipe_ms);
+		if (event->type() == QEvent::TouchEnd && !swiped(window, touched(event))) {
+			forget_touch();
+		} else {
+			m_touching = false;
+			m_swiped = QDeadlineTimer(k_swipe_ms);
+		}
 		break;
 	default:
 		break;
@@ -231,29 +272,36 @@ void qtkit_back_key::keep_focus()
 // touches that came before it.
 static void back_pressed(JNIEnv *, jclass)
 {
+	qCDebug(back_log, "Back, handed over by Android");
 	for (const QEvent::Type type : { QEvent::KeyPress, QEvent::KeyRelease })
 		QWindowSystemInterface::handleKeyEvent<QWindowSystemInterface::AsynchronousDelivery>(
 		    nullptr, type, Qt::Key_Back, Qt::NoModifier);
 }
 
-bool qtkit_back_key::take_from_android(const char *java_class)
+// android/qtkit_back.java, in the package by qtkit.pri.
+bool qtkit_back_key::take_from_android()
 {
+	const char *const java_class = "se/vibes/qtkit/qtkit_back";
 	const JNINativeMethod methods[] = {
 		{ "pressed", "()V", reinterpret_cast<void *>(back_pressed) },
 	};
 	QJniEnvironment env;
 	if (!env.registerNativeMethods(java_class, methods, 1)) {
-		qCWarning(back_log, "no pressed() in %s; Back is left to Qt, which can stop the program", java_class);
+		qCWarning(back_log, "%s is not in the package, which is made without `make install` into it; Back is "
+		          "left to Qt, which can stop the program for good as a drop-down opens", java_class);
 		return false;
 	}
-	QJniObject::callStaticMethod<void>(java_class, "take", "(Landroid/content/Context;)V",
-	                                   QNativeInterface::QAndroidApplication::context().object());
+	const bool taken = QJniObject::callStaticMethod<jboolean>(
+	    java_class, "take", "(Landroid/content/Context;)Z",
+	    QNativeInterface::QAndroidApplication::context().object());
 	if (env.checkAndClearExceptions()) {
-		qCWarning(back_log, "%s.take() failed; Back is left to Qt, which can stop the program", java_class);
+		qCWarning(back_log, "%s.take() failed; Back is left to Qt, which can stop the program for good as a "
+		          "drop-down opens", java_class);
 		return false;
 	}
-	m_taken = true;
-	return true;
+	if (!taken)
+		qCDebug(back_log, "no window to take Back from: not an activity");
+	return taken;
 }
 
 #endif

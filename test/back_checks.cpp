@@ -10,7 +10,11 @@
 #include <QPointingDevice>
 #include <QTest>
 #include <QVBoxLayout>
+#include <QScreen>
 #include <QWindow>
+
+#include <functional>
+#include <utility>
 
 namespace {
 
@@ -82,20 +86,57 @@ void test_back(QApplication &application)
 	// A swipe from the edge: its finger beside the menu closes it, and
 	// Android then takes the finger and says Back.
 	QPointingDevice *screen = QTest::createTouchDevice();
-	const auto swipe = [&](QEvent::Type ends) {
+	const QPoint edge = window.screen()->geometry().topLeft() + QPoint(2, 100);
+	const auto swipe = [&](QEvent::Type ends, const QPoint &from, int across) {
 		menu.popup(window.mapToGlobal(QPoint(10, 10)));
 		QTest::qWait(20);
-		QTouchEvent begins(QEvent::TouchBegin, screen), over(ends, screen);
+		const auto at = [](QEventPoint::State state, const QPoint &where) {
+			return QList<QEventPoint>{ QEventPoint(1, state, where, where) };
+		};
+		QTouchEvent begins(QEvent::TouchBegin, screen, Qt::NoModifier, at(QEventPoint::Pressed, from));
+		QTouchEvent over(ends, screen, Qt::NoModifier, at(QEventPoint::Released, from + QPoint(across, 0)));
 		QApplication::sendEvent(window.windowHandle(), &begins);
 		menu.close();
 		QApplication::sendEvent(window.windowHandle(), &over);
 	};
-	swipe(QEvent::TouchCancel);
+	swipe(QEvent::TouchCancel, edge, 200);
 	check(back(&window) && leaves == 2, "a swipe that closed a menu has done its work");
-	check(!back(&window) && leaves == 3, "once");
-	swipe(QEvent::TouchEnd);
-	QTest::qWait(500);
-	check(!back(&window) && leaves == 4, "and a tap that closed one takes no Back half a second later");
+	// Of a swipe that begins behind a dialog the cancel comes alone.
+	QTouchEvent alone(QEvent::TouchCancel, screen);
+	QApplication::sendEvent(window.windowHandle(), &alone);
+	check(!back(&window) && leaves == 3, "once, and the next is another");
+	swipe(QEvent::TouchEnd, edge, 200);
+	QTest::qWait(600);
+	check(back(&window) && leaves == 3, "and where Android says the finger lifted, however late the Back is");
+	swipe(QEvent::TouchEnd, edge, 3);
+	check(!back(&window) && leaves == 4, "a tap that closed one takes no Back, at the edge");
+	swipe(QEvent::TouchEnd, edge + QPoint(150, 0), 100);
+	check(!back(&window) && leaves == 5, "nor does a finger from anywhere else");
+	// The Back heard while the menu is still closing.
+	class in_between : public QObject {
+	public:
+		std::function<void()> act;
+
+	protected:
+		bool eventFilter(QObject *watched, QEvent *event) override
+		{
+			if (watched->isWindowType() && event->type() == QEvent::Hide && act)
+				std::exchange(act, nullptr)();
+			return false;
+		}
+	} early;
+	bool taken = false;
+	early.act = [&] {
+		QTouchEvent over(QEvent::TouchCancel, screen);
+		QApplication::sendEvent(window.windowHandle(), &over);
+		taken = back(&window);
+	};
+	application.installEventFilter(&early);
+	swipe(QEvent::TouchCancel, edge, 200);
+	application.removeEventFilter(&early);
+	check(taken && leaves == 5, "nor is a Back another that comes before the menu has gone");
+	QTest::qWait(1600);
+	leaves = 4;
 
 	dialog.show();
 	QTest::qWait(20);

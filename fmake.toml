@@ -7,7 +7,8 @@
 
 [project]
 test-env = ["QT_QPA_PLATFORM=offscreen", "DBUS_SESSION_BUS_ADDRESS="]
-exclude = ["build", "build-test"]
+# test/phone is a program for Android, built by `make test-phone`.
+exclude = ["build", "build-test", "build-phone", "test/phone"]
 
 # The library is src/ alone: the suite is more than one file, and fmake took
 # those without a main() for the library's.

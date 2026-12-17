@@ -8,7 +8,7 @@ indent_width = 4
 # A small tree: the floor guards against a filter collapsing the gated set.
 floor = 0.3
 
-exclude = ["build", "build-test", "__pycache__", ".claude"]
+exclude = ["build", "build-test", "build-phone", "__pycache__", ".claude"]
 
 # ASCII outside string literals (code-style.md).
 ascii_only = true

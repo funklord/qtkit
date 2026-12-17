@@ -1,0 +1,599 @@
+#!/usr/bin/env python3
+"""Work the phone program on an emulator or a phone, and say what it did.
+
+    run.py [--avd NAME | --serial SERIAL] callback.apk key.apk [-- CASE...]
+
+Each case starts the program anew, puts something up, does one thing as a
+finger or Back would, and reads the program's own account of it in Android's
+log. A case that could not be set up is a failure, never a pass: an
+"isn't responding" box of Android's own over the program once had a whole
+run touch nothing and report nothing wrong (2026-12-17).
+
+Ends by itself: every command and every wait has a limit, and an emulator
+this started is stopped however it ends. One given by --serial is left up.
+"""
+import argparse
+import os
+import re
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+ACTIVITY = "org.qtproject.qt.android.bindings.QtActivity"
+NOTHING_OPEN = {"sheet": 0, "popup": 0, "modal": 0, "keyboard": 0}
+
+
+class Device:
+	def __init__(self, adb, serial, log_path):
+		self.adb_command = [adb, "-s", serial]
+		self.log_path = log_path
+		self.log = open(log_path, "wb")
+		self.reader = None
+		self.mark = 0
+		self.package = ""
+		self.start_mark = 0
+
+	def adb(self, *arguments, limit=90):
+		return subprocess.run(self.adb_command + list(arguments), capture_output=True, text=True,
+		                      errors="replace", timeout=limit).stdout
+
+	def shell(self, command, limit=90):
+		return self.adb("shell", command, limit=limit)
+
+	def prepare(self, packages):
+		for path in packages:
+			# Android says it has started before it can do this, and has died
+			# of being asked at once: the service comes back by itself.
+			for attempt in range(8):
+				done = subprocess.run(self.adb_command + ["install", "-r", path], capture_output=True,
+				                      text=True, timeout=300)
+				if "Success" in done.stdout:
+					break
+				time.sleep(15)
+			else:
+				sys.exit(f"phone: {path} would not install: {done.stdout}{done.stderr}")
+		self.shell("settings put global hide_error_dialogs 1;"
+		           "settings put secure immersive_mode_confirmations confirmed;"
+		           "settings put secure show_ime_with_hard_keyboard 1;"
+		           "settings put secure stylus_handwriting_enabled 0;"
+		           "cmd overlay enable com.android.internal.systemui.navbar.gestural")
+		size = re.findall(r"(\d+)x(\d+)", self.shell("wm size"))[-1]
+		self.width, self.height = int(size[0]), int(size[1])
+		self.adb("logcat", "-c")
+		self.reader = subprocess.Popen(self.adb_command + ["logcat", "-v", "brief"], stdout=self.log,
+		                               stderr=subprocess.DEVNULL)
+
+	def close(self):
+		if self.reader:
+			self.reader.kill()
+			self.reader.wait()
+		self.log.close()
+
+	# What the program has said since the last forget().
+	def said(self, everything=False):
+		with open(self.log_path, "rb") as log:
+			log.seek(self.mark)
+			text = log.read().decode(errors="replace")
+		lines = [re.split(r"PROBE |\): (?!PROBE )", line, maxsplit=1)[1] for line in text.splitlines()
+		         if "PROBE " in line or "/qtkit.back" in line]
+		return [line for line in lines if everything or not line.startswith(("beat ", "at "))]
+
+	# Android's account of a program that ended, this case's.
+	def of_android(self):
+		with open(self.log_path, "rb") as log:
+			log.seek(self.start_mark)
+			text = log.read().decode(errors="replace")
+		return [line.strip()[:300] for line in text.splitlines()
+		        if re.search(r"Fatal signal|FATAL|Abort message|AndroidRuntime.*(Exception|Error|at )|"
+		                     r"(ANR in|has died|Killing|Force finishing).*qtkit|#\d\d pc .*(qtkit|Qt6)", line)][:25]
+
+	def forget(self):
+		self.mark = os.path.getsize(self.log_path)
+
+	# How things stand now, or nothing where the program says no more.
+	def state(self, limit=30):
+		start = os.path.getsize(self.log_path)
+		end = time.time() + limit
+		while time.time() < end:
+			with open(self.log_path, "rb") as log:
+				log.seek(start)
+				beats = re.findall(rb"PROBE beat (.*)", log.read())
+			# The first may have been under way as this was asked.
+			if len(beats) > 1:
+				words = beats[-1].decode().split()[1:]
+				return dict(zip(words[::2], map(int, words[1::2])))
+			time.sleep(0.2)
+		return None
+
+	def wait_for(self, limit=20, **wanted):
+		end = time.time() + limit
+		state = None
+		while time.time() < end:
+			state = self.state()
+			if state and all(state[key] == value for key, value in wanted.items()):
+				return state
+		raise NotSetUp(f"never {wanted}, but {state}")
+
+	# Getting ready is not what is tried: a tap lost on a busy machine is
+	# made again.
+	def tap_until(self, name, **wanted):
+		for attempt in range(3):
+			self.tap(name)
+			try:
+				return self.wait_for(limit=8, **wanted)
+			except NotSetUp as problem:
+				lost = problem
+		raise lost
+
+	def start(self, package):
+		for attempt in range(3):
+			try:
+				return self.start_once(package)
+			except NotSetUp as problem:
+				lost = problem
+		raise lost
+
+	def start_once(self, package):
+		self.package = package
+		self.shell(f"am force-stop {package}")
+		time.sleep(0.5)
+		self.start_mark = os.path.getsize(self.log_path)
+		self.shell(f"am start -W -n {package}/{ACTIVITY}")
+		if not self.state(60):
+			raise NotSetUp("it did not start")
+		end = time.time() + 30
+		while not self.in_front():
+			self.wait_button()
+			if time.time() > end:
+				raise NotSetUp("something else has the focus: " +
+				               self.shell("dumpsys window | grep mCurrentFocus").strip())
+			time.sleep(1)
+		time.sleep(0.5)
+		self.forget()
+
+	# A box of Android's own over the program, that some other is not
+	# responding, as from a busy start: told to wait, which closes it.
+	def wait_button(self):
+		if "Not Responding" not in self.shell("dumpsys window | grep mCurrentFocus"):
+			return
+		there = re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+		                  self.shell("uiautomator dump /dev/tty"))
+		if there:
+			left, top, right, bottom = map(int, there.groups())
+			self.shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+	def in_front(self):
+		return self.package + "/" in self.shell("dumpsys window | grep mCurrentFocus")
+
+	def left(self):
+		return self.package not in self.shell("dumpsys activity activities | grep -m1 topResumedActivity")
+
+	def place(self, name):
+		with open(self.log_path, "rb") as log:
+			log.seek(self.start_mark)
+			found = re.findall(rf"PROBE at {name} (.*)", log.read().decode(errors="replace"))
+		if not found:
+			raise NotSetUp(f"{name} is nowhere")
+		x, y, width, height = map(int, found[-1].split()[:4])
+		return x, y, width, height
+
+	def middle(self, name, down=0.5):
+		x, y, width, height = self.place(name)
+		return x + width // 2, int(y + height * down)
+
+	def tap(self, name, ms=90, down=0.5):
+		x, y = self.middle(name, down)
+		self.drag(x, y, x, y, ms)
+
+	def drag(self, x, y, to_x, to_y, ms):
+		self.shell(f"input swipe {x} {y} {to_x} {to_y} {ms}")
+
+	def back_key(self):
+		self.shell("input keyevent 4")
+
+	def back_swipe(self, down=0.4, from_x=2):
+		y = int(self.height * down)
+		self.drag(from_x, y, from_x + self.width // 2, y, 250)
+
+
+class NotSetUp(Exception):
+	pass
+
+
+def expect(wanted, what):
+	if not wanted:
+		raise AssertionError(what)
+
+
+# --- Back ---------------------------------------------------------------
+
+def opened(device, name, **wanted):
+	device.tap_until("deeper", depth=1)
+	device.tap_until(name, **wanted)
+
+
+def over_dialog(device, name, **wanted):
+	opened(device, "dialog", modal=1)
+	time.sleep(1)  # the dialog says where its buttons are
+	device.tap_until(name, **wanted)
+
+
+HANDED = "Back, handed over by Android"
+
+
+# A swipe Android makes no Back of is made again: on a busy machine it now and
+# then gives the program the finger and nothing else.
+def go_back(device, back):
+	for attempt in range(3):
+		device.forget()
+		back()
+		time.sleep(1.5)
+		if back != device.back_swipe or device.left() or any("Back" in line or line.startswith(("key ", "keyboard"))
+		                                                     for line in device.said()):
+			return
+	raise AssertionError("no Back came of three swipes")
+
+
+def after_back(device, back, **wanted):
+	go_back(device, back)
+	state = device.state(8)
+	expect(state, "the program says nothing more")
+	said = device.said()
+	expect(sum(line.startswith("key press") for line in said) <= said.count(HANDED),
+	       "Back came by Qt, which Android's thread then waits for")
+	expect(not device.left(), "the program was left")
+	for key, value in wanted.items():
+		expect(state[key] == value, f"{key} is {state[key]}, not {value}")
+
+
+def one_thing(name, **wanted):
+	def case(device, back):
+		opened(device, name, **wanted)
+		device.forget()
+		after_back(device, back, depth=1, **NOTHING_OPEN)
+	return case
+
+
+def beside(device, back):
+	opened(device, "dialog", modal=1)
+	device.drag(device.width // 2, int(device.height * 0.92), device.width // 2, int(device.height * 0.92), 90)
+	device.wait_for(modal=1)
+	device.forget()
+	after_back(device, back, depth=1, **NOTHING_OPEN)
+
+
+def two_things(name, **wanted):
+	def case(device, back):
+		over_dialog(device, name, **wanted)
+		device.forget()
+		after_back(device, back, depth=1, modal=1, sheet=0, popup=0)
+		after_back(device, back, depth=1, **NOTHING_OPEN)
+	return case
+
+
+def to_the_field(device):
+	# Two fifths of the page at a time, until the field is in sight.
+	for _ in range(8):
+		device.drag(device.width // 2, int(device.height * 0.85), device.width // 2,
+		            int(device.height * 0.45), 800)
+		time.sleep(1)
+		device.state()
+		_, y, _, height = device.place("field")
+		_, top, _, room = device.place("area")
+		if y + height <= top + room:
+			break
+	else:
+		raise NotSetUp("the field never came into sight")
+	device.tap_until("field", keyboard=1)
+
+
+def keyboard(device, back):
+	device.tap_until("deeper", depth=1)
+	to_the_field(device)
+	device.forget()
+	after_back(device, back, depth=1, **NOTHING_OPEN)
+	after_back(device, back, depth=0)
+
+
+def steps(device, back):
+	for depth in (1, 2):
+		device.tap_until("deeper", depth=depth)
+	device.forget()
+	after_back(device, back, depth=1)
+	after_back(device, back, depth=0)
+	go_back(device, back)
+	time.sleep(1)
+	expect(device.left(), "with nothing to go back from the program stayed")
+	# Back in it, Qt has asked Android for Back once more.
+	device.shell(f"am start -W -n {device.package}/{ACTIVITY}")
+	expect(device.state(20), "it did not come back")
+	time.sleep(1)
+	device.tap_until("deeper", depth=1)
+	after_back(device, back, depth=0)
+
+
+# Back 0 to 0.2 s after the tap that opens a window of Qt's.
+def race(device, _):
+	for attempt in range(8):
+		x, y = device.middle("plaincombo")
+		device.shell(f"input swipe {x} {y} {x} {y} 90; sleep {attempt % 4 * 0.05 + 0.02}; input keyevent 4")
+		time.sleep(1.5)
+		state = device.state(12)
+		if not state and device.left():
+			# The Back came before the list, and had only the program to leave.
+			device.shell(f"am start -W -n {device.package}/{ACTIVITY}")
+			state = device.state(15)
+		expect(state, f"stopped for good at try {attempt + 1}")
+		if state["popup"]:
+			device.back_key()
+			device.wait_for(popup=0)
+
+
+# --- Fingers ------------------------------------------------------------
+
+def said_once(device, line):
+	expect(device.said().count(line) == 1, f"not one \"{line}\" but {device.said()}")
+
+
+def tap_button(device, _):
+	device.tap("p1")
+	time.sleep(1)
+	said_once(device, "clicked p1")
+
+
+def drag_page(device, _):
+	x, y = device.middle("p3")
+	device.drag(x, y, x, y - device.height // 3, 2000)
+	time.sleep(1.5)
+	expect(device.state()["page"] > 0, "the page did not move")
+	expect(not [line for line in device.said() if line.startswith("clicked")], "the button dragged by was clicked")
+	expect(device.said().count("pressed p3") == device.said().count("released p3"),
+	       "the button was never said to be let go of")
+
+
+def drag_list(device, _):
+	x, y = device.middle("list", 0.85)
+	device.drag(x, y, x, y - device.height // 6, 2000)
+	time.sleep(1.5)
+	state = device.state()
+	expect(state["rows"] > 0 and state["page"] == 0, f"the list at {state['rows']}, the page at {state['page']}")
+	expect(not [line for line in device.said() if line.startswith("row clicked")], "a row was clicked")
+
+
+def tap_row(device, _):
+	device.tap("list", down=0.3)
+	time.sleep(1)
+	expect([line for line in device.said() if line.startswith("row clicked")], "no row was clicked")
+	expect("menu asked" not in device.said(), "a tap asked for the menu")
+
+
+def hold_row(device, _):
+	device.tap("list", 900, down=0.3)
+	time.sleep(1)
+	said_once(device, "menu asked")
+	expect(device.state()["sheet"] == 1, "the menu did not stay open")
+
+
+def quick_combo(name, **wanted):
+	def case(device, _):
+		device.tap(name, 40)
+		time.sleep(1.5)
+		state = device.state()
+		for key, value in wanted.items():
+			expect(state[key] == value, f"{key} is {state[key]}, not {value}")
+	return case
+
+
+def drag_combo(device, _):
+	x, y = device.middle("plaincombo")
+	device.drag(x, y, x, y - device.height // 5, 1500)
+	time.sleep(1.5)
+	state = device.state()
+	expect(state["page"] > 0 and not state["popup"], f"the page at {state['page']}, the list {state['popup']}")
+
+
+def edge(device, _):
+	device.tap_until("deeper", depth=1)
+	device.forget()
+	_, y = device.middle("p2")
+	# From just inside, so that the button has the press before it is taken.
+	device.back_swipe(y / device.height, from_x=36)
+	time.sleep(1.5)
+	expect(not [line for line in device.said() if line.startswith("clicked")], "the swipe clicked a button")
+	expect(device.state()["depth"] == 0, "the swipe did not go back")
+
+
+# With adjustResize only: else Android moves the whole window up, which
+# neither the program nor its log is told of.
+def caret(device, _):
+	if not device.package.endswith("_key"):
+		return
+	to_the_field(device)
+	time.sleep(2)
+	keys = re.search(r"type=ime frame=\[\d+,(\d+)\]", device.shell("dumpsys window"))
+	if not keys:
+		raise NotSetUp("Android knows of no keyboard")
+	_, y, _, height = device.place("field")
+	expect(y + height <= int(keys.group(1)), f"the field, to {y + height}, is under the keyboard at {keys.group(1)}")
+
+
+# Qt does this itself since 6.12: the status bar and the gesture bar are
+# Android's to draw, over a window that is the whole screen.
+def bars(device, _):
+	found = device.shell("dumpsys window | grep -E 'type=(statusBars|navigationBars) '")
+	top = re.search(r"type=statusBars frame=\[\d+,\d+\]\[\d+,(\d+)\]", found)
+	bottom = re.search(r"type=navigationBars frame=\[\d+,(\d+)\]", found)
+	if not top or not bottom:
+		raise NotSetUp(f"Android says nothing of its bars: {found[:300]}")
+	first = device.place("qmenu")[1]
+	_, y, _, height = device.place("area")
+	expect(int(top.group(1)) > 0 and first >= int(top.group(1)), f"{first} is under the status bar, to {top.group(1)}")
+	expect(y + height <= int(bottom.group(1)), f"{y + height} is under the bar at {bottom.group(1)}")
+
+
+CASES = {}
+for name, case in (
+	("menu", one_thing("qmenu", popup=1)),
+	("sheet", one_thing("sheet", sheet=1)),
+	("combo", one_thing("plaincombo", popup=1)),
+	("dialog", one_thing("dialog", modal=1)),
+	("beside", beside),
+	("dialog-menu", two_things("d_qmenu", popup=1)),
+	("dialog-sheet", two_things("d_sheet", sheet=1)),
+	("keyboard", keyboard),
+	("steps", steps),
+):
+	CASES["key/" + name] = (case, "key")
+	CASES["swipe/" + name] = (case, "swipe")
+for name, case in (
+	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
+	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
+	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret),
+	("bars", bars),
+):
+	CASES[name if name in ("race", "bars") else "finger/" + name] = (case, "")
+
+
+def run(device, package, chosen):
+	failed = 0
+	for name in chosen:
+		case, how = CASES[name]
+		try:
+			device.start(package)
+			case(device, {"key": device.back_key, "swipe": device.back_swipe, "": None}[how])
+			print(f"ok: {package.rsplit('_', 1)[1]} {name}", flush=True)
+		except (AssertionError, NotSetUp, subprocess.TimeoutExpired) as problem:
+			failed += 1
+			kind = "NOT SET UP" if isinstance(problem, NotSetUp) else "FAIL"
+			print(f"{kind}: {package.rsplit('_', 1)[1]} {name}: {problem}\n  {' | '.join(device.said())[:1200]}",
+			      flush=True)
+			for line in device.of_android():
+				print(f"  android: {line}", flush=True)
+	return failed
+
+
+def start_emulator(adb, avd):
+	emulator = os.path.join(os.path.dirname(os.path.dirname(adb)), "emulator", "emulator")
+	# An adb server of its own, which the emulator makes itself known to: the
+	# usual one is everybody's, and somebody restarting it lost this one
+	# (2026-12-17). It looks for no other emulator, as theirs are not its.
+	with socket.socket() as free:
+		free.bind(("127.0.0.1", 0))
+		os.environ["ANDROID_ADB_SERVER_PORT"] = str(free.getsockname()[1])
+	os.environ["ADB_LOCAL_TRANSPORT_MAX_PORT"] = "5554"
+	subprocess.run([adb, "start-server"], capture_output=True, timeout=60)
+	for port in range(5680, 5800, 2):
+		with socket.socket() as probe:
+			if probe.connect_ex(("127.0.0.1", port)):
+				break
+	else:
+		sys.exit("phone: no free port for an emulator")
+	process = subprocess.Popen([emulator, "-avd", avd, "-read-only", "-no-window", "-no-audio", "-no-boot-anim",
+	                            "-no-snapshot-save", "-port", str(port)],
+	                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+	serial = f"emulator-{port}"
+	print(f"phone: {avd} as {serial}", flush=True)
+	end = time.time() + 600
+	try:
+		wait_for_boot(adb, serial, process, end)
+	except BaseException:
+		stop_emulator(adb, serial, process)
+		raise
+	return process, serial
+
+
+# The emulator first and all the way: it starts an adb server where it finds
+# none, and one was left behind.
+def stop_emulator(adb, serial, process):
+	try:
+		subprocess.run([adb, "-s", serial, "emu", "kill"], capture_output=True, timeout=30)
+		process.wait(30)
+	except subprocess.TimeoutExpired:
+		process.terminate()
+		try:
+			process.wait(30)
+		except subprocess.TimeoutExpired:
+			process.kill()
+			process.wait()
+	subprocess.run([adb, "kill-server"], capture_output=True, timeout=30)
+
+
+def wait_for_boot(adb, serial, process, end):
+	while time.time() < end and process.poll() is None:
+		# As early as it is taken: the boxes come while it starts.
+		try:
+			booted = subprocess.run([adb, "-s", serial, "shell", "settings put global hide_error_dialogs 1;"
+			                         "getprop sys.boot_completed"], capture_output=True, text=True,
+			                        timeout=60).stdout.strip()
+		except subprocess.TimeoutExpired:
+			booted = ""
+		if booted.endswith("1"):
+			return wait_for_rest(adb, serial)
+		time.sleep(3)
+	sys.exit(f"phone: {serial} did not start")
+
+
+# Started is not settled: a program put up at once is ended by Android for
+# having no window with the focus yet. Until less is waiting to run than
+# there are processors for, or as long as that is worth.
+def wait_for_rest(adb, serial):
+	end = time.time() + 420
+	while time.time() < end:
+		time.sleep(10)
+		try:
+			said = subprocess.run([adb, "-s", serial, "shell", "nproc; cat /proc/loadavg"], capture_output=True,
+			                      text=True, timeout=60).stdout.split()
+		except subprocess.TimeoutExpired:
+			continue
+		if len(said) > 1 and float(said[1]) < float(said[0]):
+			return
+	print("phone: still busy after seven minutes; going on", flush=True)
+
+
+def main():
+	parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+	parser.add_argument("--adb", default=os.path.expanduser("~/Android/Sdk/platform-tools/adb"))
+	parser.add_argument("--avd", help="an emulator to start, and stop after")
+	parser.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL"), help="a device that is up")
+	parser.add_argument("--log", help="keep Android's log here")
+	parser.add_argument("packages", nargs=2, metavar="APK")
+	parser.add_argument("cases", nargs="*", metavar="CASE", help="of: " + " ".join(CASES))
+	options = parser.parse_args()
+	unknown = [name for name in options.cases if name not in CASES]
+	if unknown:
+		sys.exit(f"phone: no case {' '.join(unknown)}; there are {' '.join(CASES)}")
+	if not options.avd and not options.serial:
+		sys.exit("phone: name a device that is up with ANDROID_SERIAL, or an emulator to start with PHONE_AVD")
+	# Ended from outside, as by a time limit, it still stops its emulator.
+	# Once: a second would end the stopping.
+	def ended(*_):
+		signal.signal(signal.SIGTERM, signal.SIG_IGN)
+		sys.exit("phone: ended from outside")
+	signal.signal(signal.SIGTERM, ended)
+	emulator = None
+	serial = options.serial
+	if options.avd:
+		emulator, serial = start_emulator(options.adb, options.avd)
+	failed = ran = 0
+	with tempfile.TemporaryDirectory(prefix="qtkit-phone-") as scratch:
+		device = Device(options.adb, serial, options.log or os.path.join(scratch, "log"))
+		try:
+			device.prepare(options.packages)
+			for path in options.packages:
+				package = "org.qtproject.example." + os.path.basename(path).removesuffix(".apk")
+				chosen = options.cases or list(CASES)
+				failed += run(device, package, chosen)
+				ran += len(chosen)
+		finally:
+			device.close()
+			if emulator:
+				stop_emulator(options.adb, serial, emulator)
+	print(f"{ran} case(s), {failed} failure(s)")
+	return 1 if failed or not ran else 0
+
+
+if __name__ == "__main__":
+	sys.exit(main())

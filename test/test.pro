@@ -17,6 +17,11 @@ include(../qtkit.pri)
 QMAKE_CXXFLAGS += -Wall -Wextra
 QMAKE_CXXFLAGS_RELEASE -= -O2
 QMAKE_CXXFLAGS_RELEASE += -Os
+# `make test-sanitize`.
+sanitized {
+	QMAKE_CXXFLAGS += -fsanitize=address,undefined -g
+	QMAKE_LFLAGS += -fsanitize=address,undefined
+}
 SOURCES += \
 	back_checks.cpp \
 	check.cpp \

@@ -417,6 +417,7 @@ fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
 | A row chosen by a screen reader | fuzznet | its double tap only selects, so a list acting on a click could be read and not chosen from |
 | One sheet at a time, but over the overlay it came from | fuzzypickles | a picker's own list closed the picker |
 | Closed by a whole tap outside, not its press | fuzzypickles | Back's gesture begins as one |
+| And by no finger that has moved | new | a swipe that Android ends as a finger lifted closed the sheet, and its Back then went a step further; `make test-phone` met it |
 | Back closes it | new | fuzzypickles' window asks for the open one itself; `qtkit_back_key` does here |
 | Rows 48 px for a finger by themselves | new | fuzzypickles' come of its touch style |
 | A label's Copy by it | new | `Qt::ActionsContextMenu` always makes a window |
@@ -431,6 +432,11 @@ touches TalkBack sees: a row over a main window with a list behind it is read
 and chosen, and the window behind can be explored once it has closed. snurra
 has tried a submenu, a combo box, a sheet over a dialog and Back on
 Android 14. A question, with more than one answer, is the notice bar's.
+bbq-predictor took it the same day: 8 rows of 8 chosen by a double tap. Two
+things it saw: TalkBack's green frame stays round the combo box until
+something in the sheet is explored; and a `QInputDialog` makes a combo box of
+Qt's own, whose list a double tap only marks a row in, where
+`QInputDialog::UseListViewForComboBoxItems` is the way round.
 fuzznet's `press_again.h` (the same button twice within ten seconds) and
 its `fzn_select_rows_through_cells`, for a tree under a screen reader,
 stay there: no second tree has wanted either.
@@ -503,7 +509,8 @@ beerssh's and snurra's (`app/back_key`) grown from it, and netcfgd's
 | A press that closed something taken whole | beerssh | its release found the window behind, and left the program |
 | A dialog cancelled, not closed | bbq-predictor, snurra | beerssh and netcfgd close it |
 | A swipe's finger that closed a menu has used its Back | bbq-predictor | netcfgd does not have it |
-| 1500 ms, and 400 where the finger is said to have lifted | beerssh | snurra drops the second, one swipe in seven |
+| 1500 ms for its Back to come, and for a finger said to have lifted only where it began at a side of the screen and went somewhere | beerssh, whose second was 400 ms from any finger | snurra drops that one, one swipe in seven. 400 was too short on a loaded emulator, and a tap that picks an entry is never to take the next Back |
+| A menu that was open as the finger came down and is not now | new | beerssh and bbq-predictor wait to hear that its window is hidden, and the Back can come while it is being hidden |
 | The keys kept by a dialog tapped beside | all but netcfgd | beerssh's test of who has them, which lets a dialog's own child have them |
 | Two presses with no release between are one Back | netcfgd, which has a third of a second | beerssh and bbq-predictor know only a key repeat. 1.5 s here: the second came later than 333 ms on a loaded emulator and went back twice |
 | A press Qt drops taken all the same | new | see below |
@@ -511,11 +518,15 @@ beerssh's and snurra's (`app/back_key`) grown from it, and netcfgd's
 | The keyboard put away first | beerssh | Qt did, until Android gave the key to us |
 | Android's thread not waited on | all four | Qt waits, and froze where a drop-down was opening: netcfgd, 5 of 24 cold starts |
 
-**Tried on an emulator on 2026-12-17**, Android 16 and Qt 6.12.0: a menu, a
-sheet, a drop-down, a dialog, a dialog tapped beside, a menu and a sheet over
-a dialog, the keyboard, two steps back and out, each by the key and by the
-swipe, with the Java class and without: 36 of 36 in the end. A swipe begun on
-the keyboard itself gives the program nothing at all, and was not looked into.
+**Tried on an emulator on 2026-12-17**, Android 16 and Qt 6.12.0, and kept as
+`make test-phone` (`test/phone/`): a menu, a sheet, a drop-down, a dialog, a
+dialog tapped beside, a menu and a sheet over a dialog, the keyboard, two
+steps back and out, each by the key and by the swipe, in a program that has
+Android's Back callback on and in one that has it off. A swipe begun on the
+keyboard itself gives the program nothing at all, and was not looked into; one
+elsewhere is now and then seen as a finger and no Back, by Android's doing.
+bbq-predictor on a hull phone: its own filter, which gives the focus back,
+missed 3 swipes of 10 beside a dialog, and this one none of 12.
 
 **A swipe beside a dialog left the program**, with the dialog up, or did
 nothing. The finger gives the keys to the window behind, and giving them back
@@ -525,14 +536,29 @@ by Qt, in `processKeyEvent()`, before any filter hears of it (a
 by `QWindowSystemEventHandler`, and a Back that would be dropped is taken
 there. 67 of 80 swipes beside a dialog came that way; 79 of the 80 closed it, and the one that did nothing was not seen again.
 
-**The Java class is needed wherever Qt opens a window of its own for a menu or
-a drop-down.** Without it, Back within 0.2 s of tapping Qt's `QComboBox`
-stopped the program for good in 18 tries of 30; with it in 0 of 30. A
-`qtkit_combo_box`, which opens a sheet, makes no window and was 18 of 18
-without it. It stays the program's, named in the call: three trees have the
-same forty lines in their own package, and the manifest has to say
-`enableOnBackInvokedCallback="false"`. The suite holds the filter; what is
-taken ahead of Qt is Android's alone.
+**Back is taken from Android ahead of Qt, by Java of qtkit's own**,
+`android/qtkit_back.java`. With Qt's way Back within 0.2 s of tapping Qt's
+`QComboBox` stopped the program for good in 18 tries of 30, and with a class
+like this in 0 of 30; a `qtkit_combo_box`, which opens a sheet, makes no
+window and went on in 18 of 18 without one. bbq-predictor, beerssh, snurra and netcfgd
+each had the same forty lines in their own package, and an object that has to
+be told of them leaves the freeze to whoever forgets, so `qtkit_back_key` asks
+for it as it is made.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| The window's callback wrapped | all four | an activity of one's own moves the home-screen icon's name |
+| Android 13's Back callback registered too | new | the four turn it off in the manifest, where a swipe is then a key. A program that says nothing has it on, and its swipes went by Qt |
+| Registered again as the window gets the focus | new | the latest is asked first: Qt registers its own each time the program comes back, and the keyboard its own as it is shown, which is to go before ours |
+| The key left alone where the callback has had it | new | the Back key comes by both |
+
+**How Java gets into a program's package**: `qtkit.pri` adds it to `INSTALLS`,
+as Qt's `apk` and `aab` run `make install` into `android-build`, and Gradle
+compiles what is in `java/` there. The program's own `ANDROID_PACKAGE_SOURCE_DIR`
+is not touched. Not in `src/`, where androiddeployqt takes away what the
+program's own has not, and not a `.jar`, which would want a compiler at
+qmake's time. A package made some other way has no class: `qtkit.back` warns
+of it and Qt has Back as before.
 
 ## Fonts {#fonts}
 
@@ -686,6 +712,16 @@ session next touches the code it replaces; qtkit does not edit them.
 hydra's `flow_layout` and fuzzypickles' `fzp_flow_layout` are the
 candidates now, with the theme copies.
 
+- **Android's bars are not a piece.** fuzzypickles' `android_insets`,
+  bbq-predictor's `apply_safe_area` and netcfgd's `ClearOfBars.java` each
+  keep a window's contents clear of the status and gesture bars, from when
+  Qt's safe area was the display's cutout alone. Qt 6.12 counts the bars in
+  (`QtWindow.java`) and a main window's layout keeps clear of them; the
+  keyboard makes the window lower where the manifest has `adjustResize`.
+  Seen on Android 16 with Qt 6.12.0, and `make test-phone` holds it. What the
+  three do beyond that, a title bar of Android's and a Fold that says two
+  things, is for them to weigh as they touch it.
+
 ### Not yet taken {#candidates}
 
 Status: open
@@ -693,16 +729,6 @@ Decides: qtkit-candidates
 
 Reported by the trees since 2026-12-11. What holds each back:
 
-- **Android's bars over the window** (fuzzypickles `android_insets`,
-  bbq-predictor `apply_safe_area`, netcfgd `ClearOfBars.java` with
-  `layout.cpp`). Half Java in the consumer's own package, and its faults
-  show only on a device, so it wants an Android build and a hull phone in
-  qtkit's suite. Worth doing as its own piece of work, with the
-  android-build skill, not in passing.
-- **The Java of *Back*.** It could be qtkit's own class,
-  `se.vibes.qtkit`, once there is a way for `qtkit.pri` to add Java to a
-  consumer's `ANDROID_PACKAGE_SOURCE_DIR`, which it does not own. The same
-  question as the bars above, and to be settled with it.
 - **The flow layout's third copy** is fuzznet's `flow_row`. fuzznet vendors
   qtkit since 2026-12, so it can go when its session next touches it.
 - **An act's answer near the act** (fuzznet `gui/answer_near.h`,

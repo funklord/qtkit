@@ -3,6 +3,8 @@
 # TARGETS
 #   make            the static library, in $(BUILD_DIR)/lib
 #   make test       build and run the tests (never built by plain make)
+#   make test-sanitize  the tests under gcc's address and undefined sanitizers
+#   make test-phone Back and fingers on Android: ANDROID_SERIAL= or PHONE_AVD=
 #   make style      the style gate: its suite, whitespace and indentation, docs
 #   make hooks      install the commit-msg hook
 #   make clean      the build's own clean; veryclean removes the build trees
@@ -11,6 +13,8 @@ QMAKE ?= $(shell command -v qmake6 2>/dev/null || command -v qmake 2>/dev/null |
 
 BUILD_DIR      ?= build
 TEST_BUILD_DIR ?= $(BUILD_DIR)-test
+
+PHONE_BUILD_DIR ?= $(BUILD_DIR)-phone
 
 LIB      = $(BUILD_DIR)/lib/libqtkit.a
 TEST_BIN = $(TEST_BUILD_DIR)/qtkit-tests
@@ -57,6 +61,22 @@ test: tests-build
 	@[ -x $(CONSUMER_DIR)/consumer ] || { echo "test: no consumer at $(CONSUMER_DIR)" >&2; exit 1; }
 	DBUS_SESSION_BUS_ADDRESS= timeout $(TEST_TIMEOUT) ./$(CONSUMER_DIR)/consumer
 
+# The same checks with gcc's sanitizers in, in a build of their own, the first
+# thing found ending the run. Leaks are not asked about: Qt and fontconfig
+# keep theirs to the end.
+SANITIZED_DIR = $(TEST_BUILD_DIR)/sanitized
+test-sanitize:
+	mkdir -p $(SANITIZED_DIR)
+	cd $(SANITIZED_DIR) && $(QMAKE) $(CURDIR)/test/test.pro CONFIG+=sanitized
+	$(MAKE) -C $(SANITIZED_DIR)
+	QT_QPA_PLATFORM=offscreen DBUS_SESSION_BUS_ADDRESS= ASAN_OPTIONS=detect_leaks=0 \
+		UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
+		timeout 600 ./$(SANITIZED_DIR)/qtkit-tests
+
+# Wants an Android kit and an emulator or a phone; see test/phone/Makefile.
+test-phone:
+	$(MAKE) -f test/phone/Makefile PHONE_BUILD_DIR=$(PHONE_BUILD_DIR)
+
 # The gate's own suite first, since a gate's pass means something only once
 # the gate is known to work.
 style:
@@ -79,7 +99,7 @@ clean:
 # The build trees are this Makefile's own creations, named by variables that
 # are checked non-empty and relative before anything is removed.
 veryclean: clean
-	@for dir in $(BUILD_DIR) $(TEST_BUILD_DIR); do \
+	@for dir in $(BUILD_DIR) $(TEST_BUILD_DIR) $(PHONE_BUILD_DIR); do \
 		test -n "$$dir" || { echo "veryclean: refusing an empty path" >&2; exit 1; }; \
 		case "$$dir" in \
 			/*) echo "veryclean: refusing the absolute path $$dir" >&2; exit 1 ;; \
@@ -89,5 +109,5 @@ veryclean: clean
 		echo "rm -rf $$dir"; rm -rf "$$dir"; \
 	done
 
-.PHONY: all test tests-build style hooks clean veryclean FORCE
+.PHONY: all test tests-build test-sanitize test-phone style hooks clean veryclean FORCE
 FORCE:

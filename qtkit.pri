@@ -28,6 +28,15 @@ INCLUDEPATH += $$QTKIT_ROOT/include
 # Back is handed to Qt on Android by its platform interface, and a window's
 # surface made ahead of it by its lock; both are private.
 android: QT += core-private gui-private
+# The Java half, beside the program's own and not in its package directory:
+# Qt's `apk` and `aab` both run `make install` into android-build, and Gradle
+# compiles what is in java/ there. Not in src/: androiddeployqt takes away
+# from it what the program's own has not.
+android {
+	qtkit_java.files = $$QTKIT_ROOT/android/qtkit_back.java
+	qtkit_java.path = /java/se/vibes/qtkit
+	INSTALLS += qtkit_java
+}
 contains(QT, dbus) {
 	DEFINES += QTKIT_HAVE_DBUS
 	HEADERS += $$QTKIT_ROOT/src/qtkit_portal_listener.h

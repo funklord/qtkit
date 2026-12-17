@@ -1,0 +1,208 @@
+// The phone program: every part of qtkit a finger or Back works, in one
+// window, saying in Android's log what happens and where each part is.
+// test/phone/run.py works it from outside; see there.
+
+#include <QtWidgets>
+#include "qtkit/qtkit_back_key.h"
+#include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_sheet.h"
+#include "qtkit/qtkit_style.h"
+#include "qtkit/qtkit_surface_guard.h"
+
+#define SAY(...) qInfo("PROBE " __VA_ARGS__)
+
+static void where(QWidget *w)
+{
+	const qreal r = w->devicePixelRatioF();
+	const QPoint p = w->mapToGlobal(QPoint(0, 0));
+	SAY("at %s %d %d %d %d dp %d shown %d", qPrintable(w->objectName()), int(p.x() * r), int(p.y() * r),
+	    int(w->width() * r), int(w->height() * r), w->height(), int(!w->visibleRegion().isEmpty()));
+}
+
+struct watcher : QObject {
+	bool eventFilter(QObject *o, QEvent *e) override
+	{
+		const auto t = e->type();
+		if (o->isWindowType() && (t == QEvent::KeyPress || t == QEvent::KeyRelease))
+			SAY("key %s %d on %s", t == QEvent::KeyPress ? "press" : "release",
+			    static_cast<QKeyEvent *>(e)->key(), o->metaObject()->className());
+		if (o->isWindowType() && (t == QEvent::TouchBegin || t == QEvent::TouchEnd || t == QEvent::TouchCancel))
+			SAY("touch %s", t == QEvent::TouchBegin ? "begin" : t == QEvent::TouchEnd ? "end" : "cancel");
+		if (QWidget *w = qobject_cast<QWidget *>(o)) {
+			const bool mine = w->isWindow() || w == sheet;
+			if (t == QEvent::Show && w->isWindow())
+				SAY("window %s shown", w->metaObject()->className());
+			if (t == QEvent::Hide && mine)
+				SAY("window %s hidden", w->metaObject()->className());
+		}
+		return false;
+	}
+	QPointer<QWidget> sheet;
+};
+
+int main(int argc, char **argv)
+{
+	qputenv("QT_LOGGING_RULES", "qtkit.*=true");
+	QApplication app(argc, argv);
+	qtkit_style::install(app);
+	qtkit_set_touch(true);
+	qtkit_guard_surfaces(app);
+	watcher watch;
+
+	QMainWindow window;
+	QWidget *middle = new QWidget;
+	QVBoxLayout *column = new QVBoxLayout(middle);
+	QGridLayout *top = new QGridLayout;
+	column->addLayout(top);
+	int depth = 0;
+	int cell = 0;
+	QLabel *state = new QLabel("depth 0");
+	auto button = [&](const char *name, QLayout *into) {
+		QPushButton *b = new QPushButton(name);
+		b->setObjectName(name);
+		QObject::connect(b, &QPushButton::pressed, [name] { SAY("pressed %s", name); });
+		QObject::connect(b, &QPushButton::released, [name] { SAY("released %s", name); });
+		QObject::connect(b, &QPushButton::clicked, [name] { SAY("clicked %s", name); });
+		if (into == top) {
+			top->addWidget(b, cell / 3, cell % 3);
+			++cell;
+		} else {
+			into->addWidget(b);
+		}
+		return b;
+	};
+	auto fill = [](QMenu *m) {
+		for (const char *n : { "one", "two", "three" })
+			m->addAction(n, [n] { SAY("chosen %s", n); });
+		return m;
+	};
+	QPushButton *qmenu = button("qmenu", top);
+	QObject::connect(qmenu, &QPushButton::clicked, [&] {
+		QMenu *m = fill(new QMenu(&window));
+		m->setAttribute(Qt::WA_DeleteOnClose);
+		m->popup(qmenu->mapToGlobal(QPoint(60, 300)));
+	});
+	QPushButton *sheet = button("sheet", top);
+	QObject::connect(sheet, &QPushButton::clicked, [&] {
+		QMenu *m = fill(new QMenu(&window));
+		qtkit_popup_menu(m, sheet, sheet->mapToGlobal(QPoint(0, 300)));
+	});
+	QObject::connect(button("dialog", top), &QPushButton::clicked, [&] {
+		QDialog d(&window);
+		d.setWindowTitle("A question");
+		QVBoxLayout *l = new QVBoxLayout(&d);
+		l->addWidget(new QLabel("Words of the dialog"));
+		QPushButton *a = button("d_qmenu", l);
+		QPushButton *b = button("d_sheet", l);
+		QObject::connect(a, &QPushButton::clicked, [&] {
+			QMenu *m = fill(new QMenu(&d));
+			m->popup(a->mapToGlobal(QPoint(10, 10)));
+		});
+		QObject::connect(b, &QPushButton::clicked, [&] {
+			qtkit_popup_menu(fill(new QMenu(&d)), b, b->mapToGlobal(QPoint(10, 10)));
+		});
+		QObject::connect(&d, &QDialog::rejected, [] { SAY("dialog rejected"); });
+		QObject::connect(&d, &QDialog::accepted, [] { SAY("dialog accepted"); });
+		QTimer::singleShot(700, &d, [&] { where(a); where(b); d.setObjectName("dialogbox"); where(&d); });
+		d.exec();
+	});
+	QObject::connect(button("deeper", top), &QPushButton::clicked, [&] {
+		state->setText(QString("depth %1").arg(++depth));
+		SAY("depth %d", depth);
+	});
+	QPushButton *left = button("left", top);
+	QPushButton *right = button("right", top);
+	qtkit_own_finger(left);
+	qtkit_own_finger(right);
+	column->addWidget(state);
+
+	QScrollArea *area = new QScrollArea;
+	area->setWidgetResizable(true);
+	QWidget *page = new QWidget;
+	QVBoxLayout *l = new QVBoxLayout(page);
+	area->setWidget(page);
+	column->addWidget(area, 1);
+	button("p0", l);
+	QComboBox *combo = new qtkit_combo_box;
+	combo->setObjectName("sheetcombo");
+	QComboBox *plain = new QComboBox;
+	plain->setObjectName("plaincombo");
+	for (QComboBox *c : { combo, plain }) {
+		c->addItems({ "red", "green", "blue", "white" });
+		l->addWidget(c);
+		QObject::connect(c, &QComboBox::currentTextChanged,
+		                 [c](const QString &t) { SAY("%s is %s", qPrintable(c->objectName()), qPrintable(t)); });
+	}
+	QListWidget *list = new QListWidget;
+	list->setObjectName("list");
+	list->setFixedHeight(240);
+	for (int i = 0; i < 60; ++i)
+		list->addItem(QString("row %1").arg(i));
+	l->addWidget(list);
+	QObject::connect(list, &QListWidget::itemClicked, [](QListWidgetItem *i) { SAY("row clicked %s", qPrintable(i->text())); });
+	QObject::connect(list->selectionModel(), &QItemSelectionModel::currentChanged,
+	                 [](const QModelIndex &i) { SAY("row current %d", i.row()); });
+	list->viewport()->setContextMenuPolicy(Qt::DefaultContextMenu);
+	list->setContextMenuPolicy(Qt::CustomContextMenu);
+	QObject::connect(list, &QWidget::customContextMenuRequested, [&](const QPoint &p) {
+		SAY("menu asked");
+		qtkit_popup_menu(fill(new QMenu(&window)), list, list->viewport()->mapToGlobal(p));
+	});
+	qtkit_menu_on_hold(list->viewport());
+	for (const char *n : { "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12" })
+		button(n, l);
+	QLineEdit *field = new QLineEdit;
+	field->setObjectName("field");
+	l->addWidget(field);
+	qtkit_scroll_by_finger(area);
+	qtkit_scroll_lists_by_finger(app);
+	qtkit_keep_caret_in_sight(area);
+
+	QObject::connect(area->verticalScrollBar(), &QScrollBar::valueChanged, [](int v) { SAY("page %d", v); });
+	QObject::connect(list->verticalScrollBar(), &QScrollBar::valueChanged, [](int v) { SAY("rows %d", v); });
+	QObject::connect(QGuiApplication::inputMethod(), &QInputMethod::visibleChanged,
+	                 [] { SAY("keyboard %d", int(QGuiApplication::inputMethod()->isVisible())); });
+	QObject::connect(&app, &QGuiApplication::applicationStateChanged, [](Qt::ApplicationState s) { SAY("state %d", int(s)); });
+
+	window.setCentralWidget(middle);
+	qtkit_back_key back(app, [&] {
+		if (!depth)
+			return false;
+		state->setText(QString("depth %1").arg(--depth));
+		SAY("stepped back to %d", depth);
+		return true;
+	});
+	QObject::connect(&back, &qtkit_back_key::leaving, [] { SAY("leaving"); });
+	app.installEventFilter(&watch); // after Back's, so asked first
+	// Where everything is, whenever it has changed, and that the program is alive.
+	QTimer tell;
+	QString last;
+	QObject::connect(&tell, &QTimer::timeout, [&] {
+		QString now;
+		const QWidgetList all = window.findChildren<QWidget *>();
+		for (QWidget *w : all)
+			if (!w->objectName().isEmpty() && !w->objectName().startsWith("qt_"))
+				now += QString("%1%2%3 ").arg(w->mapToGlobal(QPoint()).y()).arg(w->height()).arg(w->visibleRegion().isEmpty());
+		static int beat = 0;
+		QWidget *open = qtkit_open_sheet();
+		QWidget *popup = QApplication::activePopupWidget();
+		QWidget *modal = QApplication::activeModalWidget();
+		SAY("beat %d sheet %d popup %d modal %d depth %d page %d rows %d keyboard %d", ++beat, int(open != nullptr),
+		    int(popup != nullptr), int(modal != nullptr), depth, area->verticalScrollBar()->value(),
+		    list->verticalScrollBar()->value(), int(QGuiApplication::inputMethod()->isVisible()));
+		if (now == last)
+			return;
+		last = now;
+		for (QWidget *w : all) {
+			static const QStringList told = { "qmenu", "sheet", "dialog", "deeper", "left", "right", "p1", "p2", "p3",
+				                          "sheetcombo", "plaincombo", "list", "field" };
+			if (told.contains(w->objectName()))
+				where(w);
+		}
+		area->setObjectName("area");
+		where(area);
+	});
+	tell.start(250);
+	window.showMaximized();
+	return app.exec();
+}

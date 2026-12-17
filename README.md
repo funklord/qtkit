@@ -77,7 +77,10 @@ either, nor any other window of its own: one call in `main()`,
 
 **A phone's Back** closes the menu or the dialog that is open, or goes one
 step back in the program, and leaves it only when there is nothing to go
-back from. Qt leaves it with the dialog still up.
+back from. Qt leaves it with the dialog still up, or stops for good where
+Back came as a drop-down was opening. One object made in `main()`,
+`qtkit_back_key back(app)`; the Java it needs comes into the package by
+itself.
 
 **Two fields**: one that offers the names there are to choose from and
 takes anything else typed, as typed; and one that grows line by line with
@@ -125,6 +128,8 @@ exists:
 
     make          # libqtkit.a, so the tree builds on its own
     make test     # the suite, offscreen
+    make test-sanitize                  # the same under gcc's sanitizers
+    make test-phone PHONE_AVD=name      # Back and fingers, on that emulator
 
 `fmake` builds it as well as `make` does.
 
