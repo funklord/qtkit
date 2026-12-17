@@ -9,7 +9,8 @@ TEMPLATE = app
 TARGET = qtkit-tests
 CONFIG += console
 CONFIG -= app_bundle
-QT += dbus
+# testlib for its touches alone; without QTEST_MAIN no crash handler comes.
+QT += dbus testlib
 
 include(../qtkit.pri)
 
@@ -19,6 +20,7 @@ QMAKE_CXXFLAGS_RELEASE += -Os
 SOURCES += \
 	check.cpp \
 	field_checks.cpp \
+	finger_checks.cpp \
 	fit_checks.cpp \
 	label_checks.cpp \
 	list_checks.cpp \

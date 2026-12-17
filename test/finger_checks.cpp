@@ -1,0 +1,314 @@
+#include "finger_checks.h"
+
+#include "check.h"
+#include "qtkit/qtkit_finger.h"
+
+#include <QAbstractItemView>
+#include <QApplication>
+#include <QComboBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QPlainTextEdit>
+#include <QPointingDevice>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QScroller>
+#include <QTest>
+#include <QVBoxLayout>
+
+namespace {
+
+QPointingDevice *screen()
+{
+	static QPointingDevice *made = QTest::createTouchDevice();
+	return made;
+}
+
+// Put down at `from`, moved to `to` in steps, held for `hold` and lifted.
+// Waited for truly: a drag that takes no time scrolls nothing.
+void finger(QWidget *on, const QPoint &from, const QPoint &to, int steps, int hold = 20)
+{
+	// Apart from the one before, or the two are a double click.
+	QTest::qWait(QApplication::doubleClickInterval() + 100);
+	QTest::touchEvent(on, screen()).press(1, from, on);
+	QTest::qWait(20);
+	for (int i = 1; i <= steps; ++i) {
+		QTest::touchEvent(on, screen()).move(1, from + (to - from) * i / steps, on);
+		QTest::qWait(20);
+	}
+	QTest::qWait(hold);
+	QTest::touchEvent(on, screen()).release(1, to, on);
+	QTest::qWait(20);
+}
+
+void tap(QWidget *on, const QPoint &at, int hold = 20) { finger(on, at, at, 0, hold); }
+
+void at_rest(QAbstractScrollArea *area)
+{
+	(void)QTest::qWaitFor([&] { return QScroller::scroller(area->viewport())->state() == QScroller::Inactive; },
+	                      5000);
+}
+
+// A finger the system takes for itself, in the order Qt's own processing
+// gives it: the cancel to the window, then a release where the finger was,
+// said to come of no finger.
+void taken_away(QWidget *from, const QPoint &at)
+{
+	QTest::qWait(QApplication::doubleClickInterval() + 100);
+	QTest::touchEvent(from, screen()).press(1, at, from);
+	QTest::qWait(20);
+	QTouchEvent cancel(QEvent::TouchCancel, screen());
+	QApplication::sendEvent(from->window()->windowHandle(), &cancel);
+	const QPoint in_window = from->mapTo(from->window(), at);
+	QMouseEvent release(QEvent::MouseButtonRelease, in_window, in_window, from->mapToGlobal(at),
+	                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier, Qt::MouseEventNotSynthesized);
+	QApplication::sendEvent(from->window()->windowHandle(), &release);
+	QTest::qWait(50);
+}
+
+struct page {
+	QScrollArea area;
+	QWidget *inside = new QWidget;
+	int pressed = 0;
+
+	page()
+	{
+		QVBoxLayout *column = new QVBoxLayout(inside);
+		for (int i = 0; i < 12; ++i) {
+			QPushButton *button = new QPushButton(QStringLiteral("Remove"));
+			button->setMinimumHeight(110);
+			QObject::connect(button, &QPushButton::clicked, inside, [this] { ++pressed; });
+			column->addWidget(button);
+		}
+		area.setWidget(inside);
+		area.setWidgetResizable(true);
+		area.resize(300, 400);
+		area.show();
+		QTest::qWait(50);
+	}
+	// The middle of a button that is wholly in sight.
+	QPoint on_a_button() const
+	{
+		for (const QPushButton *button : inside->findChildren<QPushButton *>()) {
+			const int y = button->mapTo(&area, button->rect().center()).y();
+			if (y > 60 && y < 340)
+				return QPoint(100, y);
+		}
+		return QPoint();
+	}
+};
+
+void test_scrolling()
+{
+	{
+		page own;
+		finger(&own.area, QPoint(100, 330), QPoint(100, 310), 4);
+		check(own.area.verticalScrollBar()->value() == 0, "Qt's own page does not move for a finger");
+	}
+	page some;
+	qtkit_scroll_by_finger(&some.area);
+	finger(&some.area, QPoint(100, 330), QPoint(100, 220), 11);
+	check(some.area.verticalScrollBar()->value() > 0 && some.pressed == 0,
+	      "a page goes with the finger, which presses nothing");
+	at_rest(&some.area);
+	tap(&some.area, some.on_a_button());
+	check(some.pressed == 1, "a tap presses");
+	taken_away(&some.area, some.on_a_button());
+	check(some.pressed == 1, "a finger the system takes away does not");
+	tap(&some.area, some.on_a_button());
+	check(some.pressed == 2, "and the next tap does again");
+	QTest::mouseClick(some.inside->findChild<QPushButton *>(), Qt::LeftButton);
+	check(some.pressed == 3, "a mouse is left alone");
+}
+
+void test_lists()
+{
+	qtkit_scroll_lists_by_finger(*qApp);
+	QListWidget list;
+	for (int i = 0; i < 200; ++i)
+		list.addItem(QStringLiteral("row %1").arg(i));
+	list.resize(300, 300);
+	list.show();
+	int clicked = 0;
+	QObject::connect(&list, &QListWidget::itemClicked, [&] { ++clicked; });
+	QTest::qWait(50);
+	check(QScroller::hasScroller(list.viewport()), "a list is scrolled without being asked for");
+	finger(list.viewport(), QPoint(50, 200), QPoint(50, 100), 10);
+	at_rest(&list);
+	const int now = list.row(list.itemAt(QPoint(50, 100)));
+	check(list.verticalScrollBar()->value() > 0 && now < 60 && clicked == 0,
+	      "as far as the finger goes, not a row for each pixel, and no row clicked");
+
+	QPlainTextEdit editor, reader;
+	reader.setReadOnly(true);
+	editor.show();
+	reader.show();
+	check(!QScroller::hasScroller(editor.viewport()) && QScroller::hasScroller(reader.viewport()),
+	      "a text to read is one, an editor is not: a drag there selects");
+
+	QScrollArea outer;
+	QWidget *both = new QWidget;
+	QVBoxLayout *column = new QVBoxLayout(both);
+	QListWidget *inner = new QListWidget;
+	for (int i = 0; i < 100; ++i)
+		inner->addItem(QStringLiteral("row %1").arg(i));
+	inner->setFixedHeight(200);
+	column->addWidget(inner);
+	QLabel *rest = new QLabel;
+	rest->setMinimumHeight(900);
+	column->addWidget(rest);
+	outer.setWidget(both);
+	outer.setWidgetResizable(true);
+	outer.resize(300, 400);
+	qtkit_scroll_by_finger(&outer);
+	outer.show();
+	QTest::qWait(50);
+	finger(&outer, QPoint(100, 170), QPoint(100, 70), 10);
+	at_rest(inner);
+	check(inner->verticalScrollBar()->value() >= 60 && outer.verticalScrollBar()->value() < 30,
+	      "a list in a page goes with the finger, and the page stays");
+	inner->verticalScrollBar()->setValue(inner->verticalScrollBar()->maximum());
+	finger(&outer, QPoint(100, 170), QPoint(100, 70), 10);
+	at_rest(&outer);
+	check(outer.verticalScrollBar()->value() > 30, "the list at its end, the page goes");
+}
+
+void test_combo()
+{
+	QScrollArea area;
+	QWidget *inside = new QWidget;
+	QVBoxLayout *column = new QVBoxLayout(inside);
+	QComboBox *combo = new QComboBox;
+	combo->addItems({ QStringLiteral("one"), QStringLiteral("two") });
+	column->addSpacing(150);
+	column->addWidget(combo);
+	column->addSpacing(1200);
+	area.setWidget(inside);
+	area.setWidgetResizable(true);
+	area.resize(300, 400);
+	qtkit_scroll_by_finger(&area);
+	area.show();
+	QTest::qWait(50);
+	const QPoint on_it = combo->mapTo(&area, combo->rect().center());
+	finger(&area, on_it, on_it - QPoint(0, 100), 10);
+	check(area.verticalScrollBar()->value() > 0 && !combo->view()->isVisible(),
+	      "a page dragged by its combo box does not open it");
+	at_rest(&area);
+	area.verticalScrollBar()->setValue(0);
+	tap(&area, on_it);
+	QTest::qWait(50);
+	check(combo->view()->isVisible(), "a tap on it does, and it stays open");
+	combo->hidePopup();
+}
+
+void test_hold()
+{
+	QListWidget list;
+	list.addItems({ QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c") });
+	list.setContextMenuPolicy(Qt::CustomContextMenu);
+	list.resize(300, 300);
+	list.show();
+	QTest::qWait(50);
+	int menus = 0, clicks = 0;
+	QPoint where;
+	QObject::connect(&list, &QWidget::customContextMenuRequested, [&](const QPoint &at) {
+		++menus;
+		where = at;
+	});
+	QObject::connect(&list, &QListWidget::itemClicked, [&] { ++clicks; });
+	const QPoint row = list.visualItemRect(list.item(1)).center();
+	tap(list.viewport(), row, 700);
+	check(menus == 0, "Qt's own asks for no menu of a finger held");
+	clicks = 0;
+	qtkit_menu_on_hold(list.viewport());
+	tap(list.viewport(), row, 700);
+	check(menus == 1 && where == row && clicks == 0, "a finger held asks for the menu there, and clicks nothing");
+	check(list.currentRow() == 1, "the row under it chosen, for the menu to be about");
+	tap(list.viewport(), row);
+	check(menus == 1 && clicks == 1, "a tap clicks and asks for none");
+	finger(list.viewport(), row, row + QPoint(60, 0), 5, 700);
+	check(menus == 1, "nor does a finger that moves");
+	QTest::mousePress(list.viewport(), Qt::LeftButton, Qt::NoModifier, row);
+	QTest::qWait(700);
+	QTest::mouseRelease(list.viewport(), Qt::LeftButton, Qt::NoModifier, row);
+	QTest::qWait(20);
+	check(menus == 1, "nor a mouse held, which has a button for it");
+}
+
+void test_two_fingers()
+{
+	QWidget window;
+	QHBoxLayout row(&window);
+	QPushButton *left = new QPushButton(QStringLiteral("left"));
+	QPushButton *right = new QPushButton(QStringLiteral("right"));
+	row.addWidget(left);
+	row.addWidget(right);
+	window.show();
+	QTest::qWait(50);
+	const auto both_down = [&] {
+		QTest::qWait(QApplication::doubleClickInterval() + 100);
+		QTest::touchEvent(&window, screen()).press(1, left->rect().center(), left);
+		QTest::qWait(20);
+		QTest::touchEvent(&window, screen()).stationary(1).press(2, right->rect().center(), right);
+		QTest::qWait(20);
+		const bool down = left->isDown() && right->isDown();
+		QTest::touchEvent(&window, screen())
+		    .release(1, left->rect().center(), left)
+		    .release(2, right->rect().center(), right);
+		QTest::qWait(20);
+		return down;
+	};
+	check(!both_down(), "Qt's own second finger presses nothing");
+	int clicked = 0;
+	for (QPushButton *button : { left, right }) {
+		QObject::connect(button, &QPushButton::clicked, [&] { ++clicked; });
+		qtkit_own_finger(button);
+	}
+	const bool held = both_down();
+	check(held && clicked == 2, "two of them held at once, each by its own finger");
+	for (QPushButton *button : { left, right })
+		qtkit_own_finger(button, false);
+	check(!both_down(), "and as before when it is turned off");
+}
+
+void test_caret()
+{
+	QScrollArea area;
+	QWidget *inside = new QWidget;
+	QVBoxLayout *column = new QVBoxLayout(inside);
+	column->addSpacing(350);
+	QLineEdit *field = new QLineEdit;
+	column->addWidget(field);
+	column->addSpacing(300);
+	area.setWidget(inside);
+	area.setWidgetResizable(true);
+	area.resize(300, 600);
+	qtkit_keep_caret_in_sight(&area);
+	area.show();
+	area.activateWindow();
+	field->setFocus();
+	QTest::qWait(50);
+	area.resize(300, 250);
+	QTest::qWait(50);
+	const int y = field->mapTo(area.viewport(), QPoint(0, 0)).y();
+	check(y >= 0 && y + field->height() <= area.viewport()->height(),
+	      "the field typed in is in sight above a keyboard");
+	area.verticalScrollBar()->setValue(0);
+	area.resize(300, 260);
+	QTest::qWait(50);
+	check(area.verticalScrollBar()->value() == 0, "and who then scrolls away is left there");
+}
+
+}
+
+void test_finger()
+{
+	test_scrolling();
+	test_lists();
+	test_combo();
+	test_hold();
+	test_two_fingers();
+	test_caret();
+}

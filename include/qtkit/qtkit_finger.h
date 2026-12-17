@@ -1,0 +1,46 @@
+// qtkit_finger.h -- what a finger does that a mouse does otherwise: it
+// drags to scroll, holds for a menu, and there may be several (project.md,
+// *Fingers*). Whether there is one, and controls large enough for it, are
+// qtkit_style.h's.
+//
+// A mouse is not affected by any of it, so a computer with a touchscreen
+// has both, and nothing here needs to be asked for by platform.
+
+#ifndef QTKIT_FINGER_H
+#define QTKIT_FINGER_H
+
+class QAbstractScrollArea;
+class QApplication;
+class QScrollArea;
+class QWidget;
+
+// `area` scrolls as a finger drags it, and the finger then presses nothing:
+// Qt goes on making a mouse of it, and what it was put down on -- a page's
+// Remove, a list's row -- moves along under it and is clicked as it lifts.
+// A slider or a canvas in the area keeps the finger. Of two areas, one in
+// the other, the inner goes first and the outer when that is at its end.
+// Past either end nothing moves.
+void qtkit_scroll_by_finger(QAbstractScrollArea *area);
+
+// The same for every list, tree, table and read-only text of the program,
+// as each is first shown, and those to come. A page of controls is asked
+// for by name, above.
+void qtkit_scroll_lists_by_finger(QApplication &application);
+
+// A finger held still on `widget` for half a second and lifted asks for its
+// menu, as a right click does and by the same event: Qt asks nothing, and a
+// phone has no right button. For a list, its viewport().
+void qtkit_menu_on_hold(QWidget *widget);
+
+// `widget` pressed by a finger of its own, whatever the others do. Qt makes
+// a mouse of the first finger down and of no other, so with one button held
+// nothing else can be worked. Not for what is in an area scrolled by a
+// finger, which then cannot be begun on it.
+void qtkit_own_finger(QWidget *widget, bool on = true);
+
+// As `area` is made lower, the caret of the field being typed in is scrolled
+// into sight: a phone's keyboard takes the lower half of the window, and a
+// field there was typed in unseen.
+void qtkit_keep_caret_in_sight(QScrollArea *area);
+
+#endif

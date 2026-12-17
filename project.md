@@ -293,6 +293,40 @@ Decides: fit-the-room
   600 and stacking doubles its height, which is the holder's complaint
   about our windows (*The style*).
 
+## Fingers {#fingers}
+
+Status: settled 2026-12-17
+Decides: finger-scroll, menu-on-hold, own-finger, caret-in-sight
+
+`include/qtkit/qtkit_finger.h`. None of it reacts to a mouse, so nothing
+is asked by platform, and the suite works it with touches Qt's own test
+library makes. Read in full: fuzzypickles' `gui/src/finger_drag.h` and
+`page_scroll` in `gui/src/main_window.cpp`; hydra's `src/touch_scroll.h`;
+the scroller in snurra's library view and beerssh's and bbq-predictor's
+calls; beerssh's `src/ui/long_press`, snurra's `hold_filter` and
+`finger_filter` in its `controls.cpp`, and fuzznet's conversation view.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| `TouchGesture`, and a filter that cancels the press | fuzzypickles | hydra, beerssh, snurra and bbq-predictor take `LeftMouseButtonGesture`, which cancels it by itself, holds every press back a quarter of a second, and takes a real mouse's drag, which selects |
+| A press the system takes away presses nothing | fuzzypickles | Back's gesture clicked what lay at the edge |
+| The inner of two areas first | fuzzypickles | both took the finger and the page won |
+| A list by the pixel | all | a finger's 160 pixels were 160 rows |
+| No bounce past the ends; a swipe kept to its way | hydra, snurra | the holder on a Fold3, 2026-12-15: "the whole frame moves in all directions outside bounds" |
+| Every list and read-only text, as it is shown | hydra | the others name each list, and forgot some |
+| A combo box opens as the finger lifts | hydra | its release shut the list it had opened. beerssh drops a release that had no press; hydra's also keeps a page dragged by the box from opening it, with the cancelling here |
+| A menu on lifting, after half a second | beerssh | one opened under the finger was shut by its release on beerssh's phone; snurra opens it at 600 ms, fuzznet by a timer too |
+| By the event a right click sends | new | beerssh has a signal, snurra emits `customContextMenuRequested`; the event reaches every way a widget has of having a menu |
+| What was pressed let go of first | new | beerssh swallowed the release, and a button stayed down |
+| Several fingers, each its own press | snurra | Qt makes a mouse of the first alone |
+| A held button not let go as the next takes the focus | new | snurra's take none, and did not meet it; a `QPushButton` does |
+| The caret in sight as the page shrinks | fuzzypickles | |
+
+**Measured headless only.** Each part was seen on a phone or an emulator
+in the tree it came from, and the whole together has not been: the first
+consumer to take it on Android should look at a page dragged by a button,
+a combo box tapped, and a menu held for.
+
 ## Fonts {#fonts}
 
 Status: settled 2026-12-17

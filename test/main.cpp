@@ -7,6 +7,7 @@
 
 #include "check.h"
 #include "field_checks.h"
+#include "finger_checks.h"
 #include "fit_checks.h"
 #include "label_checks.h"
 #include "list_checks.h"
@@ -649,6 +650,7 @@ int main(int argc, char **argv)
 	test_list();
 	test_fit();
 	test_field();
+	test_finger();
 	std::printf("%d check(s), %d failure(s)\n", checks_made(), checks_failed());
 	return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
 }

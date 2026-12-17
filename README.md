@@ -51,6 +51,12 @@ shows rather than its largest, a label cut with an ellipsis that still
 knows its whole text, and a form that puts its labels over its fields in a
 narrow window.
 
+**What a finger does** on a page, a list or a button: it drags to scroll
+and then clicks nothing it was put down on, which Qt does, holds for the
+menu a mouse has a button for, and works one control while another finger
+holds a second. A mouse is left as it was, so a computer with both has
+both.
+
 **Two fields**: one that offers the names there are to choose from and
 takes anything else typed, as typed; and one that grows line by line with
 what is written, for a message.

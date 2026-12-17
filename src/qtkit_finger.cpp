@@ -1,0 +1,469 @@
+// qtkit_finger.cpp -- see include/qtkit/qtkit_finger.h.
+
+#include "qtkit/qtkit_finger.h"
+
+#include <QAbstractButton>
+#include <QAbstractItemView>
+#include <QApplication>
+#include <QComboBox>
+#include <QContextMenuEvent>
+#include <QElapsedTimer>
+#include <QLoggingCategory>
+#include <QMouseEvent>
+#include <QPlainTextEdit>
+#include <QPointer>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QScroller>
+#include <QScrollerProperties>
+#include <QStyle>
+#include <QTextEdit>
+#include <QTimer>
+#include <QToolButton>
+#include <QTouchEvent>
+
+namespace {
+
+Q_LOGGING_CATEGORY(finger_log, "qtkit.finger", QtInfoMsg)
+
+// Android's own time for a long press.
+constexpr int k_hold_ms = 500;
+// How far a finger held still may stray: a thumb is never quite still.
+constexpr int k_hold_slop = 12;
+
+// What was pressed let go of, far outside itself, which every button and
+// list takes as no click.
+void let_go(QWidget *widget, Qt::KeyboardModifiers modifiers)
+{
+	const QPointF away(-10000, -10000);
+	QMouseEvent release(QEvent::MouseButtonRelease, away, away, away, Qt::LeftButton, Qt::NoButton,
+	                    modifiers, Qt::MouseEventSynthesizedByApplication);
+	QApplication::sendEvent(widget, &release);
+}
+
+// Told apart by Qt: a mouse's own, and what it makes of a finger.
+bool of_a_finger(const QMouseEvent *mouse)
+{
+	return mouse->source() == Qt::MouseEventSynthesizedByQt ||
+	       mouse->source() == Qt::MouseEventSynthesizedBySystem;
+}
+
+// One for the application. TouchGesture and this, rather than
+// LeftMouseButtonGesture, which cancels the press by itself: that one holds
+// back every press for a quarter of a second, and takes a real mouse's drag,
+// which selects text and rows.
+class finger_filter : public QObject {
+public:
+	static finger_filter &instance()
+	{
+		static QPointer<finger_filter> one;
+		if (!one) {
+			one = new finger_filter(qApp);
+			qApp->installEventFilter(one);
+		}
+		return *one;
+	}
+	void every_list() { m_every_list = true; }
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		switch (event->type()) {
+		case QEvent::Polish:
+			if (m_every_list)
+				take_list(watched);
+			return false;
+		case QEvent::TouchCancel:
+			m_taken = true;
+			return false;
+		case QEvent::MouseButtonPress:
+		case QEvent::MouseButtonDblClick:
+		case QEvent::MouseMove:
+		case QEvent::MouseButtonRelease:
+			break;
+		default:
+			return false;
+		}
+		QWidget *widget = qobject_cast<QWidget *>(watched);
+		const QMouseEvent *mouse = static_cast<QMouseEvent *>(event);
+		if (!widget || m_letting_go)
+			return false;
+		const QEvent::Type type = event->type();
+		// Taken away by the system, as for a phone's Back from the edge, Qt
+		// makes a release where the finger was last, which clicks what lies
+		// there. Qt says that one came of no finger; it is known by what it
+		// follows.
+		if (m_taken && type == QEvent::MouseButtonRelease) {
+			m_taken = false;
+			m_combo = nullptr;
+			if (!m_let_go)
+				release(widget, mouse);
+			return true;
+		}
+		if (!of_a_finger(mouse))
+			return false;
+		if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick) {
+			m_let_go = m_one = m_taken = false;
+			m_from = mouse->globalPosition();
+			// A combo box opens as the finger lifts, not as it lands: the
+			// release went to the list just opened and closed it, and a page
+			// dragged by its combo box opened it.
+			m_combo = qobject_cast<QComboBox *>(widget);
+			return m_combo != nullptr;
+		}
+		if (!m_one)
+			one_scrolls(mouse->globalPosition() - m_from);
+		if (!m_let_go && pressable(widget) && scrolling(widget)) {
+			m_let_go = true;
+			if (!m_combo)
+				release(widget, mouse);
+		}
+		if (m_combo && m_combo == widget) {
+			if (type == QEvent::MouseButtonRelease) {
+				QPointer<QComboBox> combo = m_combo;
+				m_combo = nullptr;
+				if (!m_let_go && combo->isEnabled() &&
+				    combo->rect().contains(mouse->position().toPoint()))
+					QTimer::singleShot(0, combo, [combo] { combo->showPopup(); });
+			}
+			return true;
+		}
+		return m_let_go;
+	}
+
+private:
+	using QObject::QObject;
+
+	void release(QWidget *widget, const QMouseEvent *mouse)
+	{
+		m_letting_go = true;
+		let_go(widget, mouse->modifiers());
+		m_letting_go = false;
+	}
+
+	// A list in a page that scrolls is two scrollers with one finger: the
+	// page went with it, so to the list the finger stood still. The innermost
+	// that can go that way keeps it. Asked at the finger's mouse events, its
+	// touch events no longer coming here once a gesture has begun.
+	void one_scrolls(const QPointF &by)
+	{
+		QWidgetList under;
+		bool dragging = false;
+		for (QWidget *at = QApplication::widgetAt(m_from.toPoint()); at;
+		     at = at->isWindow() ? nullptr : at->parentWidget()) {
+			if (!QScroller::hasScroller(at))
+				continue;
+			under << at;
+			dragging = dragging || QScroller::scroller(at)->state() == QScroller::Dragging;
+		}
+		if (!dragging)
+			return;
+		m_one = true;
+		for (QWidget *at : std::as_const(under)) {
+			if (!can_go(at, by))
+				continue;
+			for (QWidget *other : std::as_const(under))
+				if (other != at)
+					QScroller::scroller(other)->stop();
+			return;
+		}
+	}
+
+	static bool can_go(const QWidget *viewport, const QPointF &by)
+	{
+		const QAbstractScrollArea *area = qobject_cast<const QAbstractScrollArea *>(viewport->parentWidget());
+		if (!area)
+			return false;
+		const bool across = qAbs(by.x()) > qAbs(by.y());
+		const QScrollBar *bar = across ? area->horizontalScrollBar() : area->verticalScrollBar();
+		return (across ? by.x() : by.y()) < 0 ? bar->value() < bar->maximum()
+		                                      : bar->value() > bar->minimum();
+	}
+
+	static bool pressable(const QWidget *widget)
+	{
+		return qobject_cast<const QAbstractButton *>(widget) || qobject_cast<const QComboBox *>(widget) ||
+		       qobject_cast<const QAbstractItemView *>(widget->parentWidget());
+	}
+
+	static bool scrolling(QWidget *widget)
+	{
+		for (QWidget *at = widget; at; at = at->isWindow() ? nullptr : at->parentWidget()) {
+			if (!QScroller::hasScroller(at))
+				continue;
+			const QScroller::State state = QScroller::scroller(at)->state();
+			if (state == QScroller::Dragging || state == QScroller::Scrolling)
+				return true;
+		}
+		return false;
+	}
+
+	static void take_list(QObject *polished)
+	{
+		QAbstractScrollArea *area = qobject_cast<QAbstractScrollArea *>(polished);
+		if (!area || QScroller::hasScroller(area->viewport()))
+			return;
+		const QPlainTextEdit *plain = qobject_cast<QPlainTextEdit *>(area);
+		const QTextEdit *rich = qobject_cast<QTextEdit *>(area);
+		const bool to_read = (plain && plain->isReadOnly()) || (rich && rich->isReadOnly());
+		const bool list = qobject_cast<QAbstractItemView *>(area);
+		// A combo box's own list opens on a press and shuts on its release,
+		// and with a scroller between it opened to nothing.
+		if ((list || to_read) && !area->window()->inherits("QComboBoxPrivateContainer"))
+			qtkit_scroll_by_finger(area);
+	}
+
+	QPointF m_from;
+	QPointer<QComboBox> m_combo;
+	bool m_every_list = false;
+	bool m_one = false;
+	bool m_taken = false;
+	bool m_let_go = false;
+	bool m_letting_go = false;
+};
+
+class hold_filter : public QObject {
+public:
+	explicit hold_filter(QWidget *widget) : QObject(widget)
+	{
+		m_timer.setSingleShot(true);
+		m_timer.setInterval(k_hold_ms);
+		// Held long enough: the menu is opened as the finger lifts, since
+		// one opened under it is shut by its release.
+		connect(&m_timer, &QTimer::timeout, this, [this] { m_held = true; });
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		const QMouseEvent *mouse = static_cast<QMouseEvent *>(event);
+		switch (event->type()) {
+		case QEvent::MouseButtonPress:
+			m_held = false;
+			m_timer.stop();
+			// A mouse has a button for this, and holds to select.
+			if (of_a_finger(mouse) && mouse->button() == Qt::LeftButton) {
+				m_at = mouse->position().toPoint();
+				m_timer.start();
+			}
+			break;
+		case QEvent::MouseMove:
+			if ((mouse->position().toPoint() - m_at).manhattanLength() > k_hold_slop)
+				forget();
+			break;
+		case QEvent::MouseButtonRelease: {
+			const bool held = m_held;
+			forget();
+			// The release sent from far outside is no finger lifting.
+			if (!held || !of_a_finger(mouse))
+				break;
+			QWidget *widget = static_cast<QWidget *>(watched);
+			// Or what is under the finger is clicked as well.
+			let_go(widget, mouse->modifiers());
+			QTimer::singleShot(0, widget, [widget, at = m_at] {
+				QContextMenuEvent asked(QContextMenuEvent::Mouse, at, widget->mapToGlobal(at));
+				QApplication::sendEvent(widget, &asked);
+			});
+			return true;
+		}
+		case QEvent::Hide:
+		case QEvent::Leave:
+			forget();
+			break;
+		default:
+			break;
+		}
+		return QObject::eventFilter(watched, event);
+	}
+
+private:
+	void forget()
+	{
+		m_timer.stop();
+		m_held = false;
+	}
+
+	QTimer m_timer;
+	QPoint m_at;
+	bool m_held = false;
+};
+
+class own_finger : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		const QEvent::Type type = event->type();
+		// The next finger's button takes the focus with its press, and a
+		// button that loses the focus lets go of itself -- unless to a popup,
+		// which it is told instead.
+		if (type == QEvent::FocusOut && m_finger >= 0 &&
+		    static_cast<QFocusEvent *>(event)->reason() != Qt::PopupFocusReason) {
+			QFocusEvent held(QEvent::FocusOut, Qt::PopupFocusReason);
+			QCoreApplication::sendEvent(watched, &held);
+			return true;
+		}
+		if (type != QEvent::TouchBegin && type != QEvent::TouchUpdate && type != QEvent::TouchEnd &&
+		    type != QEvent::TouchCancel)
+			return false;
+		QWidget *widget = static_cast<QWidget *>(watched);
+		// One that opens a menu waits inside its press, and the release is
+		// the menu's: Qt's own mouse for that.
+		if (const QToolButton *button = qobject_cast<QToolButton *>(widget); button && button->menu())
+			return false;
+		event->accept();
+		if (type == QEvent::TouchCancel) {
+			if (m_finger >= 0)
+				let_go(widget, Qt::NoModifier);
+			m_finger = -1;
+			return true;
+		}
+		const QPointer<QWidget> still(widget);
+		// One still thought held at a first touch was let go where it was not
+		// heard: over a menu its press had opened.
+		if (type == QEvent::TouchBegin && m_finger >= 0) {
+			m_finger = -1;
+			let_go(widget, Qt::NoModifier);
+		}
+		for (const QEventPoint &point : static_cast<QTouchEvent *>(event)->points()) {
+			// A press may be a widget's last.
+			if (!still)
+				break;
+			if (m_finger < 0 && point.state() == QEventPoint::Pressed && widget->isEnabled()) {
+				m_finger = point.id();
+				const bool twice = m_since.isValid() &&
+				                   m_since.elapsed() < QApplication::doubleClickInterval() &&
+				                   (point.position() - m_at).manhattanLength() <
+				                       4 * QApplication::startDragDistance();
+				m_at = point.position();
+				if (twice)
+					m_since.invalidate();
+				else
+					m_since.start();
+				send(widget, twice ? QEvent::MouseButtonDblClick : QEvent::MouseButtonPress,
+				     point.position());
+			} else if (point.id() == m_finger && point.state() == QEventPoint::Updated) {
+				send(widget, QEvent::MouseMove, point.position());
+			} else if (point.id() == m_finger && point.state() == QEventPoint::Released) {
+				m_finger = -1;
+				send(widget, QEvent::MouseButtonRelease, point.position());
+			}
+		}
+		return true;
+	}
+
+private:
+	static void send(QWidget *widget, QEvent::Type type, const QPointF &at)
+	{
+		QMouseEvent made(type, at, widget->mapToGlobal(at),
+		                 type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+		                 type == QEvent::MouseButtonRelease ? Qt::NoButton : Qt::LeftButton,
+		                 Qt::NoModifier);
+		QCoreApplication::sendEvent(widget, &made);
+	}
+
+	QElapsedTimer m_since;
+	QPointF m_at;
+	int m_finger = -1;
+};
+
+class caret_keeper : public QObject {
+public:
+	explicit caret_keeper(QScrollArea *area) : QObject(area), m_area(area) {}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::Resize) {
+			const QResizeEvent *resize = static_cast<QResizeEvent *>(event);
+			// Only as it shrinks, so that who then scrolls away is left
+			// there; and once the page has been laid out at its new size.
+			if (resize->oldSize().height() > resize->size().height())
+				QTimer::singleShot(0, this, [this] { show_caret(); });
+		}
+		return QObject::eventFilter(watched, event);
+	}
+
+private:
+	void show_caret()
+	{
+		const QWidget *page = m_area->widget();
+		const QWidget *field = m_area->window()->focusWidget();
+		if (!page || !field || !page->isAncestorOf(field) || !field->isVisible() ||
+		    !field->testAttribute(Qt::WA_InputMethodEnabled))
+			return;
+		const QRect caret = field->inputMethodQuery(Qt::ImCursorRectangle).toRect();
+		const int y = field->mapTo(page, caret.center()).y();
+		// All of a line, and of a longer text the part round the caret.
+		const int round = qMin(field->height(), m_area->viewport()->height() / 2) / 2 + 8;
+		m_area->ensureVisible(m_area->horizontalScrollBar()->value() + m_area->viewport()->width() / 2,
+		                      y, 0, round);
+	}
+
+	QScrollArea *m_area;
+};
+
+}
+
+void qtkit_scroll_by_finger(QAbstractScrollArea *area)
+{
+	if (!area)
+		return;
+	finger_filter::instance();
+	// QScroller takes a bar's numbers for pixels, and a list's are rows until
+	// told otherwise: a finger moved 160 pixels asked for 160 rows.
+	if (QAbstractItemView *view = qobject_cast<QAbstractItemView *>(area)) {
+		view->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+		view->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+	}
+	QScroller::grabGesture(area->viewport(), QScroller::TouchGesture);
+	QScroller *scroller = QScroller::scroller(area->viewport());
+	QScrollerProperties held = scroller->scrollerProperties();
+	// No bounce past the ends, which moves the area's whole frame, and a
+	// swipe kept to the way it mostly goes.
+	const QVariant never = QVariant::fromValue(QScrollerProperties::OvershootAlwaysOff);
+	held.setScrollMetric(QScrollerProperties::HorizontalOvershootPolicy, never);
+	held.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy, never);
+	held.setScrollMetric(QScrollerProperties::AxisLockThreshold, 1.0);
+	scroller->setScrollerProperties(held);
+}
+
+void qtkit_scroll_lists_by_finger(QApplication &)
+{
+	finger_filter::instance().every_list();
+}
+
+void qtkit_menu_on_hold(QWidget *widget)
+{
+	if (widget)
+		widget->installEventFilter(new hold_filter(widget));
+}
+
+void qtkit_own_finger(QWidget *widget, bool on)
+{
+	static const QString name = QStringLiteral("qtkit_own_finger");
+	QObject *had = widget->findChild<QObject *>(name, Qt::FindDirectChildrenOnly);
+	widget->setAttribute(Qt::WA_AcceptTouchEvents, on);
+	if (on == (had != nullptr))
+		return;
+	if (!on) {
+		// Perhaps from inside its own press.
+		had->setObjectName(QString());
+		widget->removeEventFilter(had);
+		had->deleteLater();
+		return;
+	}
+	own_finger *made = new own_finger(widget);
+	made->setObjectName(name);
+	widget->installEventFilter(made);
+	qCDebug(finger_log, "%s %s takes a finger of its own", widget->metaObject()->className(),
+	        qPrintable(widget->objectName()));
+}
+
+void qtkit_keep_caret_in_sight(QScrollArea *area)
+{
+	if (area)
+		area->viewport()->installEventFilter(new caret_keeper(area));
+}
