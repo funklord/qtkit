@@ -104,5 +104,26 @@ void test_back(QApplication &application)
 	check(QGuiApplication::focusWindow() == dialog.windowHandle(),
 	      "a tap beside a dialog does not take the keys from it");
 	dialog.close();
+
+	// Android's thread busy between a press and its copy.
+	steps = 0;
+	deeper = true;
+	(void)send(&window, QEvent::KeyPress);
+	QTest::qWait(600);
+	check(send(&window, QEvent::KeyPress) && send(&window, QEvent::KeyRelease) &&
+	          send(&window, QEvent::KeyRelease) && steps == 1 && leaves == 4,
+	      "a press that comes twice over half a second is one Back");
+
+	// The release heard while its press is still closing something.
+	bool inner = false;
+	QDialog other(&window);
+	other.setModal(true);
+	QObject::connect(&other, &QDialog::finished, [&] { inner = send(&window, QEvent::KeyRelease); });
+	other.show();
+	QTest::qWait(20);
+	check(send(&other, QEvent::KeyPress) && inner && steps == 1 && leaves == 4,
+	      "a release that comes as the dialog closes is of the same Back");
+	deeper = true;
+	check(back(&window) && steps == 2 && leaves == 4, "and the next, at once, is another");
 	delete key;
 }

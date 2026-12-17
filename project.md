@@ -382,10 +382,23 @@ calls; beerssh's `src/ui/long_press`, snurra's `hold_filter` and
 | A held button not let go as the next takes the focus | new | snurra's take none, and did not meet it; a `QPushButton` does |
 | The caret in sight as the page shrinks | fuzzypickles | |
 
-**Measured headless only.** Each part was seen on a phone or an emulator
-in the tree it came from, and the whole together has not been: the first
-consumer to take it on Android should look at a page dragged by a button,
-a combo box tapped, and a menu held for.
+**Tried on an emulator on 2026-12-17**, Android 16 and Qt 6.12.0, in a small
+program with all of it in one window. As it should be: a page dragged and
+flicked by a button and by a combo box, a list in it that goes first and the
+page after, no row left chosen by a drag, combo boxes tapped for
+30, 60 and 120 ms, a menu held for, two buttons held by two fingers, and
+Back's swipe over a button (8 of 8 clicked nothing). A field under the
+keyboard is in sight both ways: with Qt's own manifest Android moves the whole
+window up, and with `adjustResize` the page shrinks and is scrolled.
+
+It found two faults, mended since:
+
+- **A tap was taken for a hold.** The half second was counted by the program's
+  own clock, and a busy program hears the release late: a tap of 90 ms opened
+  the menu. It goes by the times the touches carry now.
+- **A press that was cancelled never said `released()`**, which Qt gives as
+  the pointer leaves a button and not at a release elsewhere. One that works
+  while it is held would have gone on.
 
 ## In the window {#in-window}
 
@@ -453,6 +466,21 @@ worked by TalkBack as it should be, so the guard is all it needs. **A menu of
 Qt's is not**: an entry chosen by a double tap does its work and the menu
 stays open over the window. The sheet closes, so menus go through the sheet.
 
+**The controls in the windows are kept within a reader's reach too**, from
+beerssh the same day, which found with the abort gone that its program could
+be opened and not read. After the first menu or dialog closes Qt counts no
+surface and answers nothing about the window behind; its view for a reader
+lies under each later window; and an entry shown in a second menu is called
+invisible. And the guard as first taken (efe2bb3) could end a program itself:
+waiting for the lock it ran every queued call, and one that opened a dialog
+had its window come up in there, unguarded. Tried here under TalkBack on the
+emulator: 23 menus and dialogs and no abort, and the window behind could be
+read and worked after them.
+
+A dialog put back as a window by `setParent(owner, flags)` after it closed,
+and never shown again, lowers the same count as it is destroyed (netcfgd,
+2026-12-17); the guard does not see that one, until the next window.
+
 Not covered, says beerssh: a surface Android asks for anew when the program
 comes back, the same lock at a moment this does not see. The suite holds
 nothing of it, as it is Android's alone; off Android the call does nothing.
@@ -477,15 +505,34 @@ beerssh's and snurra's (`app/back_key`) grown from it, and netcfgd's
 | A swipe's finger that closed a menu has used its Back | bbq-predictor | netcfgd does not have it |
 | 1500 ms, and 400 where the finger is said to have lifted | beerssh | snurra drops the second, one swipe in seven |
 | The keys kept by a dialog tapped beside | all but netcfgd | beerssh's test of who has them, which lets a dialog's own child have them |
-| Two presses within a third of a second are one Back | netcfgd | beerssh and bbq-predictor know only a key repeat |
+| Two presses with no release between are one Back | netcfgd, which has a third of a second | beerssh and bbq-predictor know only a key repeat. 1.5 s here: the second came later than 333 ms on a loaded emulator and went back twice |
+| A press Qt drops taken all the same | new | see below |
 | The program's step back, asked by a function | new | snurra's filter knew its own library |
 | The keyboard put away first | beerssh | Qt did, until Android gave the key to us |
 | Android's thread not waited on | all four | Qt waits, and froze where a drop-down was opening: netcfgd, 5 of 24 cold starts |
 
-**The Java class stays the program's**, named in the call: three trees have
-the same forty lines in their own package. The JNI half compiles with Qt
-6.12's Android kit without a warning (2026-12-17) and has been run in no
-program from here; the filter is the suite's.
+**Tried on an emulator on 2026-12-17**, Android 16 and Qt 6.12.0: a menu, a
+sheet, a drop-down, a dialog, a dialog tapped beside, a menu and a sheet over
+a dialog, the keyboard, two steps back and out, each by the key and by the
+swipe, with the Java class and without: 36 of 36 in the end. A swipe begun on
+the keyboard itself gives the program nothing at all, and was not looked into.
+
+**A swipe beside a dialog left the program**, with the dialog up, or did
+nothing. The finger gives the keys to the window behind, and giving them back
+takes a round by Android's thread; a press that comes before that is dropped
+by Qt, in `processKeyEvent()`, before any filter hears of it (a
+`ShortcutOverride` too). So on Android every event is looked at ahead of Qt,
+by `QWindowSystemEventHandler`, and a Back that would be dropped is taken
+there. 67 of 80 swipes beside a dialog came that way; 79 of the 80 closed it, and the one that did nothing was not seen again.
+
+**The Java class is needed wherever Qt opens a window of its own for a menu or
+a drop-down.** Without it, Back within 0.2 s of tapping Qt's `QComboBox`
+stopped the program for good in 18 tries of 30; with it in 0 of 30. A
+`qtkit_combo_box`, which opens a sheet, makes no window and was 18 of 18
+without it. It stays the program's, named in the call: three trees have the
+same forty lines in their own package, and the manifest has to say
+`enableOnBackInvokedCallback="false"`. The suite holds the filter; what is
+taken ahead of Qt is Android's alone.
 
 ## Fonts {#fonts}
 
@@ -629,12 +676,10 @@ From the survey of 2026-11-20, what is left and why:
   raidcfgd asked for a shared home (2026-11-24) and made one
   `systemFont` call rather than a copy, so still no tree has written it:
   it waits for two.
-- **Some of the pieces for a phone have run on none from here**: fingers,
-  Back and a finger's sizes are held by the suite with made touches and
-  keys, and compile for Android. The sheet and the guard have been tried
-  under TalkBack (*In the window*, *A second window*). Each came from a
-  tree that had tried its own there. The trees were asked on 2026-12-17 to
-  look on an emulator as they take one and to write back.
+- **No phone has run the pieces for one from here**, only an emulator of
+  Android 16 (*Fingers*, *Back*, *In the window*, *A second window*). How a
+  drag feels, and a maker's own Android, are for the tree that takes them;
+  the trees were asked on 2026-12-17 to write back.
 
 Moving a program onto qtkit is that program's own work, done when its
 session next touches the code it replaces; qtkit does not edit them.

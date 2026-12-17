@@ -16,7 +16,9 @@
 #include <QJniEnvironment>
 #include <QJniObject>
 
+#include <QtGui/private/qguiapplication_p.h>
 #include <qpa/qwindowsysteminterface.h>
+#include <qpa/qwindowsysteminterface_p.h>
 #endif
 
 namespace {
@@ -30,11 +32,62 @@ Q_LOGGING_CATEGORY(back_log, "qtkit.back", QtInfoMsg)
 // next Back (beerssh and bbq-predictor, on emulators, 2026-12).
 constexpr int k_swipe_ms = 1500;
 constexpr int k_swipe_lifted_ms = 400;
-// One Back may come as two, press, press, release, release. A press later
-// than this is another, its release lost.
-constexpr int k_copy_ms = 333;
+// One Back may come as two, press, press, release, release, the second as
+// late as Android's thread was busy: over 333 ms, where this stood, on a
+// loaded emulator (2026-12-17). A press later than this is another, the
+// release of the one before lost.
+constexpr int k_copy_ms = 1500;
 
 }
+
+#ifdef Q_OS_ANDROID
+// A swipe begins beside the dialog, which gives the keys to the window
+// behind it, and keep_focus() is often too late for the swipe's own Back:
+// Qt drops a key to a window behind a dialog, and to none, before any filter
+// hears of it, and then leaves the program. So those are taken here, where
+// Qt has all it is told pass.
+struct qtkit_back_key::dropped_keys : QWindowSystemEventHandler {
+	explicit dropped_keys(qtkit_back_key &to) : back(to)
+	{
+		QWindowSystemInterfacePrivate::installWindowSystemEventHandler(this);
+		if (QWindowSystemInterfacePrivate::eventHandler != this)
+			qCWarning(back_log, "something else has Qt's events first: a Back swiped beside a dialog may "
+			          "leave the program");
+	}
+
+	bool sendEvent(QWindowSystemInterfacePrivate::WindowSystemEvent *event) override
+	{
+		if (event->type == QWindowSystemInterfacePrivate::Key) {
+			auto *key = static_cast<QWindowSystemInterfacePrivate::KeyEvent *>(event);
+			const bool press = key->keyType == QEvent::KeyPress;
+			if (key->key == Qt::Key_Back && (press || key->keyType == QEvent::KeyRelease) &&
+			    dropped(key->nullWindow() ? QGuiApplication::focusWindow() : key->window.data())) {
+				qCDebug(back_log, "Back %s, which Qt would have dropped: the keys are with %s",
+				        press ? "pressed" : "let go of",
+				        QGuiApplication::focusWindow() ? "a window behind a dialog" : "no window");
+				key->eventAccepted = back.taken(press, key->repeat);
+				return true;
+			}
+		}
+		return QWindowSystemEventHandler::sendEvent(event);
+	}
+
+	static bool dropped(QWindow *window)
+	{
+		if (!window)
+			return true;
+		// An open menu hears of every key, whoever has them.
+		return !QGuiApplicationPrivate::activePopupWindow() &&
+		       QGuiApplicationPrivate::instance()->isWindowBlocked(window);
+	}
+
+	qtkit_back_key &back;
+};
+#else
+struct qtkit_back_key::dropped_keys {};
+#endif
+
+qtkit_back_key::~qtkit_back_key() = default;
 
 qtkit_back_key::qtkit_back_key(QApplication &application, std::function<bool()> step)
     : QObject(&application), m_step(std::move(step))
@@ -43,6 +96,9 @@ qtkit_back_key::qtkit_back_key(QApplication &application, std::function<bool()> 
 	// Queued: the focus is still being moved when this is said.
 	connect(&application, &QGuiApplication::focusWindowChanged, this, &qtkit_back_key::keep_focus,
 	        Qt::QueuedConnection);
+#ifdef Q_OS_ANDROID
+	m_dropped = std::make_unique<dropped_keys>(*this);
+#endif
 }
 
 bool qtkit_back_key::eventFilter(QObject *watched, QEvent *event)
@@ -58,33 +114,41 @@ bool qtkit_back_key::eventFilter(QObject *watched, QEvent *event)
 	// widget after another.
 	if (key->key() != Qt::Key_Back || !watched->isWindowType())
 		return false;
-	if (type == QEvent::KeyRelease) {
+	const bool ours = taken(type == QEvent::KeyPress, key->isAutoRepeat());
+	event->setAccepted(ours);
+	return ours;
+}
+
+bool qtkit_back_key::taken(bool press, bool repeat)
+{
+	if (!press) {
 		// Taken or not as its press was, and so is a copy's.
 		m_down = false;
-		event->setAccepted(m_ours);
 		return m_ours;
 	}
-	const bool same = key->isAutoRepeat() || (m_down && m_since.isValid() && m_since.elapsed() < k_copy_ms);
-	if (!same) {
-		m_ours = went_back();
-		if (!m_ours) {
-			qCDebug(back_log, "Back, and nothing open nor anything to go back from: the program is left");
-			emit leaving();
-#ifdef Q_OS_ANDROID
-			// Qt would have, and no longer hears of it.
-			if (m_taken) {
-				m_ours = true;
-				QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] {
-					QJniObject(QNativeInterface::QAndroidApplication::context())
-					    .callMethod<jboolean>("moveTaskToBack", "(Z)Z", jboolean(true));
-				});
-			}
-#endif
-		}
-	}
-	m_down = true;
+	const bool same = repeat || (m_down && m_since.isValid() && m_since.elapsed() < k_copy_ms);
 	m_since.start();
-	event->setAccepted(m_ours);
+	if (same)
+		return m_ours;
+	// Before the work: a window being closed has events handled, and the
+	// release, which may be among them, is not to find the last one's state.
+	m_down = m_ours = true;
+	const bool ours = went_back();
+	m_ours = ours;
+	if (!ours) {
+		qCDebug(back_log, "Back, and nothing open nor anything to go back from: the program is left");
+		emit leaving();
+#ifdef Q_OS_ANDROID
+		// Qt would have, and no longer hears of it.
+		if (m_taken) {
+			m_ours = true;
+			QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] {
+				QJniObject(QNativeInterface::QAndroidApplication::context())
+				    .callMethod<jboolean>("moveTaskToBack", "(Z)Z", jboolean(true));
+			});
+		}
+#endif
+	}
 	return m_ours;
 }
 
