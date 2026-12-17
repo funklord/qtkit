@@ -66,6 +66,13 @@ public:
 		m_settled.setSingleShot(true);
 		m_settled.setInterval(k_settled_ms);
 		connect(&m_settled, &QTimer::timeout, this, [this] { count_a_surface(); });
+		// Qt destroys every window's surface as the program is put behind,
+		// and makes it anew, as the first time, when it comes back.
+		connect(qGuiApp, &QGuiApplication::applicationStateChanged, this, [this] {
+			m_away = behind();
+			if (m_away)
+				m_made.clear();
+		});
 	}
 
 protected:
@@ -83,7 +90,8 @@ protected:
 			// Its surface goes with it; shown again, it is made again.
 			if (m_made.remove(watched) && QAccessible::isActive())
 				m_settled.start();
-		} else if (event->type() == QEvent::Expose && !m_making && QAccessible::isActive() &&
+		} else if (event->type() == QEvent::Expose && !m_making && !(m_away && behind()) &&
+		           QAccessible::isActive() &&
 		           window->isTopLevel() && window->isVisible() && !m_made.contains(watched)) {
 			m_made.insert(watched);
 			make_surface(window);
@@ -94,6 +102,8 @@ protected:
 	}
 
 private:
+	static bool behind() { return QGuiApplication::applicationState() <= Qt::ApplicationHidden; }
+
 	void make_surface(QWindow *window)
 	{
 		m_making = true;
@@ -279,6 +289,8 @@ private:
 
 	QSet<QObject *> m_made; // windows whose surface was made, until hidden
 	bool m_making = false;
+	// Put behind, which is not to be taken for the state it starts in.
+	bool m_away = false;
 	QTimer m_settled;
 	QPointer<QWindow> m_dot;
 };

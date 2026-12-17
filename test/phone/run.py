@@ -78,7 +78,7 @@ class Device:
 			log.seek(self.mark)
 			text = log.read().decode(errors="replace")
 		lines = [re.split(r"PROBE |\): (?!PROBE )", line, maxsplit=1)[1] for line in text.splitlines()
-		         if "PROBE " in line or "/qtkit.back" in line]
+		         if "PROBE " in line or re.search(r"/qtkit\.(back|surface)", line)]
 		return [line for line in lines if everything or not line.startswith(("beat ", "at "))]
 
 	# Android's account of a program that ended, this case's.
@@ -434,6 +434,64 @@ def bars(device, _):
 	expect(y + height <= int(bottom.group(1)), f"{y + height} is under the bar at {bottom.group(1)}")
 
 
+# --- Under a screen reader ----------------------------------------------
+
+TALKBACK = "com.google.android.marvin.talkback"
+
+
+class reading:
+	def __init__(self, device):
+		self.device = device
+
+	def __enter__(self):
+		device = self.device
+		if TALKBACK not in device.shell("pm list packages " + TALKBACK):
+			raise NotSetUp("there is no TalkBack on it")
+		# Asked for, the notice of its own would lie over the program.
+		device.shell(f"pm grant {TALKBACK} android.permission.POST_NOTIFICATIONS;"
+		             f"settings put secure enabled_accessibility_services {TALKBACK}/{TALKBACK}.TalkBackService;"
+		             "settings put secure accessibility_enabled 1")
+		time.sleep(12)
+		if "touchExplorationEnabled=true" not in device.shell("dumpsys accessibility"):
+			raise NotSetUp("TalkBack did not start")
+		device.start(device.package)
+		time.sleep(3)
+
+	def __exit__(self, *_):
+		self.device.shell("settings put secure accessibility_enabled 0;"
+		                  "settings delete secure enabled_accessibility_services")
+		time.sleep(3)
+
+
+# Qt asks for a surface anew for a window that comes back, as TalkBack asks
+# what is in it.
+def reader_return(device, _):
+	with reading(device):
+		for attempt in range(10):
+			device.forget()
+			device.shell("input keyevent 3")
+			time.sleep(0.6 + attempt % 4 * 0.4)
+			device.shell(f"am start -W -n {device.package}/{ACTIVITY}")
+			# It goes on saying how it stands from behind: back is when it says
+			# so, and the going may yet come after the asking back.
+			end = time.time() + 40
+			while time.time() < end:
+				expect(device.state(20), f"it ended as it came back the {attempt + 1}. time")
+				states = [line for line in device.said() if line.startswith("state ")]
+				if not states or states[-1] == "state 4":
+					break
+				device.shell(f"am start -W -n {device.package}/{ACTIVITY}")
+			else:
+				raise NotSetUp("it did not come back")
+			time.sleep(1)
+			expect(not any(line.startswith("window QMainWindow shown") for line in device.said()),
+			       f"it had ended and was begun anew the {attempt + 1}. time")
+			# Unless it was back before it had gone behind.
+			if "state 0" in device.said():
+				expect(any(line.startswith("the surface of QMainWindow") and " made after" in line
+				           for line in device.said()), "its surface was made unguarded")
+
+
 CASES = {}
 for name, case in (
 	("menu", one_thing("qmenu", popup=1)),
@@ -452,9 +510,9 @@ for name, case in (
 	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret),
-	("bars", bars),
+	("bars", bars), ("reader-return", reader_return),
 ):
-	CASES[name if name in ("race", "bars") else "finger/" + name] = (case, "")
+	CASES[name if name in ("race", "bars", "reader-return") else "finger/" + name] = (case, "")
 
 
 def run(device, package, chosen):

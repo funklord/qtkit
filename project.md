@@ -487,9 +487,13 @@ A dialog put back as a window by `setParent(owner, flags)` after it closed,
 and never shown again, lowers the same count as it is destroyed (netcfgd,
 2026-12-17); the guard does not see that one, until the next window.
 
-Not covered, says beerssh: a surface Android asks for anew when the program
-comes back, the same lock at a moment this does not see. The suite holds
-nothing of it, as it is Android's alone; off Android the call does nothing.
+**And as the program comes back**: Qt destroys every surface when it is put
+behind and makes them anew, by the same lock (`applicationStateChanged()` in
+`qandroidplatformopenglwindow.cpp`). beerssh saw its program end there once on
+a Fold, and its guard and this one went by the first surface alone, until
+2026-12-17. 22 returns without it ended nothing on the emulator, so what is
+held is that each goes by the guard: `make test-phone`, `reader-return`. Off
+Android the call does nothing.
 
 Not taken, as the guard does their work: snurra's dialogs laid inside the
 window under a title and a close button, and its filter for the three
