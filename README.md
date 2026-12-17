@@ -38,6 +38,12 @@ can be put with the control it explains, nearer to it than to the next.
 boxes, sliders and number fields without changing them. In Qt each takes
 the wheel when the pointer happens to be over it, focused or not.
 
+**Its lists** have what Qt leaves to each program: a column that fills the
+width and can still be dragged, text that wraps in its column with a row
+as tall as it needs, fewer columns where the view is narrow, and the
+reader's place kept -- scrolled, chosen, opened -- when the list is filled
+again.
+
 **Its flow layout** puts a row of buttons on as many lines as the window
 needs. A plain horizontal row can only squeeze its buttons until their
 labels are cut, and keeps any dialog holding it at least as wide as all of

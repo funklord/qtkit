@@ -1,0 +1,75 @@
+// qtkit_list.h -- what lists, trees and tables leave to each program:
+// columns that fill and can be dragged, text that wraps in its column, the
+// columns a narrow one keeps, and the reader's place across a refill
+// (project.md, *Lists*).
+
+#ifndef QTKIT_LIST_H
+#define QTKIT_LIST_H
+
+#include <QHash>
+#include <QList>
+#include <QPointer>
+#include <QString>
+#include <QStyledItemDelegate>
+
+class QAbstractItemView;
+class QAbstractScrollArea;
+class QTreeView;
+
+// Every column of a tree or a table can be dragged, and `column` has what
+// the others leave -- until it is dragged itself, when that width stays. Qt
+// has one or the other: a Stretch section fills and cannot be dragged.
+void qtkit_fill_column(QAbstractItemView *view, int column);
+
+// The columns outside `keep` hidden while the view is narrower than `below`
+// pixels, and shown again when it is not. The first is never hidden: a row
+// without it is a blank line. One the program hid itself stays hidden.
+void qtkit_narrow_columns(QAbstractItemView *view, const QList<int> &keep, int below);
+
+// Text in `columns` wraps at its column's width, its row as tall as that
+// needs, and again when the column is dragged. setWordWrap() on a tree wraps
+// what is drawn and gives the row one line's height.
+void qtkit_wrap_columns(QTreeView *view, const QList<int> &columns);
+
+// What qtkit_wrap_columns() gives the view, for a program with a delegate of
+// its own to make from it.
+class qtkit_wrapping_delegate : public QStyledItemDelegate {
+public:
+	qtkit_wrapping_delegate(QTreeView *view, const QList<int> &columns);
+	QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override;
+
+private:
+	QTreeView *m_view;
+	QList<int> m_columns;
+};
+
+// A reader's place, kept while what is shown is cleared and filled again:
+// where it was scrolled, and in an item view the rows chosen, the current
+// one, and which branches were open. Made before the refill; the destructor
+// puts it back, or restore() before. Rows are known again by the text of
+// `column`, or by what it holds under `role`; one no longer there is chosen
+// no more.
+class qtkit_keep_place {
+public:
+	explicit qtkit_keep_place(QAbstractScrollArea *view, int column = 0, int role = Qt::DisplayRole);
+	~qtkit_keep_place();
+	qtkit_keep_place(const qtkit_keep_place &) = delete;
+	qtkit_keep_place &operator=(const qtkit_keep_place &) = delete;
+
+	void restore();
+
+private:
+	QString key_of(const QModelIndex &index) const;
+	void note(const QModelIndex &parent);
+	void find(const QModelIndex &parent, QHash<QString, QModelIndex> &found) const;
+
+	QPointer<QAbstractScrollArea> m_view;
+	int m_column, m_role;
+	int m_down = 0, m_across = 0;
+	QString m_current;
+	QStringList m_chosen;
+	QHash<QString, bool> m_open;
+	bool m_done = false;
+};
+
+#endif

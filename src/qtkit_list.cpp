@@ -1,0 +1,278 @@
+// qtkit_list.cpp -- see include/qtkit/qtkit_list.h.
+
+#include "qtkit/qtkit_list.h"
+
+#include <QAbstractItemView>
+#include <QEvent>
+#include <QHeaderView>
+#include <QItemSelectionModel>
+#include <QLoggingCategory>
+#include <QScrollBar>
+#include <QTableView>
+#include <QTimer>
+#include <QTreeView>
+
+namespace {
+
+Q_LOGGING_CATEGORY(list_log, "qtkit.list", QtInfoMsg)
+
+QHeaderView *header_of(QAbstractItemView *view)
+{
+	if (QTreeView *tree = qobject_cast<QTreeView *>(view))
+		return tree->header();
+	if (QTableView *table = qobject_cast<QTableView *>(view))
+		return table->horizontalHeader();
+	if (view)
+		qCWarning(list_log, "%s %s has no columns to arrange: neither a tree nor a table",
+		          view->metaObject()->className(), qPrintable(view->objectName()));
+	return nullptr;
+}
+
+class column_filler : public QObject {
+public:
+	column_filler(QAbstractItemView *view, QHeaderView *header, int column)
+	    : QObject(view), m_view(view), m_header(header), m_column(column)
+	{
+		header->setStretchLastSection(false);
+		header->setSectionResizeMode(QHeaderView::Interactive);
+		view->viewport()->installEventFilter(this);
+		header->viewport()->installEventFilter(this);
+		connect(header, &QHeaderView::sectionResized, this, [this](int section, int, int) {
+			if (m_fitting)
+				return;
+			// By hand, and not by a program putting back saved widths:
+			// those were last time's fill, not a choice.
+			if (section == m_column && m_held)
+				m_chosen = true;
+			fit();
+		});
+		connect(header, &QHeaderView::sectionCountChanged, this, [this] { fit(); });
+		fit();
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (watched == m_view->viewport()) {
+			if (event->type() == QEvent::Resize)
+				fit();
+		} else if (event->type() == QEvent::MouseButtonPress ||
+		           event->type() == QEvent::MouseButtonDblClick) {
+			m_held = true;
+		} else if (event->type() == QEvent::MouseButtonRelease) {
+			m_held = false;
+		}
+		return QObject::eventFilter(watched, event);
+	}
+
+private:
+	void fit()
+	{
+		if (m_chosen || m_column >= m_header->count() || m_header->isSectionHidden(m_column))
+			return;
+		int others = 0;
+		for (int at = 0; at < m_header->count(); ++at)
+			if (at != m_column)
+				others += m_header->sectionSize(at);
+		m_fitting = true;
+		// Never nothing: where the others take it all the view scrolls.
+		m_header->resizeSection(m_column, qMax(m_header->minimumSectionSize() * 3,
+		                                       m_view->viewport()->width() - others));
+		m_fitting = false;
+	}
+
+	QAbstractItemView *m_view;
+	QHeaderView *m_header;
+	int m_column;
+	bool m_held = false;
+	bool m_chosen = false;
+	bool m_fitting = false;
+};
+
+class column_narrower : public QObject {
+public:
+	column_narrower(QAbstractItemView *view, QHeaderView *header, const QList<int> &keep, int below)
+	    : QObject(view), m_header(header), m_keep(keep), m_below(below)
+	{
+		view->installEventFilter(this);
+		connect(header, &QHeaderView::sectionCountChanged, this, [this, view] { fit(view->width()); });
+		if (view->testAttribute(Qt::WA_Resized) || view->isVisible())
+			fit(view->width());
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::Resize)
+			fit(static_cast<QWidget *>(watched)->width());
+		return QObject::eventFilter(watched, event);
+	}
+
+private:
+	void fit(int width)
+	{
+		if (width >= m_below) {
+			for (int column : std::as_const(m_hidden))
+				m_header->showSection(column);
+			m_hidden.clear();
+			return;
+		}
+		for (int column = 1; column < m_header->count(); ++column) {
+			if (m_keep.contains(column) || m_header->isSectionHidden(column))
+				continue;
+			m_header->hideSection(column);
+			m_hidden << column;
+		}
+	}
+
+	QHeaderView *m_header;
+	QList<int> m_keep;
+	QList<int> m_hidden;
+	int m_below;
+};
+
+}
+
+void qtkit_fill_column(QAbstractItemView *view, int column)
+{
+	if (QHeaderView *header = header_of(view))
+		new column_filler(view, header, column);
+}
+
+void qtkit_narrow_columns(QAbstractItemView *view, const QList<int> &keep, int below)
+{
+	if (QHeaderView *header = header_of(view))
+		new column_narrower(view, header, keep, below);
+}
+
+void qtkit_wrap_columns(QTreeView *view, const QList<int> &columns)
+{
+	view->setItemDelegate(new qtkit_wrapping_delegate(view, columns));
+}
+
+qtkit_wrapping_delegate::qtkit_wrapping_delegate(QTreeView *view, const QList<int> &columns)
+    : QStyledItemDelegate(view), m_view(view), m_columns(columns)
+{
+	view->setWordWrap(true);
+	view->setUniformRowHeights(false);
+	// Once for a whole drag's worth of steps in one turn of the event loop.
+	QTimer *again = new QTimer(this);
+	again->setSingleShot(true);
+	connect(again, &QTimer::timeout, view, [view] { view->doItemsLayout(); });
+	connect(view->header(), &QHeaderView::sectionResized, again, [this, again](int column) {
+		if (m_columns.contains(column))
+			again->start(0);
+	});
+}
+
+QSize qtkit_wrapping_delegate::sizeHint(const QStyleOptionViewItem &option,
+                                        const QModelIndex &index) const
+{
+	if (!m_columns.contains(index.column()))
+		return QStyledItemDelegate::sizeHint(option, index);
+	int width = m_view->header()->sectionSize(index.column());
+	if (m_view->header()->visualIndex(index.column()) == 0 || index.column() == m_view->treePosition()) {
+		int depth = m_view->rootIsDecorated() ? 1 : 0;
+		for (QModelIndex up = index.parent(); up.isValid() && up != m_view->rootIndex(); up = up.parent())
+			++depth;
+		width -= depth * m_view->indentation();
+	}
+	if (width <= 0)
+		return QStyledItemDelegate::sizeHint(option, index);
+	// The style wraps at the rectangle it is told, and a tree tells it none;
+	// one of no height is none to it either.
+	QStyleOptionViewItem within = option;
+	within.rect = QRect(0, 0, width, QWIDGETSIZE_MAX);
+	within.features |= QStyleOptionViewItem::WrapText;
+	return QStyledItemDelegate::sizeHint(within, index);
+}
+
+qtkit_keep_place::qtkit_keep_place(QAbstractScrollArea *view, int column, int role)
+    : m_view(view), m_column(column), m_role(role)
+{
+	if (!view)
+		return;
+	m_down = view->verticalScrollBar()->value();
+	m_across = view->horizontalScrollBar()->value();
+	QAbstractItemView *items = qobject_cast<QAbstractItemView *>(view);
+	if (!items || !items->model() || !items->selectionModel())
+		return;
+	m_current = key_of(items->currentIndex());
+	// Rows, whatever of them was chosen: a cell's row may be elsewhere now.
+	for (const QModelIndex &index : items->selectionModel()->selectedIndexes())
+		if (const QString key = key_of(index); !key.isEmpty() && !m_chosen.contains(key))
+			m_chosen << key;
+	if (qobject_cast<QTreeView *>(view))
+		note(items->rootIndex());
+}
+
+qtkit_keep_place::~qtkit_keep_place()
+{
+	restore();
+}
+
+QString qtkit_keep_place::key_of(const QModelIndex &index) const
+{
+	return index.isValid() ? index.siblingAtColumn(m_column).data(m_role).toString() : QString();
+}
+
+void qtkit_keep_place::note(const QModelIndex &parent)
+{
+	const QTreeView *tree = static_cast<const QTreeView *>(m_view.data());
+	const QAbstractItemModel *model = tree->model();
+	for (int row = 0; row < model->rowCount(parent); ++row) {
+		const QModelIndex at = model->index(row, 0, parent);
+		if (model->rowCount(at) == 0)
+			continue;
+		m_open.insert(key_of(at), tree->isExpanded(at));
+		note(at);
+	}
+}
+
+void qtkit_keep_place::find(const QModelIndex &parent, QHash<QString, QModelIndex> &found) const
+{
+	const QAbstractItemModel *model = static_cast<const QAbstractItemView *>(m_view.data())->model();
+	for (int row = 0; row < model->rowCount(parent); ++row) {
+		const QModelIndex at = model->index(row, 0, parent);
+		const QString key = key_of(at);
+		// The first holding it, where two do.
+		if (!found.contains(key))
+			found.insert(key, at);
+		find(at, found);
+	}
+}
+
+void qtkit_keep_place::restore()
+{
+	if (m_done || !m_view)
+		return;
+	m_done = true;
+	QAbstractItemView *items = qobject_cast<QAbstractItemView *>(m_view.data());
+	if (items && items->model() && items->selectionModel()) {
+		QHash<QString, QModelIndex> found;
+		if (!m_current.isEmpty() || !m_chosen.isEmpty() || !m_open.isEmpty())
+			find(items->rootIndex(), found);
+		if (QTreeView *tree = qobject_cast<QTreeView *>(items))
+			for (auto open = m_open.cbegin(); open != m_open.cend(); ++open)
+				if (const QModelIndex at = found.value(open.key()); at.isValid())
+					tree->setExpanded(at, open.value());
+		if (const QModelIndex at = found.value(m_current); at.isValid() && !m_current.isEmpty())
+			items->selectionModel()->setCurrentIndex(at, QItemSelectionModel::NoUpdate);
+		const QItemSelectionModel::SelectionFlags how =
+		    items->selectionBehavior() == QAbstractItemView::SelectRows
+		        ? QItemSelectionModel::Select | QItemSelectionModel::Rows
+		        : QItemSelectionModel::SelectionFlags(QItemSelectionModel::Select);
+		for (const QString &key : std::as_const(m_chosen)) {
+			if (const QModelIndex at = found.value(key); at.isValid())
+				items->selectionModel()->select(at, how);
+			else
+				qCDebug(list_log, "the chosen row \"%s\" is gone from %s after its refill; not chosen again",
+				        qPrintable(key), items->metaObject()->className());
+		}
+		// The bars' range is worked out with the rows, and a value past it
+		// now would be cut to the top.
+		items->doItemsLayout();
+	}
+	m_view->verticalScrollBar()->setValue(m_down);
+	m_view->horizontalScrollBar()->setValue(m_across);
+}

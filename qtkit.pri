@@ -34,6 +34,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_desktop_notifier.cpp \
 	$$QTKIT_ROOT/src/qtkit_flow_layout.cpp \
 	$$QTKIT_ROOT/src/qtkit_icons.cpp \
+	$$QTKIT_ROOT/src/qtkit_list.cpp \
 	$$QTKIT_ROOT/src/qtkit_style.cpp \
 	$$QTKIT_ROOT/src/qtkit_theme.cpp \
 	$$QTKIT_ROOT/src/qtkit_wheel.cpp \
@@ -43,6 +44,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_desktop_notifier.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_flow_layout.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_icons.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_list.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_style.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_theme.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_wheel.h \

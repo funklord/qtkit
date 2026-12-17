@@ -238,6 +238,28 @@ scheme and had it changed, applied and saved.
 Asked for by a page, not done by the style to every program: a slider on a
 page that scrolls may be one its program wants turned by the wheel.
 
+## Lists {#lists}
+
+Status: settled 2026-12-17
+Decides: lists
+
+`include/qtkit/qtkit_list.h`: four things for a tree or a table.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| A column that fills and can be dragged | hydra `src/list_columns.h` | a `Stretch` section fills and cannot be dragged; nine more views in six trees have one |
+| Only the mouse makes it a person's width | new | hydra took any resize for a drag, so a program restoring saved widths stopped the column filling for good |
+| Tables too, and columns made after the call | new | hydra's was for a `QTreeView` with its columns there |
+| Text that wraps in its column | hydra `wrapping_delegate` in `notification_window.cpp` | `setWordWrap` wraps what a tree draws and leaves the row one line high: measured 17 pixels where 102 were needed |
+| Its height asked of the style, told the column's width | new | hydra measured the text itself with margins guessed to match; the style ignores a rectangle with no height, so it is given one |
+| Columns hidden in a narrow view | fuzzypickles `gui/src/narrow_tree.h` | by the view's own width here; fuzzypickles' host says when. One the program hid stays hidden |
+| The place kept by scroll and by the chosen row's key | fuzznet `gui/keep_place.h` | fuzzypickles `gui/src/keep_scroll.h` kept the scroll alone, for any scroll area, which this does too |
+| Every chosen row, and what was open | snurra `src/library.cpp` | fuzznet kept one row, and a tree came back shut |
+| The scroll last, after the layout | all three | choosing a row scrolls to it, and the bar's range is not known before |
+
+fuzznet's `fzn_keep_answer`, which keeps the answer on a view's status line
+across a refresh, knows how its views talk and stays there.
+
 ## The flow layout {#flow-layout}
 
 Status: settled 2026-11-20
