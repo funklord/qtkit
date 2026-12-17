@@ -18,5 +18,6 @@ QMAKE_CXXFLAGS_RELEASE -= -O2
 QMAKE_CXXFLAGS_RELEASE += -Os
 SOURCES += \
 	check.cpp \
+	label_checks.cpp \
 	main.cpp \
 	style_checks.cpp

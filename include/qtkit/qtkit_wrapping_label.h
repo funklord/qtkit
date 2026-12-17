@@ -1,0 +1,61 @@
+// qtkit_wrapping_label.h -- a label that wraps, and is given the height its
+// text then needs; and a note kept with the control it explains
+// (project.md, *The wrapping label*).
+//
+// QLabel with setWordWrap(true) tells a layout its height for a width, and
+// its least height for a width it guesses. A window at its least size is
+// laid out by the guess, and the sentence loses its last lines with nothing
+// to say so. This one answers with the height at the width it was given.
+//
+// It also breaks inside a word no line has room for -- a key, a path -- as a
+// QLabel does not: there the word is the least width of the window. The text
+// is whole for whoever copies it, with nothing put into it to break at.
+
+#ifndef QTKIT_WRAPPING_LABEL_H
+#define QTKIT_WRAPPING_LABEL_H
+
+#include <QLabel>
+#include <QString>
+
+class QLayout;
+
+class qtkit_wrapping_label : public QLabel {
+	Q_OBJECT
+
+public:
+	explicit qtkit_wrapping_label(QWidget *parent = nullptr);
+	explicit qtkit_wrapping_label(const QString &text, QWidget *parent = nullptr);
+
+	// A menu with Copy, for the whole text: a key is wanted whole, and what
+	// is broken inside a word cannot be selected with the mouse.
+	void offer_copy();
+
+	int heightForWidth(int width) const override;
+	QSize minimumSizeHint() const override;
+
+protected:
+	void paintEvent(QPaintEvent *event) override;
+	void resizeEvent(QResizeEvent *event) override;
+
+private:
+	void wrap();
+	// Whether the text is drawn here rather than by QLabel: plain, not
+	// selectable, and with a word too long for `width`.
+	bool breaks_words(int width) const;
+	// The text's own place in a label this size.
+	QRect text_rect(const QSize &size) const;
+
+	bool m_laid_out = false;
+};
+
+// Help text for the control above it. Marked as such, for the next.
+qtkit_wrapping_label *qtkit_note(const QString &text, QWidget *parent = nullptr);
+
+// Each note in `layout`, a form or a column, put with the control it
+// explains. Spaced as a row of its own it is as near to the control below,
+// and which of the two it is about is a guess. Control and note become one
+// row, hidden when both are. Call it once the layout is built; a note with
+// no control above it stays a row of its own.
+void qtkit_attach_notes(QLayout *layout);
+
+#endif

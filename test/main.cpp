@@ -6,6 +6,7 @@
 // desktop never answers.
 
 #include "check.h"
+#include "label_checks.h"
 #include "style_checks.h"
 
 #include "qtkit/qtkit_desktop_notifier.h"
@@ -639,6 +640,7 @@ int main(int argc, char **argv)
 	test_notifier_without_bus();
 	test_notifier_on_a_bus();
 	test_style(application);
+	test_labels();
 	std::printf("%d check(s), %d failure(s)\n", checks_made(), checks_failed());
 	return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
 }

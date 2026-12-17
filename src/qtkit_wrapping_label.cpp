@@ -1,0 +1,329 @@
+// qtkit_wrapping_label.cpp -- see include/qtkit/qtkit_wrapping_label.h.
+
+#include "qtkit/qtkit_wrapping_label.h"
+
+#include <QAction>
+#include <QClipboard>
+#include <QEvent>
+#include <QFormLayout>
+#include <QGuiApplication>
+#include <QPainter>
+#include <QResizeEvent>
+#include <QStyle>
+#include <QTextLayout>
+#include <QVBoxLayout>
+#include <QtMath>
+
+namespace {
+
+// A word wider than this many characters is a key or a path and may be
+// broken; a narrower one is a word, and the label is not squeezed below it.
+constexpr int k_longest_word = 24;
+
+// The gap between a control and its note: one thing, not touching.
+constexpr int k_note_gap = 2;
+const char *const note_property = "qtkit_note";
+
+// Lays `text` out in lines of `width`; its height, and in `overflows`
+// whether a line was wider still.
+qreal lay_out(QTextLayout &layout, int width, QTextOption::WrapMode mode, Qt::Alignment alignment,
+              bool *overflows = nullptr)
+{
+	QTextOption option(alignment);
+	option.setWrapMode(mode);
+	layout.setTextOption(option);
+	qreal height = 0;
+	layout.beginLayout();
+	for (QTextLine line = layout.createLine(); line.isValid(); line = layout.createLine()) {
+		line.setLineWidth(qMax(width, 1));
+		line.setPosition(QPointF(0, height));
+		height += line.height();
+		if (overflows && line.naturalTextWidth() > width)
+			*overflows = true;
+	}
+	layout.endLayout();
+	return height;
+}
+
+// A new line in a label is a new line; in a QTextLayout it is this.
+QString in_lines(QString text)
+{
+	return text.replace(QLatin1Char('\n'), QChar::LineSeparator);
+}
+
+bool is_note(const QWidget *widget)
+{
+	return widget && widget->property(note_property).toBool();
+}
+
+// A control and its note as one row, shown while either is: a layout gives a
+// hidden row no room, and a pair of two hidden widgets would leave a gap.
+class note_pair : public QWidget {
+public:
+	// `control` is a widget, or the layout of a row built as one -- a field
+	// and its Browse button.
+	note_pair(QLayoutItem *control, QWidget *note, QWidget *parent) : QWidget(parent)
+	{
+		QVBoxLayout *column = new QVBoxLayout(this);
+		column->setContentsMargins(0, 0, 0, 0);
+		column->setSpacing(k_note_gap);
+		// The control at the width it had: a combo box is its own size and
+		// stays it, a field that grew across the form still does.
+		const bool grows = control->expandingDirections() & Qt::Horizontal;
+		if (QWidget *widget = control->widget()) {
+			column->addWidget(widget, 0, grows ? Qt::Alignment() : Qt::AlignLeft);
+			m_parts << widget;
+		} else if (QLayout *row = control->layout()) {
+			row->setParent(nullptr);
+			column->addLayout(row);
+		}
+		column->addWidget(note);
+		m_parts << note;
+		for (QWidget *part : std::as_const(m_parts))
+			part->installEventFilter(this);
+		// Its height depends on its width, through the note's, and a form
+		// asks only a widget whose policy says so.
+		QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Minimum);
+		policy.setHeightForWidth(true);
+		setSizePolicy(policy);
+		follow();
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::ShowToParent || event->type() == QEvent::HideToParent)
+			follow();
+		return QWidget::eventFilter(watched, event);
+	}
+
+private:
+	void follow()
+	{
+		bool any = false;
+		for (const QWidget *part : std::as_const(m_parts))
+			any = any || !part->isHidden();
+		// Never shown with no parent: that would be a window of its own.
+		if (!any)
+			hide();
+		else if (isHidden() && parentWidget())
+			show();
+	}
+
+	QWidgetList m_parts;
+};
+
+// A widget comes in an item that is its taker's to free; a layout is its own.
+void drop_item(QLayoutItem *item)
+{
+	if (item && !item->layout())
+		delete item;
+}
+
+// Not a note, nor a control that has its own: a second note under a pair
+// would read as the first's.
+bool takes_a_note(QLayoutItem *item)
+{
+	if (!item)
+		return false;
+	if (const QWidget *widget = item->widget())
+		return !is_note(widget) && !dynamic_cast<const note_pair *>(widget);
+	return item->layout() != nullptr;
+}
+
+void attach_in_form(QFormLayout *form)
+{
+	for (int row = 1; row < form->rowCount(); ++row) {
+		QLayoutItem *span = form->itemAt(row, QFormLayout::SpanningRole);
+		if (!span)
+			span = form->itemAt(row, QFormLayout::FieldRole);
+		QWidget *note = span ? span->widget() : nullptr;
+		if (!is_note(note) || form->itemAt(row, QFormLayout::LabelRole))
+			continue;
+		QLayoutItem *above = form->itemAt(row - 1, QFormLayout::FieldRole);
+		if (!above)
+			above = form->itemAt(row - 1, QFormLayout::SpanningRole);
+		if (!takes_a_note(above))
+			continue;
+
+		const QFormLayout::TakeRowResult taken_note = form->takeRow(row);
+		const QFormLayout::TakeRowResult taken = form->takeRow(row - 1);
+		QWidget *label = taken.labelItem ? taken.labelItem->widget() : nullptr;
+		QWidget *control = taken.fieldItem->widget();
+		QWidget *pair = new note_pair(taken.fieldItem, note, form->parentWidget());
+		drop_item(taken_note.fieldItem);
+		drop_item(taken.fieldItem);
+		drop_item(taken.labelItem);
+		if (label)
+			form->insertRow(row - 1, label, pair);
+		else
+			form->insertRow(row - 1, pair);
+		// Qt reads a field's name off the label beside it, and in the pair
+		// the field is beside it no longer: unnamed to a screen reader.
+		QLabel *names = qobject_cast<QLabel *>(label);
+		if (names && control) {
+			names->setBuddy(control);
+			if (control->accessibleName().isEmpty())
+				control->setAccessibleName(names->text().remove(QLatin1Char('&')));
+		}
+		--row;
+	}
+}
+
+void attach_in_column(QBoxLayout *column)
+{
+	for (int at = 1; at < column->count(); ++at) {
+		QWidget *note = column->itemAt(at)->widget();
+		if (!is_note(note) || !takes_a_note(column->itemAt(at - 1)))
+			continue;
+		QLayoutItem *taken_note = column->takeAt(at);
+		QLayoutItem *taken = column->takeAt(at - 1);
+		QWidget *pair = new note_pair(taken, note, column->parentWidget());
+		drop_item(taken_note);
+		drop_item(taken);
+		column->insertWidget(at - 1, pair);
+		--at;
+	}
+}
+
+}
+
+qtkit_wrapping_label::qtkit_wrapping_label(QWidget *parent) : QLabel(parent)
+{
+	wrap();
+}
+
+qtkit_wrapping_label::qtkit_wrapping_label(const QString &text, QWidget *parent)
+    : QLabel(text, parent)
+{
+	wrap();
+}
+
+void qtkit_wrapping_label::wrap()
+{
+	setWordWrap(true);
+	// Minimum: the height it asks for is a floor, and a page with room to
+	// spare does not squeeze it.
+	QSizePolicy policy = sizePolicy();
+	policy.setHeightForWidth(true);
+	policy.setVerticalPolicy(QSizePolicy::Minimum);
+	setSizePolicy(policy);
+}
+
+void qtkit_wrapping_label::offer_copy()
+{
+	if (contextMenuPolicy() == Qt::ActionsContextMenu)
+		return;
+	QAction *copy = new QAction(tr("Copy"), this);
+	connect(copy, &QAction::triggered, this,
+	        [this] { QGuiApplication::clipboard()->setText(text()); });
+	addAction(copy);
+	setContextMenuPolicy(Qt::ActionsContextMenu);
+}
+
+QRect qtkit_wrapping_label::text_rect(const QSize &size) const
+{
+	const QMargins around = contentsMargins();
+	const int edge = margin();
+	QRect rect = QRect(QPoint(), size).marginsRemoved(around + QMargins(edge, edge, edge, edge));
+	const Qt::Alignment across = QStyle::visualAlignment(layoutDirection(), alignment());
+	// Half an x where the label has a frame and was told none, as QLabel.
+	const int inner = indent() >= 0 ? indent()
+	                  : frameWidth() > 0 ? fontMetrics().horizontalAdvance(QLatin1Char('x')) / 2 - edge
+	                                     : 0;
+	if (inner > 0 && (across & Qt::AlignLeft))
+		rect.setLeft(rect.left() + inner);
+	if (inner > 0 && (across & Qt::AlignRight))
+		rect.setRight(rect.right() - inner);
+	return rect;
+}
+
+bool qtkit_wrapping_label::breaks_words(int width) const
+{
+	const QString said = text();
+	if (said.isEmpty() || !wordWrap() || buddy() ||
+	    (textInteractionFlags() & (Qt::TextSelectableByMouse | Qt::TextSelectableByKeyboard)) ||
+	    (textFormat() != Qt::PlainText &&
+	     (textFormat() != Qt::AutoText || Qt::mightBeRichText(said))))
+		return false;
+	QTextLayout layout(in_lines(said), font());
+	bool overflows = false;
+	lay_out(layout, text_rect(QSize(width, 0)).width(), QTextOption::WordWrap, Qt::AlignLeft, &overflows);
+	return overflows;
+}
+
+int qtkit_wrapping_label::heightForWidth(int width) const
+{
+	if (!breaks_words(width))
+		return QLabel::heightForWidth(width);
+	const QRect within = text_rect(QSize(width, 0));
+	QTextLayout layout(in_lines(text()), font());
+	// What is round the text, which an empty rectangle's height is less.
+	return qCeil(lay_out(layout, within.width(), QTextOption::WrapAtWordBoundaryOrAnywhere, Qt::AlignLeft)) -
+	       within.height();
+}
+
+QSize qtkit_wrapping_label::minimumSizeHint() const
+{
+	QSize least = QLabel::minimumSizeHint();
+	const int word = fontMetrics().averageCharWidth() * k_longest_word;
+	if (least.width() > word && breaks_words(word))
+		least.setWidth(word);
+	// Before a layout has given it a width it is 100 pixels wide, and the
+	// height at that made a dialog twice the screen's: QLabel's guess then.
+	if (m_laid_out)
+		least.setHeight(qMax(least.height(), heightForWidth(width())));
+	return least;
+}
+
+void qtkit_wrapping_label::paintEvent(QPaintEvent *event)
+{
+	if (!breaks_words(width())) {
+		QLabel::paintEvent(event);
+		return;
+	}
+	QPainter painter(this);
+	drawFrame(&painter);
+	const QRect within = text_rect(size());
+	const Qt::Alignment aligned = QStyle::visualAlignment(layoutDirection(), alignment());
+	QTextLayout layout(in_lines(text()), font());
+	const qreal height = lay_out(layout, within.width(), QTextOption::WrapAtWordBoundaryOrAnywhere,
+	                             aligned & Qt::AlignHorizontal_Mask);
+	qreal top = within.top();
+	if (aligned & Qt::AlignVCenter)
+		top += qMax(0.0, (within.height() - height) / 2);
+	else if (aligned & Qt::AlignBottom)
+		top += qMax(0.0, within.height() - height);
+	painter.setPen(palette().color(foregroundRole()));
+	layout.draw(&painter, QPointF(within.left(), top));
+}
+
+void qtkit_wrapping_label::resizeEvent(QResizeEvent *event)
+{
+	QLabel::resizeEvent(event);
+	// On a width alone: at every resize it would lay out because it had laid
+	// out, the height it just asked for being a resize too.
+	if (event->size().width() != event->oldSize().width()) {
+		m_laid_out = true;
+		updateGeometry();
+	}
+}
+
+qtkit_wrapping_label *qtkit_note(const QString &text, QWidget *parent)
+{
+	qtkit_wrapping_label *note = new qtkit_wrapping_label(text, parent);
+	note->setProperty(note_property, true);
+	return note;
+}
+
+void qtkit_attach_notes(QLayout *layout)
+{
+	if (QFormLayout *form = qobject_cast<QFormLayout *>(layout)) {
+		attach_in_form(form);
+		return;
+	}
+	QBoxLayout *column = qobject_cast<QBoxLayout *>(layout);
+	if (column && (column->direction() == QBoxLayout::TopToBottom ||
+	               column->direction() == QBoxLayout::BottomToTop))
+		attach_in_column(column);
+}

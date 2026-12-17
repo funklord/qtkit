@@ -183,6 +183,37 @@ at `applied_changed`.
 Each was broken in turn and the suite failed: the theme setting a bare
 Fusion, the font change not followed, the box not outlined.
 
+## The wrapping label {#wrapping-label}
+
+Status: settled 2026-12-17
+Decides: wrapping-label
+
+`include/qtkit/qtkit_wrapping_label.h`. A label given the height its text
+needs, that breaks inside a word no line has room for; and help text kept
+with the control it explains. Measured here: in a 220 pixel window at its
+least height, a wrapped `QLabel` of one long sentence is 80 pixels short
+of its text, cut with nothing to say so.
+
+Read in full: diskcfgd's `src/wrapping_label.h`, beerssh's
+`src/ui/wrapped_note`, netcfgd's `ncfg_wrapping_label` in
+`gui/src/layout`, and hydra's `wrapping_delegate` (a list's cells: another
+fault, see the candidates).
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| The least height is the height at the width it has | diskcfgd | beerssh set the size policy alone, which `setWordWrap` does too, and which a layout at its least size does not ask |
+| Only once a layout has given it a width | diskcfgd | before that it is 100 pixels wide, and a dialog sized by that opened 1261 pixels tall |
+| Asked again on a change of width alone | diskcfgd | the height it asked for is a resize too |
+| A floor in height, not squeezed | beerssh | |
+| A word broken where no line has room for it | netcfgd | a key made the window wider than a phone; the text is not altered, so it copies whole |
+| Only then drawn here, QLabel drawing the rest | new | netcfgd drew every text itself, and lost alignment, the disabled colour, rich text and selection by the mouse |
+| A word up to 24 characters never squeezed | new | netcfgd's label could be squeezed to eight, ordinary words broken |
+| Copy from a menu, asked for | netcfgd | there on every label; a broken word cannot be selected |
+| A note and its control one row | beerssh | the holder, 2026-10-31: help text as far from the next control as from its own is "unclear what it pertains to ... general advice for widgets". Pairs hide together, and the control keeps its name for a screen reader |
+
+Text that is selectable, rich, or has a buddy breaks between words only, as
+`QLabel` does.
+
 ## The flow layout {#flow-layout}
 
 Status: settled 2026-11-20
