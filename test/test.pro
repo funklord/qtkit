@@ -18,6 +18,7 @@ QMAKE_CXXFLAGS_RELEASE -= -O2
 QMAKE_CXXFLAGS_RELEASE += -Os
 SOURCES += \
 	check.cpp \
+	fit_checks.cpp \
 	label_checks.cpp \
 	list_checks.cpp \
 	main.cpp \

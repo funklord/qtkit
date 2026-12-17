@@ -32,7 +32,9 @@ contains(QT, dbus) {
 
 SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_desktop_notifier.cpp \
+	$$QTKIT_ROOT/src/qtkit_fit.cpp \
 	$$QTKIT_ROOT/src/qtkit_flow_layout.cpp \
+	$$QTKIT_ROOT/src/qtkit_font.cpp \
 	$$QTKIT_ROOT/src/qtkit_icons.cpp \
 	$$QTKIT_ROOT/src/qtkit_list.cpp \
 	$$QTKIT_ROOT/src/qtkit_style.cpp \
@@ -42,7 +44,9 @@ SOURCES += \
 
 HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_desktop_notifier.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_fit.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_flow_layout.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_font.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_icons.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_list.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_style.h \

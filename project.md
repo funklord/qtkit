@@ -260,6 +260,42 @@ Decides: lists
 fuzznet's `fzn_keep_answer`, which keeps the answer on a view's status line
 across a refresh, knows how its views talk and stays there.
 
+## Fitting the room {#fit}
+
+Status: settled 2026-12-17
+Decides: fit-the-room
+
+`include/qtkit/qtkit_fit.h`, each from one copy.
+
+- **A stack as large as the page it shows** (fuzzypickles
+  `gui/src/shown_page_stack.h`): `QStackedWidget` asks for its largest,
+  and a list on a phone was as tall as the conversation behind it. New: the
+  page's height for a width is passed on, and its frame counted.
+- **A label cut with an ellipsis** (fuzzypickles `gui/src/elided_text.h`).
+  There the label's text was the cut one and the whole a property, with an
+  event filter for the owner to pass events to. Here `text()` is the whole
+  and the cut is in the drawing, so nobody has to ask again. Its least
+  width is four letters; the whole is the tooltip only where it is cut.
+- **A form whose labels go over its fields by width** (beerssh
+  `src/ui/form_wrap`): by touch, an unfolded phone had a layout for its
+  small screen and a narrow desktop window starved its fields. beerssh does
+  it below 600, the width its whole layout turns on; here the program says,
+  and 480 where it does not, since many a desktop dialog is narrower than
+  600 and stacking doubles its height, which is the holder's complaint
+  about our windows (*The style*).
+
+## Fonts {#fonts}
+
+Status: settled 2026-12-17
+Decides: scaled-font
+
+`include/qtkit/qtkit_font.h`. The same function was written in
+fuzzypickles, snurra, bbq-predictor and beerssh (there twice): a font sized
+in pixels, as Android's is, answers -1 in points, and scaling that is
+refused with a warning nobody reads. hydra, diskcfgd, netcfgd, hull and
+fuzznet still scale points blindly in ten places. fuzzypickles' fixed font
+at the text's size comes with it, as `systemFont` has a size of its own.
+
 ## The flow layout {#flow-layout}
 
 Status: settled 2026-11-20

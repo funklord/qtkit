@@ -44,6 +44,11 @@ as tall as it needs, fewer columns where the view is narrow, and the
 reader's place kept -- scrolled, chosen, opened -- when the list is filled
 again.
 
+**Widgets that fit their room**: a stack of pages as large as the one it
+shows rather than its largest, a label cut with an ellipsis that still
+knows its whole text, and a form that puts its labels over its fields in a
+narrow window.
+
 **Its flow layout** puts a row of buttons on as many lines as the window
 needs. A plain horizontal row can only squeeze its buttons until their
 labels are cut, and keeps any dialog holding it at least as wide as all of
