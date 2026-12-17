@@ -9,14 +9,18 @@
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QImage>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QPainter>
 #include <QPushButton>
+#include <QSlider>
 #include <QStyleFactory>
 #include <QStyleOptionButton>
 #include <QStyleOptionViewItem>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
+#include <cmath>
 #include <cstdio>
 
 namespace {
@@ -68,6 +72,103 @@ int outline(const QStyle *style, QStyle::PrimitiveElement element, bool enabled 
 		for (int x = 0; x < image.width(); ++x)
 			brightest = qMax(brightest, image.pixelColor(x, y).lightness());
 	return brightest - palette.color(QPalette::Base).lightness();
+}
+
+// The contrast, at its middle, of a push button that is on and one that is not.
+double told_apart(const QStyle *style, const QPalette &palette)
+{
+	const auto middle = [&](QStyle::State state) {
+		QImage image(60, 30, QImage::Format_RGB32);
+		image.fill(palette.color(QPalette::Window));
+		QPainter painter(&image);
+		QStyleOptionButton option;
+		option.palette = palette;
+		option.rect = image.rect();
+		option.state = QStyle::State_Enabled | state;
+		style->drawPrimitive(QStyle::PE_PanelButtonCommand, &option, &painter);
+		painter.end();
+		const double grey = image.pixelColor(30, 15).lightnessF();
+		return std::pow(grey, 2.2) + 0.05;
+	};
+	const double on = middle(QStyle::State_On), off = middle(QStyle::State_Raised);
+	return qMax(on, off) / qMin(on, off);
+}
+
+void test_touch(QApplication &application)
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	QPushButton button(QStringLiteral("press"));
+	QLineEdit line;
+	QSlider slider(Qt::Horizontal);
+	QListWidget list;
+	list.addItem(QStringLiteral("row"));
+	for (QWidget *each : QWidgetList{ &button, &line, &slider, &list })
+		column.addWidget(each);
+	window.show();
+	const int plain = button.sizeHint().height();
+	qtkit_set_touch(true);
+	check(!qtkit_touch() && button.sizeHint().height() == plain && plain < 40,
+	      "a phone's layout under a mouse keeps a mouse's sizes");
+	qtkit_set_touch(false);
+
+	qtkit_set_finger(1);
+	check(button.sizeHint().height() == plain, "a touchscreen alone does not make everything taller");
+	qtkit_set_touch(true);
+	QApplication::processEvents();
+	check(button.sizeHint().height() >= 48 && line.sizeHint().height() >= 48 &&
+	          slider.sizeHint().height() >= 48 && list.sizeHintForRow(0) >= 48 && row_height() >= 48,
+	      "asked for with a finger, what it presses is 48 pixels tall, in an open window too");
+	QStyleOptionMenuItem item;
+	item.menuItemType = QStyleOptionMenuItem::Separator;
+	check(application.style()->sizeFromContents(QStyle::CT_MenuItem, &item, QSize(60, 4)).height() < 20,
+	      "a menu's line between items is not");
+	const auto focused = [&](QStyle::State state) {
+		QImage image(60, 50, QImage::Format_RGB32);
+		image.fill(Qt::white);
+		QPainter painter(&image);
+		QStyleOptionButton option;
+		option.palette = application.palette();
+		option.rect = image.rect();
+		option.state = QStyle::State_Enabled | QStyle::State_Raised | state;
+		application.style()->drawControl(QStyle::CE_PushButton, &option, &painter);
+		check(option.state.testFlag(QStyle::State_HasFocus) == state.testFlag(QStyle::State_HasFocus),
+		      "the option is handed back as it came");
+		painter.end();
+		return image;
+	};
+	check(focused(QStyle::State_HasFocus | QStyle::State_KeyboardFocusChange) == focused(QStyle::State_None),
+	      "what was tapped is not left framed");
+	qtkit_set_touch(false);
+	check(button.sizeHint().height() == plain, "and a mouse's again when it is turned off");
+	check(focused(QStyle::State_HasFocus | QStyle::State_KeyboardFocusChange) != focused(QStyle::State_None),
+	      "where the frame is back, for the keys");
+	qtkit_set_finger(0);
+}
+
+void test_palettes()
+{
+	// Android's own pair: near black on a deep blue, 2.6 to 1.
+	QPalette palette;
+	palette.setColor(QPalette::Highlight, QColor(0x49, 0x5d, 0x92));
+	palette.setColor(QPalette::HighlightedText, QColor(0x1a, 0x1b, 0x21));
+	qtkit_style::mend_highlighted_text(palette);
+	check(palette.color(QPalette::HighlightedText) == Qt::white, "a chosen row's words read");
+	const QColor kept(0xee, 0xee, 0xff);
+	palette.setColor(QPalette::Highlight, QColor(0x30, 0x40, 0x80));
+	palette.setColor(QPalette::HighlightedText, kept);
+	qtkit_style::mend_highlighted_text(palette);
+	check(palette.color(QPalette::HighlightedText) == kept, "and one that reads is left");
+
+	QPalette dark = qtkit_dark_palette();
+	const QColor ours = dark.color(QPalette::PlaceholderText);
+	qtkit_style::mend_placeholder(dark);
+	check(dark.color(QPalette::PlaceholderText) == ours, "a hint that can be read is left");
+	dark.setColor(QPalette::PlaceholderText, QColor(0x28, 0x28, 0x2c));
+	qtkit_style::mend_placeholder(dark);
+	check(dark.color(QPalette::PlaceholderText).alpha() == 128 &&
+	          dark.color(QPalette::PlaceholderText).lightness() > 200,
+	      "one lost on its ground is half the text's colour");
 }
 
 // A program's own proxy, which has no name.
@@ -153,7 +254,30 @@ void test_style(QApplication &application)
 		check(outline(application.style(), element, false) < outline(application.style(), element),
 		      "one that cannot be changed is dimmer");
 	}
+
+	for (const bool dark : { true, false }) {
+		const QPalette palette = dark ? qtkit_dark_palette() : application.style()->standardPalette();
+		std::printf("note: a button on against one off, %s: Fusion %.2f to 1, qtkit %.2f\n",
+		            dark ? "dark" : "light", told_apart(fusion, palette),
+		            told_apart(application.style(), palette));
+		check(told_apart(fusion, palette) < 1.5 && told_apart(application.style(), palette) >= 1.5,
+		      "a button that is on is seen to be");
+	}
+	{
+		QPixmap icon(16, 16);
+		icon.fill(QColor(0, 0, 160));
+		QStyleOption on_light;
+		on_light.palette = QPalette(QColor(0xf0, 0xf0, 0xf0));
+		const auto grey = [&](const QStyle *style) {
+			return style->generatedIconPixmap(QIcon::Disabled, icon, &on_light).toImage().pixelColor(8, 8);
+		};
+		const QColor theirs = grey(fusion), ours = grey(application.style());
+		check(ours.red() == ours.blue() && ours.red() < theirs.red() && ours.red() > qGray(0, 0, 160),
+		      "a disabled icon is grey, and less faded than Qt's");
+	}
 	delete fusion;
+	test_touch(application);
+	test_palettes();
 
 	// Under the theme, which sets a style of its own when it turns dark.
 	application.setStyle(QStringLiteral("Windows"));

@@ -25,8 +25,10 @@ Qt puts nine pixels round every layout, met again in every page inside a
 page, and gives a table's row 30 pixels for a line of 15; with a mouse
 these become four pixels and the height of the text, and with a
 touchscreen they stay. It also outlines tick boxes on a dark desktop,
-where Qt draws an unticked one in black on near-black. The theme puts it
-on, and a layout or table that sets its own sizes keeps them.
+where Qt draws an unticked one in black on near-black, makes a button that
+is switched on look it, and keeps the shape of an icon that is greyed out.
+A phone's layout can ask for controls large enough for a finger, and gets
+them only where there is one. The theme puts the style on, and a layout or table that sets its own sizes keeps them.
 
 **Its wrapping label** shows all of its text. Qt gives a wrapped label in
 a small window the height of a guess, and the last lines are cut; this one

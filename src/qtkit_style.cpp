@@ -11,12 +11,92 @@
 #include <QStyleFactory>
 #include <QStyleOption>
 
+#include <cmath>
+
 namespace {
 
 Q_LOGGING_CATEGORY(style_log, "qtkit.style", QtInfoMsg)
 
 int finger_said = -1;
+bool touch_asked = false;
 
+// WCAG's contrast of two colours, 1 to 21.
+double contrast(const QColor &a, const QColor &b)
+{
+	const auto luminance = [](const QColor &c) {
+		const auto part = [](double v) {
+			return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
+		};
+		return 0.2126 * part(c.redF()) + 0.7152 * part(c.greenF()) + 0.0722 * part(c.blueF());
+	};
+	const double x = luminance(a), y = luminance(b);
+	return (qMax(x, y) + 0.05) / (qMin(x, y) + 0.05);
+}
+
+// What a button that is on is filled with: away from its own colour, in the
+// direction with the room, until the two are told apart without looking. Not
+// the highlight, which is the desktop's and may be anything beside it.
+QColor held_fill(const QColor &button)
+{
+	// Two grounds beside each other, not a word on one: less than text needs.
+	constexpr double wanted = 1.6;
+	const bool lighter = contrast(button, Qt::white) > contrast(button, Qt::black);
+	// Fusion draws a button lighter than the palette says, so a fill that
+	// clears the palette's colour alone had not cleared the one beside it.
+	const QColor drawn = button.lighter(133);
+	QColor fill = button;
+	for (int step = 0; step < 96; ++step) {
+		if (contrast(fill, button) >= wanted && contrast(fill, drawn) >= wanted)
+			break;
+		fill = lighter ? fill.lighter(105) : fill.darker(105);
+	}
+	return fill;
+}
+
+// An option drawn as though never focused nor under a pointer, and handed
+// back as it came. A tap leaves both behind on a button, with no key or
+// mouse to move them on: Send stood framed after every message.
+struct untouched {
+	QStyleOption *option;
+	QStyle::State had;
+	untouched(const QStyleOption *given, bool strip)
+	    : option(const_cast<QStyleOption *>(given)),
+	      had(strip && given ? given->state & (QStyle::State_HasFocus | QStyle::State_MouseOver)
+	                         : QStyle::State(QStyle::State_None))
+	{
+		if (had)
+			option->state &= ~had;
+	}
+	~untouched()
+	{
+		if (had)
+			option->state |= had;
+	}
+	untouched(const untouched &) = delete;
+	untouched &operator=(const untouched &) = delete;
+};
+
+}
+
+void qtkit_set_touch(bool on)
+{
+	const bool before = qtkit_touch();
+	touch_asked = on;
+	if (on && !qtkit_finger())
+		qCDebug(style_log, "a finger's sizes asked for, and there is no finger: a mouse's are kept");
+	if (before == qtkit_touch())
+		return;
+	// A button keeps the size it worked out until its style changes.
+	for (QWidget *widget : QApplication::allWidgets()) {
+		QEvent changed(QEvent::StyleChange);
+		QCoreApplication::sendEvent(widget, &changed);
+		widget->updateGeometry();
+	}
+}
+
+bool qtkit_touch()
+{
+	return touch_asked && qtkit_finger();
 }
 
 bool qtkit_finger()
@@ -79,6 +159,8 @@ int qtkit_style::pixelMetric(PixelMetric metric, const QStyleOption *option,
 		if (const QHeaderView *rows = qobject_cast<const QHeaderView *>(widget);
 		    rows && !qtkit_finger())
 			return rows->minimumSectionSize();
+		if (qtkit_touch())
+			return qMax(k_target, QProxyStyle::pixelMetric(metric, option, widget));
 		break;
 	default:
 		break;
@@ -124,7 +206,21 @@ bool qtkit_style::eventFilter(QObject *watched, QEvent *event)
 void qtkit_style::drawPrimitive(PrimitiveElement element, const QStyleOption *option,
                                 QPainter *painter, const QWidget *widget) const
 {
+	const bool pressed = element == PE_PanelButtonCommand || element == PE_PanelButtonTool ||
+	                     element == PE_PanelButtonBevel;
+	if (qtkit_touch() && element == PE_FrameFocusRect)
+		return;
+	const untouched as_it_was(option, qtkit_touch() && (pressed || element == PE_PanelItemViewItem));
 	QProxyStyle::drawPrimitive(element, option, painter, widget);
+	if (pressed && element != PE_PanelButtonBevel && (option->state & (State_On | State_Sunken)) &&
+	    m_base == QLatin1String("fusion")) {
+		// Over what the style drew, its edge left: under it the style paints
+		// its own panel on top and nothing is seen to change.
+		const QRect inner = option->rect.adjusted(1, 1, -1, -1);
+		if (!inner.isEmpty())
+			painter->fillRect(inner, held_fill(option->palette.color(QPalette::Button)));
+		return;
+	}
 	const bool round = element == PE_IndicatorRadioButton;
 	if (!round && element != PE_IndicatorCheckBox && element != PE_IndicatorItemViewItemCheck)
 		return;
@@ -150,4 +246,134 @@ void qtkit_style::drawPrimitive(PrimitiveElement element, const QStyleOption *op
 		painter->drawRect(box);
 	}
 	painter->restore();
+}
+
+void qtkit_style::drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
+                              const QWidget *widget) const
+{
+	const bool pressed = element == CE_PushButton || element == CE_PushButtonBevel ||
+	                     element == CE_PushButtonLabel || element == CE_ItemViewItem ||
+	                     element == CE_ToolButtonLabel || element == CE_CheckBox ||
+	                     element == CE_RadioButton;
+	const untouched as_it_was(option, qtkit_touch() && pressed);
+	QProxyStyle::drawControl(element, option, painter, widget);
+}
+
+void qtkit_style::drawComplexControl(ComplexControl control, const QStyleOptionComplex *option,
+                                     QPainter *painter, const QWidget *widget) const
+{
+	const untouched as_it_was(option, qtkit_touch() && control == CC_ToolButton);
+	QProxyStyle::drawComplexControl(control, option, painter, widget);
+}
+
+QSize qtkit_style::sizeFromContents(ContentsType type, const QStyleOption *option, const QSize &size,
+                                    const QWidget *widget) const
+{
+	QSize wanted = QProxyStyle::sizeFromContents(type, option, size, widget);
+	if (type == CT_MenuItem && option && qtkit_finger()) {
+		// The width a menu asks for and the one it cuts its words to differ
+		// by some pixels at a phone's scale: "Something Go...hrough Here".
+		wanted.rwidth() += 2 * option->fontMetrics.averageCharWidth();
+	}
+	if (!qtkit_touch())
+		return wanted;
+	switch (type) {
+	case CT_MenuItem:
+		// A line between items is not pressed; at 48 it was a hole.
+		if (const auto *item = qstyleoption_cast<const QStyleOptionMenuItem *>(option);
+		    item && item->menuItemType == QStyleOptionMenuItem::Separator)
+			break;
+		wanted.setHeight(qMax(wanted.height(), k_target));
+		break;
+	case CT_Slider:
+		// Only across the way it is dragged.
+		if (const auto *slider = qstyleoption_cast<const QStyleOptionSlider *>(option);
+		    slider && slider->orientation == Qt::Vertical) {
+			wanted.setWidth(qMax(wanted.width(), k_target));
+			break;
+		}
+		wanted.setHeight(qMax(wanted.height(), k_target));
+		break;
+	case CT_PushButton:
+	case CT_ToolButton:
+	case CT_LineEdit:
+	case CT_ComboBox:
+	case CT_SpinBox:
+	case CT_CheckBox:
+	case CT_RadioButton:
+	case CT_TabBarTab:
+	case CT_ItemViewItem:
+		wanted.setHeight(qMax(wanted.height(), k_target));
+		break;
+	default:
+		break;
+	}
+	return wanted;
+}
+
+QPixmap qtkit_style::generatedIconPixmap(QIcon::Mode mode, const QPixmap &pixmap,
+                                         const QStyleOption *option) const
+{
+	if (mode != QIcon::Disabled || pixmap.isNull())
+		return QProxyStyle::generatedIconPixmap(mode, pixmap, option);
+	// Towards the ground it is on, half as far as Qt goes: grey already says
+	// it cannot be pressed, and the rest of the way took its shape with it.
+	constexpr double fade = 0.20;
+	const QPalette palette = option ? option->palette : QApplication::palette();
+	const double ground = qGray(palette.color(QPalette::Window).rgb());
+	QImage image = pixmap.toImage().convertToFormat(QImage::Format_ARGB32);
+	for (int y = 0; y < image.height(); ++y) {
+		QRgb *line = reinterpret_cast<QRgb *>(image.scanLine(y));
+		for (int x = 0; x < image.width(); ++x) {
+			const int alpha = qAlpha(line[x]);
+			if (!alpha)
+				continue;
+			const double grey = qGray(line[x]);
+			const int faded = qBound(0, int(grey + (ground - grey) * fade), 255);
+			line[x] = qRgba(faded, faded, faded, alpha);
+		}
+	}
+	QPixmap made = QPixmap::fromImage(image);
+	made.setDevicePixelRatio(pixmap.devicePixelRatio());
+	return made;
+}
+
+void qtkit_style::mend_highlighted_text(QPalette &palette)
+{
+	for (QPalette::ColorGroup group : { QPalette::Active, QPalette::Inactive, QPalette::Disabled }) {
+		const QColor ground = palette.color(group, QPalette::Highlight);
+		if (contrast(palette.color(group, QPalette::HighlightedText), ground) >= 4.5)
+			continue;
+		palette.setColor(group, QPalette::HighlightedText,
+		                 contrast(Qt::white, ground) >= contrast(Qt::black, ground) ? Qt::white : Qt::black);
+	}
+}
+
+void qtkit_style::mend_placeholder(QPalette &palette)
+{
+	for (QPalette::ColorGroup group : { QPalette::Active, QPalette::Inactive, QPalette::Disabled }) {
+		const QColor ground = palette.color(group, QPalette::Base);
+		const QColor hint = palette.color(group, QPalette::PlaceholderText);
+		// As it is seen, its ground showing through it.
+		const auto over = [&hint](double of, double under) {
+			return under + (of - under) * hint.alphaF();
+		};
+		const QColor seen = QColor::fromRgbF(float(over(hint.redF(), ground.redF())),
+		                                     float(over(hint.greenF(), ground.greenF())),
+		                                     float(over(hint.blueF(), ground.blueF())));
+		if (contrast(seen, ground) >= 2.0)
+			continue;
+		QColor half = palette.color(group, QPalette::Text);
+		half.setAlpha(128);
+		palette.setColor(group, QPalette::PlaceholderText, half);
+	}
+}
+
+void qtkit_style::polish(QPalette &palette)
+{
+	QProxyStyle::polish(palette);
+	mend_placeholder(palette);
+#ifdef Q_OS_ANDROID
+	mend_highlighted_text(palette);
+#endif
 }

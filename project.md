@@ -136,7 +136,7 @@ window and Midlight above it.
 ## The style {#style}
 
 Status: settled 2026-12-17
-Decides: compact-desktop, finger, visible-checks
+Decides: compact-desktop, finger, visible-checks, touch-sizing, held-buttons
 
 `include/qtkit/qtkit_style.h`. One `QProxyStyle` over the application's
 style: compact gaps and table rows under a mouse, Qt's own where there is
@@ -169,11 +169,20 @@ copies of it), fuzzypickles' `gui/src/touch_style`, diskcfgd's
 | The box outlined halfway to the text, a third when disabled | diskcfgd | over Fusion alone here, since another style draws its own shape |
 | The palette left as it was | new | diskcfgd set it again after the style, which marks it as the program's choice; `setStyle` keeps it by itself, and the suite checks the mask |
 
+| A button that is on filled to 1.6 to 1 from its own colour, and from a third lighter | hydra src/theme.cpp | its person could not tell a held button; Fusion gives 1.15 dark and 1.26 light here, qtkit 1.76 and 1.74. snurra's `snurra_show_on` filled it with the highlight, one button at a time: the highlight is the desktop's and may be near the button's own colour |
+| A disabled icon half as faded as Qt's | hydra src/theme.cpp | Qt takes its colour and then 40% of its contrast, and the shape goes |
+| Controls 48 px for a finger, by the style | fuzzypickles | beerssh's `ui/touch_metrics` walks each form, and records four controls the walk or the list had missed; its reasons for not using a style were looked for and are none -- its own design names `QProxyStyle` |
+| Sliders among them | beerssh | dragged, which is harder than a tap |
+| Only where there is a finger, inside the function | new | fuzzypickles asks both questions at each caller, having once asked one |
+| Off until asked for | fuzzypickles | a touchscreen laptop is mostly used by its mouse |
+| No frame nor hover left on what was tapped | fuzzypickles | |
+| A menu item wider by two letters on a phone | hydra | fuzzypickles gave 24 px for the same cut labels; letters follow the font |
+| The hint and the chosen row's words mended where they cannot be read | fuzzypickles | it replaced every hint; a palette whose hint reads is left here |
+
 Measured on the dark palette, the brightest pixel of an unticked box above
 its ground: Fusion 2 of 255 (a radio button 0), qtkit 98 (80).
 
-**What it does not do**: the 48 px controls a finger wants. That is *Touch
-sizing* under the candidates. **A program on a terminal with qtty calls
+**A program on a terminal with qtty calls
 neither it nor the theme**, four pixels there being four cells; situ's
 does not already. **A program's own proxy style** has no name to make
 another by, so `install` leaves it and answers false; give it qtkit's as
@@ -247,14 +256,14 @@ Decides: lists
 
 | Part | Taken from | Why, and what the others did |
 |---|---|---|
-| A column that fills and can be dragged | hydra `src/list_columns.h` | a `Stretch` section fills and cannot be dragged; nine more views in six trees have one |
+| A column that fills and can be dragged | hydra, src/list_columns.h | a `Stretch` section fills and cannot be dragged; eight more views in four trees have one (2026-12-17) |
 | Only the mouse makes it a person's width | new | hydra took any resize for a drag, so a program restoring saved widths stopped the column filling for good |
 | Tables too, and columns made after the call | new | hydra's was for a `QTreeView` with its columns there |
 | Text that wraps in its column | hydra `wrapping_delegate` in `notification_window.cpp` | `setWordWrap` wraps what a tree draws and leaves the row one line high: measured 17 pixels where 102 were needed |
 | Its height asked of the style, told the column's width | new | hydra measured the text itself with margins guessed to match; the style ignores a rectangle with no height, so it is given one |
 | Columns hidden in a narrow view | fuzzypickles `gui/src/narrow_tree.h` | by the view's own width here; fuzzypickles' host says when. One the program hid stays hidden |
 | The place kept by scroll and by the chosen row's key | fuzznet `gui/keep_place.h` | fuzzypickles `gui/src/keep_scroll.h` kept the scroll alone, for any scroll area, which this does too |
-| Every chosen row, and what was open | snurra `src/library.cpp` | fuzznet kept one row, and a tree came back shut |
+| Every chosen row, and what was open | snurra, src/library.cpp | fuzznet kept one row, and a tree came back shut |
 | The scroll last, after the layout | all three | choosing a row scrolls to it, and the bar's range is not known before |
 
 fuzznet's `fzn_keep_answer`, which keeps the answer on a view's status line
@@ -292,8 +301,8 @@ Decides: scaled-font
 `include/qtkit/qtkit_font.h`. The same function was written in
 fuzzypickles, snurra, bbq-predictor and beerssh (there twice): a font sized
 in pixels, as Android's is, answers -1 in points, and scaling that is
-refused with a warning nobody reads. hydra, diskcfgd, netcfgd, hull and
-fuzznet still scale points blindly in ten places. fuzzypickles' fixed font
+refused with a warning nobody reads. hydra, diskcfgd, netcfgd and hull
+still scale points alone in places. fuzzypickles' fixed font
 at the text's size comes with it, as `systemFont` has a size of its own.
 
 ## Fields {#fields}
@@ -454,10 +463,6 @@ each back:
   a screen reader, so it matters most of these; but the copies answer
   differently, and only an emulator running TalkBack can say which
   answer holds. Android again.
-- **Touch sizing** (fuzzypickles' `touch_style` QProxyStyle, beerssh's
-  per-widget 48 dp floor, fuzznet's per-view lists). fuzznet calls the
-  proxy style the general one; beerssh chose otherwise, and why has not
-  been read. The best of three needs that read first.
 - **A notice line in place of a message box** (fuzzypickles
   `notice_bar`, fuzznet `notice_line.h`), **a reader's place kept
   across a refresh** (fuzzypickles `keep_scroll.h`, fuzznet

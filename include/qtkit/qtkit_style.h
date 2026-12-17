@@ -1,5 +1,5 @@
 // qtkit_style.h -- the one style a program's windows are drawn with: the
-// desktop's, with three things mended (project.md, *The style*).
+// desktop's, with these things mended (project.md, *The style*).
 //
 //   - Under a mouse, layouts are four pixels from their edge and between
 //     their parts, where Qt's are nine and six, met again in every page
@@ -9,6 +9,11 @@
 //   - On a dark ground Fusion outlines a tick box in black on near-black, so
 //     an unticked one cannot be seen. It is outlined again, halfway to the
 //     text's colour.
+//   - A button that is on, or held down, is a shade from one that is not; its
+//     fill is taken far enough from the button's colour to be seen.
+//   - An icon that cannot be pressed keeps its shape: grey, as Qt has it, and
+//     half as faded.
+//   - With qtkit_set_touch(), what a finger presses is 48 pixels tall.
 //
 // A program following the desktop with qtkit_theme has it already, kept on
 // when the desktop turns dark. One that sets its own styles calls
@@ -34,11 +39,24 @@ bool qtkit_finger();
 // devices again. Before the widgets it is to reach are made.
 void qtkit_set_finger(int there);
 
+// Controls at a finger's size, for a phone's layout: buttons, fields, boxes,
+// tabs, sliders, menu items and the rows of lists at least 48 pixels tall,
+// and no frame left on what was tapped. Only where there is a finger,
+// whatever is asked: a phone's layout under a mouse had every row twice the
+// height of the programs beside it. Off until asked for, since a computer
+// with a touchscreen is mostly used without it. Every widget asks its size
+// again, so it can be turned with the layout.
+void qtkit_set_touch(bool on);
+// Whether the controls are a finger's size now.
+bool qtkit_touch();
+
 class qtkit_style : public QProxyStyle {
 public:
 	// What is round a layout and between its parts under a mouse, as
 	// Trinity's programs have it.
 	static constexpr int k_gap = 4;
+	// What a finger can hit, as Android's and Apple's guidelines have it.
+	static constexpr int k_target = 48;
 
 	// Over the style of this name, one of QStyleFactory::keys().
 	explicit qtkit_style(const QString &base);
@@ -56,6 +74,24 @@ public:
 	                  const QWidget *widget = nullptr) const override;
 	void drawPrimitive(PrimitiveElement element, const QStyleOption *option,
 	                   QPainter *painter, const QWidget *widget = nullptr) const override;
+	void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
+	                 const QWidget *widget = nullptr) const override;
+	void drawComplexControl(ComplexControl control, const QStyleOptionComplex *option,
+	                        QPainter *painter, const QWidget *widget = nullptr) const override;
+	QSize sizeFromContents(ContentsType type, const QStyleOption *option, const QSize &size,
+	                       const QWidget *widget = nullptr) const override;
+	QPixmap generatedIconPixmap(QIcon::Mode mode, const QPixmap &pixmap,
+	                            const QStyleOption *option) const override;
+
+	// The words on a chosen row, black or white, where the palette's own do
+	// not read on its highlight (under 4.5 to 1); and a field's hint, half
+	// its text, where that is lost on its ground. Android's palettes have
+	// both faults. A desktop's highlight is a person's choice and is left:
+	// polish() does the first on Android alone.
+	static void mend_highlighted_text(QPalette &palette);
+	static void mend_placeholder(QPalette &palette);
+
+	void polish(QPalette &palette) override;
 	using QProxyStyle::polish;
 	using QProxyStyle::unpolish;
 	void polish(QWidget *widget) override;
