@@ -119,10 +119,17 @@ protected:
 	// Closed by a whole tap outside it. Back's gesture begins as a finger at
 	// the edge: closed by the press, it was gone when Back came, which then
 	// left the program.
-	void mousePressEvent(QMouseEvent *event) override { m_pressed = outside(event); }
+	// And by a tap alone: one swipe in seven ends as a finger lifted and not
+	// as one taken away, and the Back after it then went a step further.
+	void mousePressEvent(QMouseEvent *event) override
+	{
+		m_pressed = outside(event);
+		m_from = event->position();
+	}
 	void mouseReleaseEvent(QMouseEvent *event) override
 	{
-		if (std::exchange(m_pressed, false) && outside(event))
+		const qreal moved = (event->position() - m_from).manhattanLength();
+		if (std::exchange(m_pressed, false) && outside(event) && moved <= 2 * QApplication::startDragDistance())
 			close();
 	}
 
@@ -147,6 +154,7 @@ private:
 	QVBoxLayout *m_content;
 	std::function<void()> m_closed;
 	bool m_pressed = false;
+	QPointF m_from;
 };
 
 sheet *new_sheet(QWidget *context)

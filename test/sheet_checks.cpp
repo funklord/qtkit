@@ -235,6 +235,13 @@ void test_sheet(QApplication &application)
 		QTest::mouseClick(qtkit_open_sheet(), Qt::LeftButton, Qt::NoModifier, QPoint(20, 100));
 	});
 	check(!qtkit_exec_menu(&menu, &window, QPoint()) && !qtkit_open_sheet(), "and with none for a tap outside");
+	// Back's swipe, where Android ends it as a finger lifted.
+	qtkit_popup_menu(&menu, &window, QPoint());
+	QTest::mousePress(qtkit_open_sheet(), Qt::LeftButton, Qt::NoModifier, QPoint(2, 100));
+	QTest::mouseRelease(qtkit_open_sheet(), Qt::LeftButton, Qt::NoModifier, QPoint(150, 100));
+	check(qtkit_open_sheet(), "a swipe outside it is no tap, and leaves it for the Back that follows");
+	if (qtkit_open_sheet())
+		qtkit_open_sheet()->close();
 
 	bar.addMenu(&menu);
 	qtkit_route_menu_bar(&bar);
