@@ -106,6 +106,26 @@ void test_long_word()
 	check(QApplication::clipboard()->text() == key, "copied whole, nothing put in to break at");
 }
 
+void test_silent()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	column.setSpacing(0);
+	qtkit_wrapping_label answer;
+	QPushButton below;
+	column.addWidget(&answer);
+	column.addWidget(&below);
+	window.resize(300, window.sizeHint().height());
+	window.show();
+	QApplication::processEvents();
+	check(answer.height() == 0, "with nothing to say it is no gap in the page");
+	answer.setText(sentence);
+	for (int turn = 0; turn < 3; ++turn)
+		QApplication::processEvents();
+	check(answer.height() >= answer.heightForWidth(answer.width()) && answer.height() > 0,
+	      "and has its room when it speaks");
+}
+
 void test_notes()
 {
 	QWidget window;
@@ -158,5 +178,6 @@ void test_labels()
 {
 	test_height();
 	test_long_word();
+	test_silent();
 	test_notes();
 }

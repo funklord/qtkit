@@ -252,8 +252,20 @@ bool qtkit_wrapping_label::breaks_words(int width) const
 	return overflows;
 }
 
+bool qtkit_wrapping_label::silent() const
+{
+	return text().isEmpty() && pixmap().isNull();
+}
+
+QSize qtkit_wrapping_label::sizeHint() const
+{
+	return silent() ? QSize(0, 0) : QLabel::sizeHint();
+}
+
 int qtkit_wrapping_label::heightForWidth(int width) const
 {
+	if (silent())
+		return 0;
 	if (!breaks_words(width))
 		return QLabel::heightForWidth(width);
 	const QRect within = text_rect(QSize(width, 0));
@@ -265,6 +277,8 @@ int qtkit_wrapping_label::heightForWidth(int width) const
 
 QSize qtkit_wrapping_label::minimumSizeHint() const
 {
+	if (silent())
+		return QSize(0, 0);
 	QSize least = QLabel::minimumSizeHint();
 	const int word = fontMetrics().averageCharWidth() * k_longest_word;
 	if (least.width() > word && breaks_words(word))

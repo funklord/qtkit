@@ -127,6 +127,12 @@ and then read the hint; whether they stick on a desktop whose platform
 theme honours the request (GTK's, Plasma's) is theirs to measure, and it
 is recorded here, not reported as a fault.
 
+**A disabled entry's Light is the ground's colour** (beerssh, 2026-12-17).
+Fusion draws a disabled menu entry's words twice, the under ones in the
+Disabled group's Light, an etching on a light ground. On a dark one it is a
+ghost brighter than the words: 210 from the ground where an enabled entry
+is 185, with Light left white, and 112, the words' own, as it is now.
+
 **Mid is darker than the window**, as Qt's order has it in any palette.
 snurra drew a waveform's unplayed part in Mid expecting a lighter shade,
 and on qtkit's dark palette it all but vanished (snurra 1aaaa00, the
@@ -171,7 +177,8 @@ copies of it), fuzzypickles' `gui/src/touch_style`, diskcfgd's
 
 | A button that is on filled to 1.6 to 1 from its own colour, and from a third lighter | hydra src/theme.cpp | its person could not tell a held button; Fusion gives 1.15 dark and 1.26 light here, qtkit 1.76 and 1.74. snurra's `snurra_show_on` filled it with the highlight, one button at a time: the highlight is the desktop's and may be near the button's own colour |
 | A disabled icon half as faded as Qt's | hydra src/theme.cpp | Qt takes its colour and then 40% of its contrast, and the shape goes |
-| Controls 48 px for a finger, by the style | fuzzypickles | beerssh's `ui/touch_metrics` walks each form, and records four controls the walk or the list had missed; its reasons for not using a style were looked for and are none -- its own design names `QProxyStyle` |
+| Controls 48 px for a finger, by the style | fuzzypickles | beerssh's `ui/touch_metrics` walks each finished form and sets a least height. Its reasons (its session, 2026-12-17): a walk tells a part from a control, and a test can ask each widget. A style was not tried, and the walk is done again for a widget made later; four were missed |
+| The line in a spin box or combo box left to its box | beerssh | the fault it expected of a style, that parts are asked as well as controls; the box is sized round its line |
 | Sliders among them | beerssh | dragged, which is harder than a tap |
 | Only where there is a finger, inside the function | new | fuzzypickles asks both questions at each caller, having once asked one |
 | Off until asked for | fuzzypickles | a touchscreen laptop is mostly used by its mouse |
@@ -216,6 +223,7 @@ fault, see the candidates).
 | A floor in height, not squeezed | beerssh | |
 | A word broken where no line has room for it | netcfgd | a key made the window wider than a phone; the text is not altered, so it copies whole |
 | Only then drawn here, QLabel drawing the rest | new | netcfgd drew every text itself, and lost alignment, the disabled colour, rich text and selection by the mouse |
+| No height with nothing to say | fuzznet `gui/plain_label.h` | the line a view answers on was a gap in the page |
 | A word up to 24 characters never squeezed | new | netcfgd's label could be squeezed to eight, ordinary words broken |
 | Copy from a menu, asked for | netcfgd | there on every label; a broken word cannot be selected |
 | A note and its control one row | beerssh | the holder, 2026-10-31: help text as far from the next control as from its own is "unclear what it pertains to ... general advice for widgets". Pairs hide together, and the control keeps its name for a screen reader |

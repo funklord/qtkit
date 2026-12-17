@@ -10,6 +10,9 @@
 // It also breaks inside a word no line has room for -- a key, a path -- as a
 // QLabel does not: there the word is the least width of the window. The text
 // is whole for whoever copies it, with nothing put into it to break at.
+//
+// With nothing to say it takes no height: the line a page answers on is a
+// gap in it until it does.
 
 #ifndef QTKIT_WRAPPING_LABEL_H
 #define QTKIT_WRAPPING_LABEL_H
@@ -31,6 +34,7 @@ public:
 	void offer_copy();
 
 	int heightForWidth(int width) const override;
+	QSize sizeHint() const override;
 	QSize minimumSizeHint() const override;
 
 protected:
@@ -39,6 +43,7 @@ protected:
 
 private:
 	void wrap();
+	bool silent() const;
 	// Whether the text is drawn here rather than by QLabel: plain, not
 	// selectable, and with a word too long for `width`.
 	bool breaks_words(int width) const;

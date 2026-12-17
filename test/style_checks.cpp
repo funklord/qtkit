@@ -6,6 +6,7 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QImage>
@@ -14,6 +15,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QSlider>
+#include <QSpinBox>
 #include <QStyleFactory>
 #include <QStyleOptionButton>
 #include <QStyleOptionViewItem>
@@ -119,6 +121,13 @@ void test_touch(QApplication &application)
 	check(button.sizeHint().height() >= 48 && line.sizeHint().height() >= 48 &&
 	          slider.sizeHint().height() >= 48 && list.sizeHintForRow(0) >= 48 && row_height() >= 48,
 	      "asked for with a finger, what it presses is 48 pixels tall, in an open window too");
+	QSpinBox number;
+	QComboBox choice;
+	choice.setEditable(true);
+	std::printf("note: for a finger a spin box is %d tall and an editable combo box %d\n",
+	            number.sizeHint().height(), choice.sizeHint().height());
+	check(number.sizeHint().height() == 48 && choice.sizeHint().height() == 48,
+	      "a box with a line in it is one target and not two");
 	QStyleOptionMenuItem item;
 	item.menuItemType = QStyleOptionMenuItem::Separator;
 	check(application.style()->sizeFromContents(QStyle::CT_MenuItem, &item, QSize(60, 4)).height() < 20,
@@ -146,8 +155,43 @@ void test_touch(QApplication &application)
 	qtkit_set_finger(0);
 }
 
+// How far from its ground a menu entry's words come, at their farthest.
+int entry_stands_out(const QStyle *style, QPalette palette, bool enabled)
+{
+	QImage image(120, 24, QImage::Format_RGB32);
+	const QColor ground = palette.color(QPalette::Window);
+	image.fill(ground);
+	QPainter painter(&image);
+	QStyleOptionMenuItem entry;
+	entry.palette = palette;
+	entry.palette.setCurrentColorGroup(enabled ? QPalette::Active : QPalette::Disabled);
+	entry.state = enabled ? QStyle::State_Enabled : QStyle::State_None;
+	entry.menuItemType = QStyleOptionMenuItem::Normal;
+	entry.text = QStringLiteral("Disconnect");
+	entry.rect = image.rect();
+	style->drawControl(QStyle::CE_MenuItem, &entry, &painter);
+	painter.end();
+	int far = 0;
+	for (int y = 2; y < image.height() - 2; ++y)
+		for (int x = 2; x < image.width() - 2; ++x)
+			far = qMax(far, qAbs(image.pixelColor(x, y).lightness() - ground.lightness()));
+	return far;
+}
+
 void test_palettes()
 {
+	QPalette ghostly = qtkit_dark_palette();
+	ghostly.setColor(QPalette::Disabled, QPalette::Light, Qt::white);
+	const QStyle *drawn = QApplication::style();
+	const int on = entry_stands_out(drawn, qtkit_dark_palette(), true);
+	const int off = entry_stands_out(drawn, qtkit_dark_palette(), false);
+	std::printf("note: a menu entry's words from their ground: %d, disabled %d, %d with a white ghost\n", on,
+	            off, entry_stands_out(drawn, ghostly, false));
+	const int dim = qtkit_dark_palette().color(QPalette::Disabled, QPalette::Text).lightness() -
+	                qtkit_dark_palette().color(QPalette::Window).lightness();
+	check(entry_stands_out(drawn, ghostly, false) > dim + 20 && off <= dim + 2 && off < on,
+	      "a disabled entry is the dim one, with no brighter ghost under it");
+
 	// Android's own pair: near black on a deep blue, 2.6 to 1.
 	QPalette palette;
 	palette.setColor(QPalette::Highlight, QColor(0x49, 0x5d, 0x92));

@@ -2,7 +2,9 @@
 
 #include "qtkit/qtkit_style.h"
 
+#include <QAbstractSpinBox>
 #include <QApplication>
+#include <QComboBox>
 #include <QEvent>
 #include <QHeaderView>
 #include <QInputDevice>
@@ -294,9 +296,16 @@ QSize qtkit_style::sizeFromContents(ContentsType type, const QStyleOption *optio
 		}
 		wanted.setHeight(qMax(wanted.height(), k_target));
 		break;
+	case CT_LineEdit:
+		// The line in a spin box or a combo box is no target of its own, and
+		// the box is sized round it.
+		if (widget && (qobject_cast<const QAbstractSpinBox *>(widget->parentWidget()) ||
+		               qobject_cast<const QComboBox *>(widget->parentWidget())))
+			break;
+		wanted.setHeight(qMax(wanted.height(), k_target));
+		break;
 	case CT_PushButton:
 	case CT_ToolButton:
-	case CT_LineEdit:
 	case CT_ComboBox:
 	case CT_SpinBox:
 	case CT_CheckBox:

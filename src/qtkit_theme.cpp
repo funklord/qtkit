@@ -297,6 +297,10 @@ QPalette qtkit_dark_palette()
 	// Disabled for every role that uses it, or a greyed control keeps full
 	// contrast and stops looking greyed.
 	dark.setColor(QPalette::Disabled, QPalette::WindowText, dim);
+	// Fusion draws a disabled entry's words twice, a pixel apart, the under
+	// ones in this: on a light ground an etching, on a dark one a brighter
+	// ghost. On the ground's own colour there is none (beerssh).
+	dark.setColor(QPalette::Disabled, QPalette::Light, window);
 	dark.setColor(QPalette::Disabled, QPalette::Text, dim);
 	dark.setColor(QPalette::Disabled, QPalette::ButtonText, dim);
 	dark.setColor(QPalette::Disabled, QPalette::Highlight, QColor(0x3a, 0x3a, 0x40));
