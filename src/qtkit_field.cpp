@@ -2,6 +2,9 @@
 
 #include "qtkit/qtkit_field.h"
 
+#include "qtkit/qtkit_flow_layout.h"
+
+#include <QCheckBox>
 #include <QCompleter>
 #include <QKeyEvent>
 #include <QLineEdit>
@@ -175,4 +178,40 @@ void qtkit_line_box::changed()
 	grow();
 	if (!m_setting)
 		emit edited();
+}
+
+qtkit_word_checks::qtkit_word_checks(const QStringList &words, QWidget *parent)
+    : QWidget(parent), m_words(words)
+{
+	qtkit_flow_layout *row = new qtkit_flow_layout(this, 0);
+	for (const QString &word : words) {
+		QCheckBox *made = new QCheckBox(word, this);
+		row->addWidget(made);
+		m_boxes << made;
+		connect(made, &QCheckBox::clicked, this, &qtkit_word_checks::edited);
+	}
+}
+
+QStringList qtkit_word_checks::chosen() const
+{
+	QStringList chosen;
+	for (const QString &word : m_set)
+		if (const QCheckBox *of = box(word); !of || of->isChecked())
+			chosen << word;
+	for (qsizetype at = 0; at < m_boxes.size(); ++at)
+		if (m_boxes.at(at)->isChecked() && !chosen.contains(m_words.at(at)))
+			chosen << m_words.at(at);
+	return chosen;
+}
+
+void qtkit_word_checks::set_chosen(const QStringList &chosen)
+{
+	m_set = chosen;
+	for (qsizetype at = 0; at < m_boxes.size(); ++at)
+		m_boxes.at(at)->setChecked(chosen.contains(m_words.at(at)));
+}
+
+QCheckBox *qtkit_word_checks::box(const QString &word) const
+{
+	return m_boxes.value(m_words.indexOf(word), nullptr);
 }

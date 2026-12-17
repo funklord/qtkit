@@ -5,13 +5,20 @@
 #include "qtkit/qtkit_font.h"
 
 #include <QApplication>
+#include <QCheckBox>
 #include <QFormLayout>
 #include <QHBoxLayout>
+#include <QHeaderView>
 #include <QHelpEvent>
 #include <QImage>
 #include <QLineEdit>
+#include <QPushButton>
+#include <QTableWidget>
+#include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
+
+#include <cstdio>
 
 namespace {
 
@@ -94,10 +101,57 @@ void test_fonts()
 	      "the fixed font at the text's size");
 }
 
+void test_fold()
+{
+	QWidget page;
+	QVBoxLayout column(&page);
+	qtkit_fold *fold = new qtkit_fold(QStringLiteral("This host"));
+	QLineEdit *inside = new QLineEdit;
+	fold->body()->addWidget(inside);
+	column.addWidget(fold);
+	page.show();
+	QApplication::processEvents();
+	const int closed = fold->sizeHint().height();
+	check(!inside->isVisible() && !fold->is_open(), "a part of a page is closed until asked");
+	fold->findChild<QToolButton *>()->click();
+	QApplication::processEvents();
+	check(inside->isVisible() && fold->is_open() && fold->sizeHint().height() > closed, "its heading opens it");
+	fold->set_open(false);
+	check(!inside->isVisible(), "and the program closes it");
+}
+
+void test_crowding()
+{
+	QWidget view;
+	QVBoxLayout column(&view);
+	QLabel *silent = new QLabel;
+	QTableWidget *table = new QTableWidget(2, 2);
+	table->verticalHeader()->setDefaultSectionSize(40);
+	QPushButton *wide = new QPushButton(QStringLiteral("OK"));
+	QWidget *box = new QWidget;
+	QVBoxLayout *in_box = new QVBoxLayout(box);
+	in_box->setContentsMargins(9, 9, 9, 9);
+	in_box->addWidget(new QCheckBox(QStringLiteral("x")));
+	for (QWidget *each : QWidgetList{ silent, table, wide, box })
+		column.addWidget(each);
+	const QStringList found = qtkit_not_compact(&view);
+	for (const QString &one : found)
+		std::printf("note: %s\n", qPrintable(one));
+	check(found.size() == 4, "each of four ways to waste a window is found");
+	silent->hide();
+	table->verticalHeader()->setDefaultSectionSize(table->fontMetrics().height() + 4);
+	column.setAlignment(wide, Qt::AlignLeft);
+	box->setProperty("qtkit_roomy", true);
+	check(qtkit_not_compact(&view).isEmpty(), "and none in a window that wastes nothing, nor what is meant");
+	check(!view.isVisible(), "the view left as it was");
+}
+
 }
 
 void test_fit()
 {
+	test_fold();
+	test_crowding();
 	test_stack();
 	test_elided();
 	test_form();

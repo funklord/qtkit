@@ -301,6 +301,13 @@ Decides: fit-the-room
   and 480 where it does not, since many a desktop dialog is narrower than
   600 and stacking doubles its height, which is the holder's complaint
   about our windows (*The style*).
+- **A part of a page that opens under a heading** (beerssh `bssh_foldable`
+  in `src/ui/form_wrap.cpp`; the holder, 2026-11-02): what one host in many
+  sets squeezed what every host has into a strip.
+- **What in a view is not compact**, for a test (fuzznet
+  `gui/test/shot.h`, which found 83 faults in forty views). It answers with
+  sentences where fuzznet's ended the test, and a widget meant to be roomy
+  says so by a property.
 
 ## The notice bar {#notice}
 
@@ -432,6 +439,10 @@ Decides: fields
   signals in place of functions; what goes past the most allowed is cut
   from what was just put in, not from the end of what was there; the rows
   and the font can change.
+
+- **A few fixed words as boxes to tick** (netcfgd `gui/src/word_checks`),
+  their order and a word it has no box for kept. New: `edited`, a person's
+  change.
 
 Their text goes by `text()` and `setText()`, `QLineEdit`'s names and not
 ours, so that a form changes the type and nothing else.
@@ -576,9 +587,10 @@ each back:
   answer holds. Android again.
 - **The flow layout's third copy** is fuzznet's `flow_row`. fuzznet vendors
   qtkit since 2026-12, so it can go when its session next touches it.
-- **A section under a heading that opens and closes it** (beerssh
-  `bssh_foldable`, in `src/ui/form_wrap.cpp`), found on 2026-12-17 while
-  reading its form: a basic widget at its first copy, not yet taken.
+- **An act's answer near the act** (fuzznet `gui/answer_near.h`,
+  2026-12-17): the line a view answers on moved under the row whose button
+  was pressed, so it is in sight on a phone. One copy, and it rearranges a
+  program's own layout; taken when a second program wants it.
 - **Colour emoji in ordinary text**: fuzznet measured the application
   font form (`{QFontInfo(app.font()).family(), "Noto Color Emoji"}`) and
   beerssh wrote a per-cell face finder for its terminal. Two halves of

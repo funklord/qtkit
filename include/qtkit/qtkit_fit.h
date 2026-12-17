@@ -7,8 +7,12 @@
 
 #include <QLabel>
 #include <QStackedWidget>
+#include <QStringList>
+#include <QWidget>
 
 class QFormLayout;
+class QToolButton;
+class QVBoxLayout;
 
 // QStackedWidget asks for the largest of its pages, shown or not: a list on
 // a phone was as tall as the conversation behind it, and the window ran off
@@ -51,5 +55,35 @@ private:
 // wider than a phone held upright and narrower than most dialogs, whose
 // height this doubles.
 void qtkit_stack_form(QFormLayout *form, QWidget *page, int below = 480);
+
+// A part of a page under a heading that opens and closes it, closed until
+// asked: what most people never set does not take the page from what they do.
+class qtkit_fold : public QWidget {
+	Q_OBJECT
+
+public:
+	explicit qtkit_fold(const QString &title, QWidget *parent = nullptr);
+
+	// Where its rows go.
+	QVBoxLayout *body() const { return m_rows; }
+	bool is_open() const;
+	void set_open(bool open);
+
+signals:
+	void toggled(bool open);
+
+private:
+	QToolButton *m_heading;
+	QWidget *m_body;
+	QVBoxLayout *m_rows;
+};
+
+// For a test: what in `view`, shown at a desktop's size under a mouse, is
+// taller or wider than the desktop's own programs have it, a sentence each.
+// A label with nothing to say that keeps a line, table rows taller than their
+// text, a button stretched past its words or of a finger's height, and a box
+// inside another that has the page's margin again. A widget with the property
+// `qtkit_roomy` is meant to be, and passed over with what is in it.
+QStringList qtkit_not_compact(QWidget *view, const QSize &size = QSize(900, 680));
 
 #endif

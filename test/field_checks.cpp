@@ -5,6 +5,7 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QCheckBox>
 #include <QCompleter>
 #include <QImage>
 #include <QKeyEvent>
@@ -123,10 +124,28 @@ void test_line()
 	      "and handed on where somebody does");
 }
 
+void test_words()
+{
+	qtkit_word_checks days({ QStringLiteral("mon"), QStringLiteral("tue"), QStringLiteral("wed") });
+	int edited = 0;
+	QObject::connect(&days, &qtkit_word_checks::edited, [&] { ++edited; });
+	const QStringList written{ QStringLiteral("wed"), QStringLiteral("sol"), QStringLiteral("mon") };
+	days.set_chosen(written);
+	check(days.chosen() == written && edited == 0, "words come back as they were set, the unknown one too");
+	days.box(QStringLiteral("tue"))->click();
+	days.box(QStringLiteral("wed"))->click();
+	check(days.chosen() == QStringList({ QStringLiteral("sol"), QStringLiteral("mon"), QStringLiteral("tue") }) &&
+	          edited == 2,
+	      "one cleared is gone, and one ticked comes after");
+	days.set_chosen({});
+	check(days.chosen().isEmpty() && !days.box(QStringLiteral("sol")), "and none is none");
+}
+
 }
 
 void test_field()
 {
+	test_words();
 	test_choice();
 	test_line();
 }

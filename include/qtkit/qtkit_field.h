@@ -1,7 +1,7 @@
-// qtkit_field.h -- two fields to type in: one that offers what there is to
-// choose from, and one that grows with what is written (project.md,
-// *Fields*). Their text goes by the names QLineEdit gives it, so a form
-// changes the type and nothing else.
+// qtkit_field.h -- fields for a form: one that offers what there is to
+// choose from, one that grows with what is written, and boxes for a few
+// fixed words (project.md, *Fields*). Text goes by the names QLineEdit gives
+// it, so a form changes the type and nothing else.
 
 #ifndef QTKIT_FIELD_H
 #define QTKIT_FIELD_H
@@ -10,9 +10,11 @@
 #include <QPlainTextEdit>
 #include <QString>
 #include <QStringList>
+#include <QWidget>
 
 #include <functional>
 
+class QCheckBox;
 class QMimeData;
 
 // A value typed, or chosen from the names there are -- an interface, a
@@ -84,6 +86,31 @@ private:
 	// The last change's end, to cut what went past the most from.
 	int m_added_to = 0;
 	bool m_setting = false;
+};
+
+// Any of a few fixed words -- a rule's days -- as a box to tick for each, on
+// as many lines as they need. They come back in the order they were set, and
+// those ticked since in the boxes' order; a word set that has no box is kept,
+// so that loading and saving changes nothing.
+class qtkit_word_checks : public QWidget {
+	Q_OBJECT
+
+public:
+	explicit qtkit_word_checks(const QStringList &words, QWidget *parent = nullptr);
+
+	QStringList chosen() const;
+	void set_chosen(const QStringList &chosen);
+	// Null for a word with none.
+	QCheckBox *box(const QString &word) const;
+
+signals:
+	// Somebody ticked or cleared one, and not set_chosen().
+	void edited();
+
+private:
+	QStringList m_words;
+	QList<QCheckBox *> m_boxes;
+	QStringList m_set;
 };
 
 #endif

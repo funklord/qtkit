@@ -2,12 +2,19 @@
 
 #include "qtkit/qtkit_fit.h"
 
+#include <QCalendarWidget>
+#include <QCoreApplication>
 #include <QFormLayout>
+#include <QHeaderView>
 #include <QHelpEvent>
 #include <QPainter>
 #include <QPointer>
+#include <QPushButton>
 #include <QStyle>
+#include <QTableView>
+#include <QToolButton>
 #include <QToolTip>
+#include <QVBoxLayout>
 
 namespace {
 
@@ -141,4 +148,91 @@ void qtkit_stack_form(QFormLayout *form, QWidget *page, int below)
 {
 	if (form && page)
 		new form_stacker(form, page, below);
+}
+
+qtkit_fold::qtkit_fold(const QString &title, QWidget *parent) : QWidget(parent)
+{
+	m_heading = new QToolButton(this);
+	m_heading->setText(title);
+	m_heading->setCheckable(true);
+	m_heading->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+	m_heading->setArrowType(Qt::RightArrow);
+	m_heading->setAutoRaise(true);
+	QFont bold = m_heading->font();
+	bold.setBold(true);
+	m_heading->setFont(bold);
+	m_body = new QWidget(this);
+	m_rows = new QVBoxLayout(m_body);
+	m_rows->setContentsMargins(0, 0, 0, 0);
+	m_body->hide();
+	QVBoxLayout *column = new QVBoxLayout(this);
+	column->setContentsMargins(0, 0, 0, 0);
+	column->addWidget(m_heading);
+	column->addWidget(m_body);
+	connect(m_heading, &QToolButton::toggled, this, [this](bool open) {
+		m_heading->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
+		m_body->setVisible(open);
+		emit toggled(open);
+	});
+}
+
+bool qtkit_fold::is_open() const
+{
+	return m_heading->isChecked();
+}
+
+void qtkit_fold::set_open(bool open)
+{
+	m_heading->setChecked(open);
+}
+
+QStringList qtkit_not_compact(QWidget *view, const QSize &size)
+{
+	const QSize was = view->size();
+	const bool shown = view->isVisible();
+	view->resize(size);
+	view->show();
+	QCoreApplication::processEvents();
+	const auto passed = [view](const QWidget *widget) {
+		for (const QWidget *at = widget; at; at = at == view ? nullptr : at->parentWidget())
+			if (at->property("qtkit_roomy").toBool())
+				return true;
+		return false;
+	};
+	QStringList found;
+	for (QWidget *widget : view->findChildren<QWidget *>()) {
+		if (!widget->isVisibleTo(view) || passed(widget))
+			continue;
+		const QString name = widget->objectName().isEmpty() ? widget->accessibleName() : widget->objectName();
+		if (const QLabel *label = qobject_cast<QLabel *>(widget)) {
+			// One given a least height keeps a place, as for a picture.
+			if (label->text().isEmpty() && label->pixmap().isNull() && label->height() > 1 &&
+			    label->minimumHeight() == 0)
+				found << QStringLiteral("label \"%1\" has nothing to say and is %2 px tall")
+				             .arg(name).arg(label->height());
+		} else if (const QTableView *table = qobject_cast<QTableView *>(widget)) {
+			const int row = table->verticalHeader()->defaultSectionSize();
+			if (row > table->fontMetrics().height() + 8 && !qobject_cast<QCalendarWidget *>(table->parentWidget()))
+				found << QStringLiteral("table \"%1\" has rows of %2 px for text of %3")
+				             .arg(name).arg(row).arg(table->fontMetrics().height());
+		} else if (const QPushButton *button = qobject_cast<QPushButton *>(widget)) {
+			if (button->width() > button->sizeHint().width() + 8)
+				found << QStringLiteral("button \"%1\" is %2 px wide and wants %3")
+				             .arg(button->text()).arg(button->width()).arg(button->sizeHint().width());
+			if (button->height() > button->fontMetrics().height() + 20)
+				found << QStringLiteral("button \"%1\" is %2 px tall").arg(button->text()).arg(button->height());
+		} else if (widget->metaObject() == &QWidget::staticMetaObject && widget->layout() && !widget->isWindow() &&
+		           widget->layout()->contentsMargins().top() > 0 &&
+		           // A page of its own, in a stack, a tab or a scroll area.
+		           !qobject_cast<QStackedWidget *>(widget->parentWidget()) &&
+		           !widget->parentWidget()->objectName().startsWith(QLatin1String("qt_"))) {
+			found << QStringLiteral("box \"%1\" at %2,%3 repeats the margin of what it is in")
+			             .arg(name).arg(widget->x()).arg(widget->y());
+		}
+	}
+	view->resize(was);
+	if (!shown)
+		view->hide();
+	QCoreApplication::processEvents();
+	return found;
 }
