@@ -2,11 +2,15 @@
 
 #include "qtkit/qtkit_wrapping_label.h"
 
+#include "qtkit/qtkit_sheet.h"
+
 #include <QAction>
 #include <QClipboard>
+#include <QContextMenuEvent>
 #include <QEvent>
 #include <QFormLayout>
 #include <QGuiApplication>
+#include <QMenu>
 #include <QPainter>
 #include <QResizeEvent>
 #include <QStyle>
@@ -212,13 +216,26 @@ void qtkit_wrapping_label::wrap()
 
 void qtkit_wrapping_label::offer_copy()
 {
-	if (contextMenuPolicy() == Qt::ActionsContextMenu)
+	if (m_copies)
 		return;
+	m_copies = true;
 	QAction *copy = new QAction(tr("Copy"), this);
 	connect(copy, &QAction::triggered, this,
 	        [this] { QGuiApplication::clipboard()->setText(text()); });
 	addAction(copy);
-	setContextMenuPolicy(Qt::ActionsContextMenu);
+}
+
+void qtkit_wrapping_label::contextMenuEvent(QContextMenuEvent *event)
+{
+	if (!m_copies) {
+		QLabel::contextMenuEvent(event);
+		return;
+	}
+	// Not by Qt::ActionsContextMenu, whose menu is always a window.
+	QMenu *menu = new QMenu(this);
+	menu->setAttribute(Qt::WA_DeleteOnClose);
+	menu->addActions(actions());
+	qtkit_popup_menu(menu, this, event->globalPos());
 }
 
 QRect qtkit_wrapping_label::text_rect(const QSize &size) const

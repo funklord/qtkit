@@ -38,6 +38,7 @@ public:
 	QSize minimumSizeHint() const override;
 
 protected:
+	void contextMenuEvent(QContextMenuEvent *event) override;
 	void paintEvent(QPaintEvent *event) override;
 	void resizeEvent(QResizeEvent *event) override;
 
@@ -51,6 +52,7 @@ private:
 	QRect text_rect(const QSize &size) const;
 
 	bool m_laid_out = false;
+	bool m_copies = false;
 };
 
 // Help text for the control above it. Marked as such, for the next.

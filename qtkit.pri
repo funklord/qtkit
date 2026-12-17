@@ -45,6 +45,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_list.cpp \
 	$$QTKIT_ROOT/src/qtkit_navigation.cpp \
 	$$QTKIT_ROOT/src/qtkit_notice.cpp \
+	$$QTKIT_ROOT/src/qtkit_sheet.cpp \
 	$$QTKIT_ROOT/src/qtkit_style.cpp \
 	$$QTKIT_ROOT/src/qtkit_theme.cpp \
 	$$QTKIT_ROOT/src/qtkit_wheel.cpp \
@@ -63,6 +64,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_list.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_navigation.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_notice.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_sheet.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_style.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_theme.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_wheel.h \

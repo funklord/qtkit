@@ -384,6 +384,38 @@ in the tree it came from, and the whole together has not been: the first
 consumer to take it on Android should look at a page dragged by a button,
 a combo box tapped, and a menu held for.
 
+## In the window {#in-window}
+
+Status: settled 2026-12-17
+Decides: in-window-menus, screen-reader-choice
+
+`include/qtkit/qtkit_sheet.h`. Qt 6.12 on Android aborts a Widgets program
+that makes a second window while an accessibility service runs (measured in
+hydra for a menu, a popup and a dialog); TalkBack is one. Read in full:
+fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
+`gui/menu_exec.h`, `gui/choose_accessible.h` and `gui/press_again.h`.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| A sheet in the window lists the menu, the combo box, the message | fuzzypickles | fuzznet's two are hooks for a host to do that with, and need one to |
+| A row chosen by a screen reader | fuzznet | its double tap only selects, so a list acting on a click could be read and not chosen from |
+| One sheet at a time, but over the overlay it came from | fuzzypickles | a picker's own list closed the picker |
+| Closed by a whole tap outside, not its press | fuzzypickles | Back's gesture begins as one |
+| Back closes it | new | fuzzypickles' window asks for the open one itself; `qtkit_back_key` does here |
+| Rows 48 px for a finger by themselves | new | fuzzypickles' come of its touch style |
+| A label's Copy by it | new | `Qt::ActionsContextMenu` always makes a window |
+| On a desktop a message is a `QMessageBox` | new | fuzzypickles' is a sheet there too |
+
+The suite counts the windows, and chooses as TalkBack does, by the cell's
+toggle action. **Under TalkBack itself it is fuzzypickles' that was tried,
+not this.** A question, with more than one answer, is the notice bar's.
+fuzznet's `press_again.h` (the same button twice within ten seconds) and
+its `fzn_select_rows_through_cells`, for a tree under a screen reader,
+stay there: no second tree has wanted either.
+
+**A program's own `QMenu::exec`, `setMenu` and `QDialog` still make
+windows.** This is what to call instead; nothing here finds them.
+
 ## Back {#back}
 
 Status: settled 2026-12-17
@@ -580,11 +612,6 @@ each back:
   `se.vibes.qtkit`, once there is a way for `qtkit.pri` to add Java to a
   consumer's `ANDROID_PACKAGE_SOURCE_DIR`, which it does not own. The same
   question as the bars above, and to be settled with it.
-- **Popups under TalkBack** (fuzzypickles `in_window.h`; fuzznet
-  `combo.h`, `menu_exec.h`, `press_again.h`). Every user it reaches uses
-  a screen reader, so it matters most of these; but the copies answer
-  differently, and only an emulator running TalkBack can say which
-  answer holds. Android again.
 - **The flow layout's third copy** is fuzznet's `flow_row`. fuzznet vendors
   qtkit since 2026-12, so it can go when its session next touches it.
 - **An act's answer near the act** (fuzznet `gui/answer_near.h`,

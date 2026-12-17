@@ -17,7 +17,7 @@
 class QApplication;
 
 // One for the application, made after it. A Back closes, the first there
-// is: an open menu or drop-down; a dialog, as its Cancel does; what `step`
+// is: an open menu or drop-down, qtkit_sheet.h's as well; a dialog, as its Cancel does; what `step`
 // finds to go back from; and with none of them the program is left, as any
 // is. Escape is not taken, which Qt gives to dialogs by itself.
 class qtkit_back_key : public QObject {

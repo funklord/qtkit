@@ -2,6 +2,8 @@
 
 #include "qtkit/qtkit_back_key.h"
 
+#include "qtkit/qtkit_sheet.h"
+
 #include <QApplication>
 #include <QDialog>
 #include <QKeyEvent>
@@ -104,6 +106,11 @@ bool qtkit_back_key::went_back()
 #endif
 	if (QWidget *popup = QApplication::activePopupWidget()) {
 		popup->close();
+		return true;
+	}
+	// A menu inside the window, which may be a dialog's.
+	if (QWidget *sheet = qtkit_open_sheet()) {
+		sheet->close();
 		return true;
 	}
 	if (QWidget *modal = QApplication::activeModalWidget()) {

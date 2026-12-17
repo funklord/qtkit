@@ -64,6 +64,12 @@ them short, and **a bottom bar** has a phone's sections where the thumb is.
 **A help button** makes the next press say what a control does, for a
 finger that has no tooltips.
 
+**Menus, drop-down lists and messages inside the window**, on Android
+alone: Qt there ends a program that opens one as a window of its own while
+a screen reader is running, which is for the people who need it read out.
+A row in them can be chosen by the screen reader, which in Qt's own lists
+only marks it.
+
 **A phone's Back** closes the menu or the dialog that is open, or goes one
 step back in the program, and leaves it only when there is nothing to go
 back from. Qt leaves it with the dialog still up.

@@ -27,5 +27,6 @@ SOURCES += \
 	list_checks.cpp \
 	main.cpp \
 	page_checks.cpp \
+	sheet_checks.cpp \
 	style_checks.cpp \
 	wheel_checks.cpp

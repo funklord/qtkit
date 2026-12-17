@@ -1,0 +1,76 @@
+// qtkit_sheet.h -- menus, drop-down lists and messages drawn inside the
+// window, where a window of their own ends the program (project.md, *In the
+// window*).
+//
+// Qt 6.12 on Android aborts a Widgets program that makes a second window
+// while an accessibility service is running. TalkBack is one, so those it
+// ends it for are those who have the screen read to them. Making the window
+// is what does it, so nothing here makes one: the menu is the model, and a
+// sheet at the bottom of the window lists it. On a desktop they are Qt's.
+
+#ifndef QTKIT_SHEET_H
+#define QTKIT_SHEET_H
+
+#include <QComboBox>
+#include <QPoint>
+#include <QString>
+
+#include <functional>
+
+class QAbstractItemView;
+class QAction;
+class QLineEdit;
+class QMenu;
+class QMenuBar;
+class QModelIndex;
+class QToolButton;
+
+// Whether they are: on Android, and where a test asks. Said before the
+// widgets are made, a menu button being one or the other from the start.
+bool qtkit_in_window();
+void qtkit_set_in_window(bool on);
+
+// `menu` shown at `global`, or in `context`'s window.
+void qtkit_popup_menu(QMenu *menu, QWidget *context, const QPoint &global);
+// As QMenu::exec(): the action chosen, which has been triggered, or null.
+QAction *qtkit_exec_menu(QMenu *menu, QWidget *context, const QPoint &global);
+// In place of QToolButton::setMenu().
+void qtkit_attach_menu(QToolButton *button, QMenu *menu);
+// A menu bar's menus, on an unfolded phone with a desktop's layout.
+void qtkit_route_menu_bar(QMenuBar *bar);
+// A title, a text and OK. Not waited for. Rich text only where it is all
+// the program's own.
+void qtkit_show_message(QWidget *context, const QString &title, const QString &text,
+                        Qt::TextFormat format = Qt::PlainText);
+
+// A combo box that opens as a sheet. A class, and not an event filter over
+// Qt's: a screen reader opens one by its showPopup().
+class qtkit_combo_box : public QComboBox {
+	Q_OBJECT
+
+public:
+	using QComboBox::QComboBox;
+	void showPopup() override;
+};
+// The same for a combo box of somebody else's, from its own showPopup() or a
+// hook there: false where it is to show its own list.
+bool qtkit_combo_sheet(QComboBox *combo);
+
+// What is open over a window, for Back to close first; qtkit_back_key asks.
+// An overlay of the program's own says here that it is, and a sheet opened
+// from inside it leaves it open.
+QWidget *qtkit_open_sheet();
+void qtkit_note_open_sheet(QWidget *overlay);
+
+// A row chosen by a screen reader, made current and then given to `act`. Its
+// double tap only selects, so a list that acts on a click could be read and
+// not chosen from. A mouse, a finger and the keys do not come here. Made
+// again if the view is given another model.
+void qtkit_choose_by_screen_reader(QAbstractItemView *view,
+                                   std::function<void(const QModelIndex &)> act = {});
+// A field's clear button named for the field: Qt's has no name, and two of
+// them in a window read as two buttons saying nothing. After
+// setClearButtonEnabled() and the field's own name.
+void qtkit_name_clear_button(QLineEdit *field);
+
+#endif
