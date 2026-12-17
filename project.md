@@ -233,6 +233,29 @@ fault, see the candidates).
 Text that is selectable, rich, or has a buddy breaks between words only, as
 `QLabel` does.
 
+## Words as written {#plain}
+
+Status: settled 2026-12-17
+Decides: plain-words
+
+`include/qtkit/qtkit_plain.h`, from fuzznet's `gui/plain_label.h`, the one
+copy, read in full. Qt shows a label's or a tooltip's text as rich text where
+it looks like it, so a file, a contact or a page named `<b>...` styles the
+line that quotes it: fuzzypickles saw a question turned bold (its inbox,
+2026-11-27). The other programs make their labels with Qt's own and had
+nothing against it.
+
+| Part | Taken from | Why, and what fuzznet did |
+|---|---|---|
+| Every label made plain as it is first shown, by one call | new | there each label is made by a function and the gate refuses `new QLabel(`; a program of 130 labels takes one line here |
+| One that set its format left as it is | new | rich text is then what is asked for |
+| A tooltip escaped as it is shown, a list item's and a tab's too | fuzznet, its `fzn_plain_tip` | there where it is set; names come mostly by a model's `ToolTipRole` |
+| A message box left alone | new | `about()` is rich and cannot say so; `qtkit_show_message()` is plain |
+| Opt in | new | a program with rich labels that never said so would show their tags |
+
+Not taken: a label with nothing to say having no height, which
+`qtkit_wrapping_label` has.
+
 ## The wheel {#wheel}
 
 Status: settled 2026-12-17
@@ -739,6 +762,10 @@ Reported by the trees since 2026-12-11. What holds each back:
   2026-12-17): the line a view answers on moved under the row whose button
   was pressed, so it is in sight on a phone. One copy, and it rearranges a
   program's own layout; taken when a second program wants it.
+- **A progress bar in a list's row** (hydra `progress_delegate`,
+  2026-12-17): drawn with its words over it, since several styles cut them at
+  a row's height, and busy where nothing is known yet. One copy, and no other
+  program has such a list; taken when a second wants it.
 - **Colour emoji in ordinary text**: fuzznet measured the application
   font form (`{QFontInfo(app.font()).family(), "Noto Color Emoji"}`) and
   beerssh wrote a per-cell face finder for its terminal. Two halves of
@@ -750,10 +777,10 @@ Reported by the trees since 2026-12-11. What holds each back:
 Status: open
 Decides: qtkit-adoption
 
-On 2026-12-17, read from each tree's gitlink, all as `qtkit/` at the
-root: fuzznet, fuzzypickles, hydra and snurra at `c56e232`, qtview at
-`6eb95cc`, diskcfgd and hull at `4e10799`, netcfgd at `e6325af`, situ at
-`b0c44cc`. hydra takes the notifier alone (its 45b86e1) and beerssh
-vendors nothing yet; both carry their own theme. An include of an old
+On the evening of 2026-12-17, read from each tree's gitlink, all as `qtkit/`
+at the root: fuzzypickles, netcfgd, hull and bbq-predictor at `849f629`,
+dirigent at `efe2bb3`, snurra and diskcfgd at `1d0610f`, situ and qtview at
+`d0f42df`, fuzznet at `c56e232`, hydra at `572368b`. beerssh vendors nothing
+yet. An include of an old
 header name still builds (*Every file is named*, above). qtkit's remote is
 `funklord/qtkit`.

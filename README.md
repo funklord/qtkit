@@ -75,6 +75,10 @@ only marks it.
 either, nor any other window of its own: one call in `main()`,
 `qtkit_guard_surfaces(app)`, for every window there is.
 
+**Words as they are written**: a file or a contact named `<b>...` styles the
+label or the tooltip that quotes it in Qt; after one call in `main()`,
+`qtkit_show_words_as_written(app)`, rich text is only what asked to be.
+
 **A phone's Back** closes the menu or the dialog that is open, or goes one
 step back in the program, and leaves it only when there is nothing to go
 back from. Qt leaves it with the dialog still up, or stops for good where

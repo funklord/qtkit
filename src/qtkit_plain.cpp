@@ -1,0 +1,110 @@
+// qtkit_plain.cpp -- see include/qtkit/qtkit_plain.h.
+
+#include "qtkit/qtkit_plain.h"
+
+#include <QAbstractItemView>
+#include <QApplication>
+#include <QHelpEvent>
+#include <QLabel>
+#include <QLoggingCategory>
+#include <QMessageBox>
+#include <QTabBar>
+#include <QTextDocument>
+#include <QToolTip>
+#include <QVariant>
+
+namespace {
+
+Q_LOGGING_CATEGORY(plain_log, "qtkit.plain", QtInfoMsg)
+
+constexpr char rich_property[] = "qtkit_rich_tip";
+
+bool in_a_message_box(const QWidget *widget)
+{
+	for (; widget; widget = widget->isWindow() ? nullptr : widget->parentWidget())
+		if (qobject_cast<const QMessageBox *>(widget))
+			return true;
+	return false;
+}
+
+class plain_filter : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::Polish) {
+			if (QLabel *label = qobject_cast<QLabel *>(watched))
+				make_plain(label);
+			return false;
+		}
+		if (event->type() != QEvent::ToolTip)
+			return false;
+		QWidget *widget = qobject_cast<QWidget *>(watched);
+		return widget && show_tip(widget, static_cast<QHelpEvent *>(event));
+	}
+
+private:
+	static void make_plain(QLabel *label)
+	{
+		// A tooltip is a label as well, of words that have been seen to.
+		if (label->textFormat() != Qt::AutoText || label->inherits("QTipLabel") || in_a_message_box(label))
+			return;
+		if (Qt::mightBeRichText(label->text()))
+			qCDebug(plain_log, "a label \"%s\" looks like rich text and did not ask for it; shown as written",
+			        qPrintable(label->objectName()));
+		label->setTextFormat(Qt::PlainText);
+	}
+
+	// True where it was shown here. A tip that Qt takes for what it is, is
+	// left to Qt, and so is one a widget makes for itself.
+	static bool show_tip(QWidget *widget, QHelpEvent *help)
+	{
+		QString tip;
+		QRect within;
+		const QAbstractItemView *view = qobject_cast<QAbstractItemView *>(widget->parentWidget());
+		if (view && view->viewport() == widget) {
+			const QModelIndex index = view->indexAt(help->pos());
+			tip = index.data(Qt::ToolTipRole).toString();
+			within = view->visualRect(index);
+		} else if (const QTabBar *bar = qobject_cast<QTabBar *>(widget)) {
+			const int tab = bar->tabAt(help->pos());
+			tip = tab < 0 ? QString() : bar->tabToolTip(tab);
+			within = tab < 0 ? QRect() : bar->tabRect(tab);
+		}
+		if (tip.isEmpty()) {
+			tip = widget->toolTip();
+			// That very text: another set since may be anybody's.
+			if (widget->property(rich_property).toString() == tip)
+				return false;
+			within = QRect();
+		}
+		if (!Qt::mightBeRichText(tip))
+			return false;
+		QToolTip::showText(help->globalPos(), qtkit_plain_tip(tip), widget, within, widget->toolTipDuration());
+		help->accept();
+		return true;
+	}
+};
+
+}
+
+void qtkit_show_words_as_written(QApplication &application)
+{
+	application.installEventFilter(new plain_filter(&application));
+}
+
+void qtkit_set_rich_tip(QWidget *widget, const QString &html)
+{
+	widget->setProperty(rich_property, html);
+	widget->setToolTip(html);
+}
+
+QString qtkit_plain_tip(const QString &text)
+{
+	// Left alone where Qt would: plain, it is one line to a line.
+	return Qt::mightBeRichText(text)
+	           ? QStringLiteral("<p style='white-space:pre-wrap'>%1</p>").arg(text.toHtmlEscaped())
+	           : text;
+}
