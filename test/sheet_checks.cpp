@@ -11,8 +11,10 @@
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QKeyEvent>
+#include <QDialog>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
 #include <QPushButton>
@@ -20,6 +22,7 @@
 #include <QTest>
 #include <QTimer>
 #include <QToolButton>
+#include <QTreeWidget>
 #include <QVBoxLayout>
 #include <QWindow>
 
@@ -52,7 +55,7 @@ void click(QListWidget *list, const QString &text)
 }
 
 // As TalkBack's double tap comes to Qt: the cell's toggle action.
-void read_and_choose(QListWidget *list, int row)
+void read_and_choose(QAbstractItemView *list, int row)
 {
 	QAccessibleInterface *table = QAccessible::queryAccessibleInterface(list);
 	QAccessibleInterface *cell = table && table->tableInterface() ? table->tableInterface()->cellAt(row, 0) : nullptr;
@@ -60,6 +63,73 @@ void read_and_choose(QListWidget *list, int row)
 	if (cell && cell->actionInterface())
 		cell->actionInterface()->doAction(QAccessibleActionInterface::toggleAction());
 	QApplication::processEvents();
+}
+
+// What a screen reader says of the place a finger explores, asked as Qt's
+// Android half does.
+QString read_at(QAccessibleInterface *window, const QPoint &place)
+{
+	QAccessibleInterface *found = window;
+	while (QAccessibleInterface *in = found->childAt(place.x(), place.y()))
+		found = in;
+	return found->text(QAccessible::Name);
+}
+
+// A finger on a sheet's row finds the row, whatever class the window has.
+void test_covered(QWidget *window, QWidget *within, QAccessible::Role role, const char *what)
+{
+	QVBoxLayout column(within);
+	QListWidget behind;
+	for (int row = 0; row < 60; ++row)
+		behind.addItem(QStringLiteral("behind"));
+	column.addWidget(&behind);
+	window->resize(360, 640);
+	window->show();
+	QTest::qWait(50);
+	QAccessibleInterface *told = QAccessible::queryAccessibleInterface(window);
+	const int children = told->childCount();
+	QMenu menu;
+	for (const char *text : { "first", "second" })
+		menu.addAction(QLatin1String(text));
+	qtkit_popup_menu(&menu, within, QPoint());
+	QApplication::processEvents();
+	QListWidget *list = list_in(window);
+	const QPoint second = list->viewport()->mapToGlobal(list->visualItemRect(list->item(1)).center());
+	check(read_at(told, second) == QLatin1String("second") && told->childCount() == 1 &&
+	          told->indexOfChild(told->child(0)) == 0 && told->role() == role,
+	      what);
+	qtkit_open_sheet()->close();
+	check(read_at(told, second) == QLatin1String("behind"), "at once with the sheet closed, what was behind it");
+	QTest::qWait(20);
+	check(read_at(told, second) == QLatin1String("behind") && told->childCount() == children,
+	      "and all of it with the sheet gone");
+	check(QAccessible::queryAccessibleInterface(window) == told, "the window being told of as the same one");
+	behind.setParent(nullptr);
+}
+
+void test_reader_among_many()
+{
+	for (const bool rows : { false, true }) {
+		QTreeWidget list;
+		list.setColumnCount(2);
+		for (const char *name : { "a", "b", "c" })
+			new QTreeWidgetItem(&list, { QLatin1String(name), QStringLiteral("more") });
+		list.setSelectionMode(QAbstractItemView::ExtendedSelection);
+		list.setSelectionBehavior(rows ? QAbstractItemView::SelectRows : QAbstractItemView::SelectItems);
+		list.show();
+		QStringList chosen;
+		qtkit_choose_by_screen_reader(&list, [&](const QModelIndex &at) { chosen << at.data().toString(); });
+		for (const int row : { 0, 2, 1 })
+			read_and_choose(&list, row);
+		check(chosen == QStringList({ QStringLiteral("a"), QStringLiteral("c"), QStringLiteral("b") }) &&
+		          list.selectionModel()->selectedIndexes().size() == (rows ? 2 : 1) &&
+		          list.currentItem() == list.topLevelItem(1),
+		      rows ? "each double tap chooses its own row, where many can be selected"
+		           : "and where it is cells that are");
+		list.selectAll();
+		QApplication::processEvents();
+		check(chosen.size() == 3, "all of them selected by the program is nobody's choice");
+	}
 }
 
 int windows()
@@ -209,7 +279,18 @@ void test_sheet(QApplication &application)
 	check(windows() == before && rows(list_in(&window)) == QStringList{ QStringLiteral("Copy") },
 	      "a label's Copy makes no window either");
 	qtkit_open_sheet()->close();
+	{
+		QWidget plain;
+		test_covered(&plain, &plain, QAccessible::Client, "a finger on a sheet's row reads the row");
+		QDialog dialog;
+		test_covered(&dialog, &dialog, QAccessible::Dialog, "over a dialog as well");
+		QMainWindow main;
+		QWidget *inside = new QWidget;
+		main.setCentralWidget(inside);
+		test_covered(&main, inside, QAccessible::Window, "and over a main window");
+	}
 	qtkit_set_in_window(false);
+	test_reader_among_many();
 
 	QLineEdit find;
 	find.setAccessibleName(QStringLiteral("Find a sticker"));

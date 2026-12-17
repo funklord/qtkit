@@ -6,7 +6,10 @@
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_wrapping_label.h"
 
+#include <QAccessible>
+#include <QAccessibleWidget>
 #include <QAction>
+#include <QApplication>
 #include <QCloseEvent>
 #include <QEventLoop>
 #include <QFrame>
@@ -316,6 +319,90 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 	(*list)->setFocus();
 }
 
+// A window as a screen reader is told of it: with a sheet open over it, that
+// and nothing else. Qt finds what is under a finger by the first child that
+// has the place, and the sheet is the last, so a row touched read out what
+// is behind it and a double tap worked that (snurra, under TalkBack,
+// 2026-12-17).
+class covered_window : public QAccessibleWidget {
+public:
+	using QAccessibleWidget::QAccessibleWidget;
+	int childCount() const override { return over() ? 1 : QAccessibleWidget::childCount(); }
+	QAccessibleInterface *child(int index) const override
+	{
+		QWidget *sheet = over();
+		if (!sheet)
+			return QAccessibleWidget::child(index);
+		return index == 0 ? QAccessible::queryAccessibleInterface(sheet) : nullptr;
+	}
+	int indexOfChild(const QAccessibleInterface *child) const override
+	{
+		QWidget *sheet = over();
+		if (!sheet)
+			return QAccessibleWidget::indexOfChild(child);
+		return child && child->object() == sheet ? 0 : -1;
+	}
+	QAccessibleInterface *childAt(int x, int y) const override
+	{
+		QWidget *sheet = over();
+		if (!sheet)
+			return QAccessibleWidget::childAt(x, y);
+		QAccessibleInterface *its = QAccessible::queryAccessibleInterface(sheet);
+		return its && its->rect().contains(x, y) ? its : nullptr;
+	}
+
+private:
+	QWidget *over() const
+	{
+		QWidget *sheet = qtkit_open_sheet();
+		return sheet && sheet->parentWidget() == widget() ? sheet : nullptr;
+	}
+};
+
+// By the classes Qt has an answer for, so that a program's own for its window
+// is asked first.
+QAccessibleInterface *tell_of_window(const QString &name, QObject *object)
+{
+	QWidget *widget = qobject_cast<QWidget *>(object);
+	if (!widget || !widget->isWindow())
+		return nullptr;
+	if (name == QLatin1String("QMainWindow"))
+		return new covered_window(widget, QAccessible::Window);
+	if (name == QLatin1String("QDialog"))
+		return new covered_window(widget, QAccessible::Dialog);
+	if (name == QLatin1String("QWidget"))
+		return new covered_window(widget, QAccessible::Client);
+	return nullptr;
+}
+
+#ifdef Q_OS_ANDROID
+// Installed after Qt's own, which is asked first otherwise and is there once
+// there is a widget; and before anybody asks of a window, what was answered
+// being kept.
+class window_teller : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *) override
+	{
+		if (watched->isWidgetType()) {
+			QCoreApplication::instance()->removeEventFilter(this);
+			deleteLater();
+			QAccessible::installFactory(tell_of_window);
+		}
+		return false;
+	}
+};
+
+void tell_of_windows()
+{
+	QCoreApplication *application = QCoreApplication::instance();
+	application->installEventFilter(new window_teller(application));
+}
+Q_COREAPP_STARTUP_FUNCTION(tell_of_windows)
+#endif
+
 class bar_router : public QObject {
 public:
 	explicit bar_router(QMenuBar *bar) : QObject(bar), m_bar(bar) {}
@@ -357,6 +444,8 @@ bool qtkit_in_window()
 void qtkit_set_in_window(bool on)
 {
 	in_window = on;
+	if (on)
+		QAccessible::installFactory(tell_of_window);
 }
 
 void qtkit_popup_menu(QMenu *menu, QWidget *context, const QPoint &global)
@@ -522,9 +611,13 @@ private:
 				m_last = QPersistentModelIndex();
 			return;
 		}
+		// A double tap is on one row; a program selecting them all is no choice.
+		if (on.size() != 1 || on.constFirst().height() != 1)
+			return;
 		if (QGuiApplication::mouseButtons() != Qt::NoButton || m_view->currentIndex() != m_current || m_waiting)
 			return;
 		m_waiting = true;
+		m_row = on.constFirst().topLeft();
 		// Once it has settled, a single selection clearing first; and not
 		// from inside its own signal, as the choice may fill the list anew.
 		QMetaObject::invokeMethod(this, &reader_chooser::settle, Qt::QueuedConnection);
@@ -533,13 +626,22 @@ private:
 	void settle()
 	{
 		m_waiting = false;
-		const QModelIndexList picked = m_view->selectionModel()->selectedIndexes();
+		QItemSelectionModel *rows = m_view->selectionModel();
+		const QModelIndex picked = m_row;
 		// The row it chose last, again: a selection widened to the row by
 		// what it did, and no second tap.
-		if (picked.isEmpty() || same_row(picked.constFirst(), m_last))
+		if (!picked.isValid() || !rows->isSelected(picked) || same_row(picked, m_last))
 			return;
-		const QPersistentModelIndex row = picked.constFirst().siblingAtColumn(0);
-		m_view->selectionModel()->setCurrentIndex(picked.constFirst(), QItemSelectionModel::NoUpdate);
+		const QPersistentModelIndex row = picked.siblingAtColumn(0);
+		// Alone, as a tap has it: in a list of which many can be chosen a
+		// double tap adds the row to those before it. Where each tap turns one
+		// row on or off, that is what was meant.
+		const bool many = m_view->selectionMode() == QAbstractItemView::ExtendedSelection ||
+		                  m_view->selectionMode() == QAbstractItemView::ContiguousSelection;
+		const bool whole = m_view->selectionBehavior() == QAbstractItemView::SelectRows;
+		rows->setCurrentIndex(picked, !many   ? QItemSelectionModel::NoUpdate
+		                              : whole ? QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows
+		                                      : QItemSelectionModel::ClearAndSelect);
 		m_last = row;
 		if (m_act && row.isValid())
 			m_act(row);
@@ -549,6 +651,7 @@ private:
 	std::function<void(const QModelIndex &)> m_act;
 	QPersistentModelIndex m_current;
 	QPersistentModelIndex m_last;
+	QPersistentModelIndex m_row;
 	bool m_waiting = false;
 };
 
