@@ -80,6 +80,50 @@ void test_notice()
 	bar->offer(question, { { QStringLiteral("Discard"), [&] { ++second; } } });
 	bar->findChild<QPushButton *>(QStringLiteral("notice_dismiss"))->click();
 	check(second == 0 && bar->isHidden(), "Dismiss is No");
+
+	const QPushButton *dismiss = bar->findChild<QPushButton *>(QStringLiteral("notice_dismiss"));
+	const auto at = [bar](const QWidget *widget) {
+		return QRect(widget->mapTo(bar, QPoint()), widget->size());
+	};
+	const auto beside = [&] {
+		return at(dismiss).left() > at(text).right() && bar->rect().contains(at(dismiss)) &&
+		       at(dismiss).center().y() > at(text).top() && at(dismiss).center().y() < at(text).bottom();
+	};
+	const auto under = [&] { return at(dismiss).top() >= at(text).bottom() && bar->rect().contains(at(dismiss)); };
+	host.resize(900, 500);
+	bar->offer(QStringLiteral("kitchen let tablet in as a device of yours"), { { QStringLiteral("Show it"), [] {} } });
+	QTest::qWait(50);
+	check(beside() && bar->height() < 2 * dismiss->height(), "a short one in a wide window is one line");
+	bar->say(QStringLiteral("one\ntwo"));
+	QTest::qWait(20);
+	check(under(), "two lines of text have the buttons under them");
+	bar->say(question + question);
+	QTest::qWait(20);
+	check(under() && text->height() >= text->heightForWidth(text->width()), "as has one too long for it");
+	bar->say(QStringLiteral("kitchen let tablet in as a device of yours"));
+	QTest::qWait(20);
+	check(beside(), "and a short one after it is one line again");
+	const QFont plain = bar->font();
+	QFont large = plain;
+	large.setPixelSize(40);
+	bar->setFont(large);
+	QTest::qWait(50);
+	check(under(), "until the font grows past the width");
+	bar->setFont(plain);
+	QTest::qWait(50);
+	check(beside(), "and back");
+	host.resize(250, 500);
+	QTest::qWait(50);
+	check(under() && host.width() == 250, "under it in a window made narrow");
+	bar->say(QStringLiteral("Saved"));
+	host.resize(400, 500);
+	QTest::qWait(50);
+	const int least = bar->minimumSizeHint().width();
+	const bool one_line = beside();
+	host.resize(host.minimumSizeHint());
+	QTest::qWait(50);
+	check(one_line && under() && bar->width() < text->sizeHint().width() + dismiss->width() && bar->width() >= least,
+	      "which one word does not keep wide");
 }
 
 void test_strip()

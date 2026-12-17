@@ -6,8 +6,9 @@
 #include "qtkit/qtkit_wrapping_label.h"
 
 #include <QAccessible>
+#include <QBoxLayout>
+#include <QEvent>
 #include <QPushButton>
-#include <QVBoxLayout>
 
 qtkit_notice_bar::qtkit_notice_bar(QWidget *parent) : QFrame(parent)
 {
@@ -28,12 +29,13 @@ qtkit_notice_bar::qtkit_notice_bar(QWidget *parent) : QFrame(parent)
 	m_dismiss->setObjectName(QStringLiteral("notice_dismiss"));
 	connect(m_dismiss, &QPushButton::clicked, this, &qtkit_notice_bar::clear);
 
-	QVBoxLayout *column = new QVBoxLayout(this);
-	column->setContentsMargins(6, 4, 6, 4);
-	column->addWidget(m_text);
-	m_row = new qtkit_flow_layout(nullptr, 0, 6, 6);
+	m_buttons_row = new QWidget(this);
+	m_row = new qtkit_flow_layout(m_buttons_row, 0, 6, 6);
 	m_row->addWidget(m_dismiss);
-	column->addLayout(m_row);
+	m_layout = new QBoxLayout(QBoxLayout::TopToBottom, this);
+	m_layout->setContentsMargins(6, 2, 6, 2);
+	m_layout->addWidget(m_text, 1);
+	m_layout->addWidget(m_buttons_row);
 	hide();
 }
 
@@ -59,6 +61,40 @@ void qtkit_notice_bar::offer(const QString &text, const QList<qtkit_notice_actio
 void qtkit_notice_bar::clear()
 {
 	show_text(QString(), {}, false);
+}
+
+QSize qtkit_notice_bar::minimumSizeHint() const
+{
+	// As narrow as with the buttons under the text, whichever it is now: a
+	// window held to the width of both side by side never got so narrow
+	// that they were put under it.
+	const QMargins round = m_layout->contentsMargins();
+	const int wide = qMax(m_text->minimumSizeHint().width(), m_row->minimumSize().width());
+	return QSize(wide + round.left() + round.right() + 2 * frameWidth(), QFrame::minimumSizeHint().height());
+}
+
+bool qtkit_notice_bar::event(QEvent *event)
+{
+	const bool done = QFrame::event(event);
+	// A layout request is also how a new font or style comes, once the text
+	// and the buttons have it.
+	if (m_layout && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest))
+		settle();
+	return done;
+}
+
+void qtkit_notice_bar::settle()
+{
+	const QString text = m_text->text();
+	const QMargins round = m_layout->contentsMargins();
+	const QMargins inside = m_text->contentsMargins();
+	const int room = width() - 2 * frameWidth() - round.left() - round.right() - m_layout->spacing() -
+	                 m_buttons_row->sizeHint().width();
+	// Two pixels more, as a label measures by a rectangle and not an advance.
+	const int wanted = m_text->fontMetrics().horizontalAdvance(text) + inside.left() + inside.right() +
+	                   2 * m_text->margin() + 2;
+	m_layout->setDirection(!text.contains(QLatin1Char('\n')) && wanted <= room ? QBoxLayout::LeftToRight
+	                                                                          : QBoxLayout::TopToBottom);
 }
 
 QString qtkit_notice_bar::text() const
@@ -95,6 +131,7 @@ void qtkit_notice_bar::show_text(const QString &text, const QList<qtkit_notice_a
 		m_buttons << button;
 	}
 	m_row->addWidget(m_dismiss);
+	settle();
 	setVisible(!text.isEmpty());
 	if (text.isEmpty())
 		return;

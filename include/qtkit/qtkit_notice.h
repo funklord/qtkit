@@ -10,6 +10,7 @@
 
 #include <functional>
 
+class QBoxLayout;
 class QPushButton;
 class qtkit_flow_layout;
 class qtkit_wrapping_label;
@@ -21,8 +22,9 @@ struct qtkit_notice_action {
 
 // Hidden until it has something to say, and one thing at a time: what is
 // said next replaces it. Dismiss is always there, and is the No of a
-// question. The text has a line to itself and the buttons go under it, as
-// many to a line as fit, so it is as narrow as a phone.
+// question. One line where the text and the buttons fit on one; else the text
+// has the width to itself and the buttons go under it, as many to a line as
+// fit, so it is as narrow as a phone.
 class qtkit_notice_bar : public QFrame {
 	Q_OBJECT
 
@@ -42,16 +44,23 @@ public:
 
 	QString text() const;
 	bool offering() const { return !m_actions.isEmpty(); }
+	QSize minimumSizeHint() const override;
 
 signals:
 	// Something was said of what a person did: for a log. Not a refresh's
 	// words, nor an offer.
 	void said(const QString &text);
 
+protected:
+	bool event(QEvent *event) override;
+
 private:
+	void settle();
 	void show_text(const QString &text, const QList<qtkit_notice_action> &actions, bool refresh);
 
+	QBoxLayout *m_layout = nullptr;
 	qtkit_wrapping_label *m_text;
+	QWidget *m_buttons_row;
 	qtkit_flow_layout *m_row;
 	QPushButton *m_dismiss;
 	QList<QPushButton *> m_buttons;

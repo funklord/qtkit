@@ -194,7 +194,9 @@ neither it nor the theme**, four pixels there being four cells; situ's
 does not already. **A program's own proxy style** has no name to make
 another by, so `install` leaves it and answers false; give it qtkit's as
 its base, `new their_style(new qtkit_style("Fusion"))`, and put it on again
-at `applied_changed`.
+at `applied_changed`. A style derived from `qtkit_style` is left in place for
+as long as the base is the one it was made with, which is what fuzzypickles
+does (2026-12-17).
 
 Each was broken in turn and the suite failed: the theme setting a bare
 Fusion, the font change not followed, the box not outlined.
@@ -320,6 +322,7 @@ and fuzznet's `gui/notice_line.h`, written after it.
 | Part | Taken from | Why, and what the other did |
 |---|---|---|
 | The text a line to itself, the buttons wrapping under it | fuzzypickles | in one row its text was a column one word wide on a Fold, and the page wider than the phone; fuzznet's is one row |
+| Beside it where all of it fits on one line | fuzzypickles, later | two rows on a desktop for one short line (the holder, 2026-12-17: every widget too high). It holds the buttons to their width, and so a window to the width of both; here the bar always says it can be as narrow as with them under the text |
 | Any number of actions | fuzzypickles | it had two; fuzznet one |
 | Cleared before the action runs | fuzzypickles | fuzznet's action is to say what it came to, and one that does not leaves its question up |
 | A refresh clears what a refresh said alone | fuzznet | the answer to a person's act was gone with the next poll |
