@@ -31,6 +31,7 @@ contains(QT, dbus) {
 }
 
 SOURCES += \
+	$$QTKIT_ROOT/src/qtkit_button.cpp \
 	$$QTKIT_ROOT/src/qtkit_desktop_notifier.cpp \
 	$$QTKIT_ROOT/src/qtkit_field.cpp \
 	$$QTKIT_ROOT/src/qtkit_finger.cpp \
@@ -39,12 +40,15 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_font.cpp \
 	$$QTKIT_ROOT/src/qtkit_icons.cpp \
 	$$QTKIT_ROOT/src/qtkit_list.cpp \
+	$$QTKIT_ROOT/src/qtkit_navigation.cpp \
+	$$QTKIT_ROOT/src/qtkit_notice.cpp \
 	$$QTKIT_ROOT/src/qtkit_style.cpp \
 	$$QTKIT_ROOT/src/qtkit_theme.cpp \
 	$$QTKIT_ROOT/src/qtkit_wheel.cpp \
 	$$QTKIT_ROOT/src/qtkit_wrapping_label.cpp
 
 HEADERS += \
+	$$QTKIT_ROOT/include/qtkit/qtkit_button.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_desktop_notifier.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_field.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_finger.h \
@@ -53,6 +57,8 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_font.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_icons.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_list.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_navigation.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_notice.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_style.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_theme.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_wheel.h \

@@ -174,10 +174,58 @@ void test_place()
 	check(log.verticalScrollBar()->value() == 50, "a text's place is kept too");
 }
 
+void test_clicks()
+{
+	for (const bool by_name : { false, true }) {
+		QTreeWidget tree;
+		const auto fill = [&] {
+			tree.clear();
+			for (int i = 0; i < 5; ++i)
+				new QTreeWidgetItem(&tree, { QStringLiteral("row %1").arg(i) });
+		};
+		fill();
+		tree.resize(300, 200);
+		tree.show();
+		QApplication::processEvents();
+		if (by_name)
+			qtkit_click_by_name(&tree);
+		int clicks = 0, doubles = 0;
+		QString which;
+		QObject::connect(&tree, &QAbstractItemView::clicked, [&] { ++clicks; });
+		QObject::connect(&tree, &QAbstractItemView::doubleClicked, [&](const QModelIndex &index) {
+			++doubles;
+			which = index.data().toString();
+		});
+		const QPoint at = tree.visualItemRect(tree.topLevelItem(2)).center();
+		const auto twice = [&](bool remade) {
+			clicks = doubles = 0;
+			mouse(tree.viewport(), QEvent::MouseButtonPress, at);
+			if (remade)
+				fill();
+			mouse(tree.viewport(), QEvent::MouseButtonRelease, at);
+			QApplication::processEvents();
+			if (remade)
+				fill();
+			mouse(tree.viewport(), QEvent::MouseButtonDblClick, at);
+			mouse(tree.viewport(), QEvent::MouseButtonRelease, at);
+			QApplication::processEvents();
+		};
+		twice(false);
+		check(clicks == 1 && doubles == 1, "a double click is one click and one double");
+		twice(true);
+		if (by_name)
+			check(doubles == 1 && which == QLatin1String("row 2") && clicks >= 1,
+			      "on a list remade meanwhile as well, by the row's name");
+		else
+			check(doubles == 0, "which Qt's own loses on a list remade meanwhile");
+	}
+}
+
 }
 
 void test_list()
 {
+	test_clicks();
 	test_filling();
 	test_narrowing();
 	test_wrapping();

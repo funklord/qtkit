@@ -1,0 +1,228 @@
+#include "page_checks.h"
+
+#include "check.h"
+#include "qtkit/qtkit_button.h"
+#include "qtkit/qtkit_navigation.h"
+#include "qtkit/qtkit_notice.h"
+#include "qtkit/qtkit_style.h"
+
+#include <QApplication>
+#include <QHelpEvent>
+#include <QImage>
+#include <QLabel>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QScrollBar>
+#include <QTabBar>
+#include <QTabWidget>
+#include <QTest>
+#include <QToolButton>
+#include <QVBoxLayout>
+#include <QWhatsThis>
+
+namespace {
+
+void test_notice()
+{
+	QWidget host;
+	QVBoxLayout column(&host);
+	qtkit_notice_bar *bar = new qtkit_notice_bar;
+	column.addWidget(bar);
+	column.addStretch();
+	host.resize(360, 500);
+	host.show();
+	check(bar->isHidden(), "nothing said, nothing shown");
+	QStringList log;
+	QObject::connect(bar, &qtkit_notice_bar::said, [&](const QString &text) { log << text; });
+
+	bar->say(QStringLiteral("Saved to <b>disk</b>"));
+	check(bar->isVisible() && log == QStringList{ QStringLiteral("Saved to <b>disk</b>") }, "said, and told");
+	check(bar->findChild<QLabel *>(QStringLiteral("notice_text"))->textFormat() == Qt::PlainText,
+	      "as the words it is");
+	bar->say_from_refresh(QString());
+	check(bar->isVisible(), "a refresh with nothing to say leaves the answer to a person's act");
+	bar->say_from_refresh(QStringLiteral("no answer from the server"));
+	check(log.size() == 1, "its own words are nobody's act");
+	bar->say_from_refresh(QString());
+	check(bar->isHidden(), "and it clears what it said itself");
+
+	int first = 0, second = 0;
+	const QString question = QStringLiteral(
+	    "This removes everything this device holds -- its identity and keys, contacts, messages, "
+	    "notes and library files -- and stops the daemon. It cannot be undone.");
+	const auto back_up = [&] {
+		++first;
+		bar->say(QStringLiteral("backed up"));
+	};
+	bar->offer(question, { { QStringLiteral("Back Up First..."), back_up },
+	                       { QStringLiteral("Discard Everything"), [&] { ++second; } } });
+	QTest::qWait(50);
+	const auto buttons = [&] {
+		QList<QPushButton *> shown;
+		for (QPushButton *button : bar->findChildren<QPushButton *>())
+			if (button->isVisible())
+				shown << button;
+		return shown;
+	};
+	bool inside = buttons().size() == 3;
+	for (const QPushButton *button : buttons())
+		inside = inside && QRect(QPoint(), host.size()).contains(
+		                       QRect(button->mapTo(&host, QPoint()), button->size()));
+	const QLabel *text = bar->findChild<QLabel *>(QStringLiteral("notice_text"));
+	check(inside && host.width() == 360 && text->width() > 360 * 3 / 4 &&
+	          text->height() >= text->heightForWidth(text->width()),
+	      "two long actions fit a phone, with the question whole");
+	bar->findChild<QPushButton *>(QStringLiteral("notice_action_0"))->click();
+	check(first == 1 && bar->isVisible() && bar->text() == QLatin1String("backed up") && !bar->offering(),
+	      "an action's own answer stands");
+	QTest::qWait(20);
+	check(buttons().size() == 1, "its buttons gone");
+	bar->offer(question, { { QStringLiteral("Discard"), [&] { ++second; } } });
+	bar->findChild<QPushButton *>(QStringLiteral("notice_dismiss"))->click();
+	check(second == 0 && bar->isHidden(), "Dismiss is No");
+}
+
+void test_strip()
+{
+	QWidget host;
+	QTabWidget tabs;
+	for (const char *name : { "Files", "Library", "Notes", "Transfers", "Stickers", "Objects", "Search",
+	                          "Music", "Photos", "Agenda" })
+		tabs.addTab(new QWidget, QString::fromLatin1(name));
+	QVBoxLayout column(&host);
+	column.setContentsMargins(0, 0, 0, 0);
+	qtkit_tab_strip *strip = qtkit_tab_strip::in_place_of(&tabs);
+	column.addWidget(strip);
+	column.addWidget(&tabs);
+	host.resize(320, 400);
+	host.show();
+	QTest::qWait(50);
+	QScrollBar *bar = strip->findChild<QScrollArea *>()->horizontalScrollBar();
+	check(!tabs.tabBar()->isVisible() && strip->count() == 10 && strip->scrolls() && host.width() == 320,
+	      "ten tabs do not set the window's width");
+	bool whole = true;
+	for (const QToolButton *tab : strip->findChildren<QToolButton *>())
+		if (!tab->text().isEmpty())
+			whole = whole && tab->width() >= tab->fontMetrics().horizontalAdvance(tab->text());
+	check(whole, "and each has its name whole");
+	const auto in_sight = [&](int index) {
+		for (const QToolButton *tab : strip->findChildren<QToolButton *>())
+			if (tab->text() == strip->tab_text(index)) {
+				const int left = tab->mapTo(strip, QPoint()).x();
+				return left >= 0 && left + tab->width() <= strip->width();
+			}
+		return false;
+	};
+	tabs.setCurrentIndex(9);
+	check(strip->current_index() == 9 && in_sight(9), "the page's own change is followed, into sight");
+	strip->set_current_index(0);
+	check(tabs.currentIndex() == 0 && in_sight(0), "and the strip's by the page");
+	check(bar->isVisible() && strip->height() >= strip->findChild<QToolButton *>()->height() + bar->height(),
+	      "a mouse is shown there is more, under the tabs and not over them");
+	const QPointF middle(50, 5);
+	QWheelEvent wheel(middle, strip->mapToGlobal(middle), QPoint(), QPoint(0, -120), Qt::NoButton,
+	                  Qt::NoModifier, Qt::NoScrollPhase, false);
+	QApplication::sendEvent(strip->findChild<QScrollArea *>()->viewport(), &wheel);
+	check(bar->value() > 0, "and its wheel goes along");
+	const int low = strip->height();
+
+	qtkit_set_finger(1);
+	qtkit_set_touch(true);
+	QTest::qWait(50);
+	check(strip->height() >= 48 && !bar->isVisible() && strip->height() > low - bar->sizeHint().height(),
+	      "a finger has 48 pixels, and drags instead of a bar");
+	qtkit_set_touch(false);
+	qtkit_set_finger(0);
+	QTest::qWait(50);
+	check(strip->height() == low, "and a mouse its line again");
+}
+
+void test_bottom()
+{
+	qtkit_bottom_bar bar;
+	QPixmap dot(24, 24);
+	dot.fill(Qt::red);
+	for (int section : { 3, 0, 4 })
+		bar.add_section(QIcon(dot), QStringLiteral("Connection %1").arg(section), section);
+	int chosen = -1;
+	QObject::connect(&bar, &qtkit_bottom_bar::section_chosen, [&](int section) { chosen = section; });
+	bar.resize(360, bar.sizeHint().height());
+	bar.show();
+	check(bar.sizeHint().height() < 48, "under a mouse a line of icon and word");
+	bar.set_current_section(4);
+	check(bar.current_section() == 4 && chosen == -1, "told a section, it is lit and nothing is chosen");
+	bar.button_for(0)->click();
+	check(chosen == 0 && bar.current_section() == 0, "pressed, it is chosen by its own number");
+	bar.set_current_section(1);
+	check(bar.current_section() == -1, "a section with no button lights none");
+
+	qtkit_set_finger(1);
+	qtkit_set_touch(true);
+	check(bar.sizeHint().height() >= 64 && bar.button_for(0)->minimumSizeHint().width() >= 48,
+	      "and for a finger 64 pixels");
+	bar.resize(360, 64);
+	QTest::qWait(20);
+	bar.set_current_section(3);
+	QImage lit(bar.size(), QImage::Format_RGB32), unlit(bar.size(), QImage::Format_RGB32);
+	bar.render(&lit);
+	bar.set_current_section(1);
+	bar.render(&unlit);
+	check(lit != unlit, "the current one drawn so");
+	qtkit_set_touch(false);
+	qtkit_set_finger(0);
+}
+
+void test_buttons()
+{
+	QPushButton button(QStringLiteral("FX"));
+	button.setStyleSheet(QStringLiteral("QPushButton { color: red; }"));
+	button.setCheckable(true);
+	button.resize(80, 30);
+	const auto middle = [&] {
+		QImage image(button.size(), QImage::Format_RGB32);
+		button.render(&image);
+		return image.pixelColor(10, 15);
+	};
+	const QColor before = middle();
+	qtkit_show_active(&button, true);
+	qtkit_show_active(&button, true);
+	check(qtkit_shown_active(&button) && middle().green() > middle().red() + 40,
+	      "a button whose inside is going is green");
+	qtkit_show_active(&button, false);
+	check(middle() == before && button.styleSheet().contains(QLatin1String("red")),
+	      "and what it was when it stops, its own style sheet back");
+
+	QWidget window;
+	QVBoxLayout column(&window);
+	QToolButton *help = qtkit_help_button(&window);
+	QPushButton *act = new QPushButton(QStringLiteral("x"));
+	act->setToolTip(QStringLiteral("Erases <i>nothing</i>"));
+	QWidget *silent = new QWidget;
+	column.addWidget(help);
+	column.addWidget(act);
+	column.addWidget(silent);
+	window.show();
+	QTest::qWait(20);
+	help->click();
+	check(QWhatsThis::inWhatsThisMode(), "pressed, the next press asks");
+	const auto answers = [&](QWidget *widget) {
+		QHelpEvent asked(QEvent::QueryWhatsThis, QPoint(2, 2), widget->mapToGlobal(QPoint(2, 2)));
+		asked.ignore();
+		QApplication::sendEvent(widget, &asked);
+		return asked.isAccepted();
+	};
+	check(answers(act), "a control with a tooltip has an answer");
+	check(!answers(silent), "one with nothing to say has none");
+	help->click();
+	check(!QWhatsThis::inWhatsThisMode(), "pressed again it is over");
+}
+
+}
+
+void test_page()
+{
+	test_notice();
+	test_strip();
+	test_bottom();
+	test_buttons();
+}

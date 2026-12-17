@@ -1,0 +1,62 @@
+// qtkit_notice.h -- a line over a page saying what happened, or asking, in
+// place of a message box (project.md, *The notice bar*).
+
+#ifndef QTKIT_NOTICE_H
+#define QTKIT_NOTICE_H
+
+#include <QFrame>
+#include <QList>
+#include <QString>
+
+#include <functional>
+
+class QPushButton;
+class qtkit_flow_layout;
+class qtkit_wrapping_label;
+
+struct qtkit_notice_action {
+	QString words;
+	std::function<void()> act;
+};
+
+// Hidden until it has something to say, and one thing at a time: what is
+// said next replaces it. Dismiss is always there, and is the No of a
+// question. The text has a line to itself and the buttons go under it, as
+// many to a line as fit, so it is as narrow as a phone.
+class qtkit_notice_bar : public QFrame {
+	Q_OBJECT
+
+public:
+	explicit qtkit_notice_bar(QWidget *parent = nullptr);
+
+	// What an act came to, or why it failed. Empty clears it.
+	void say(const QString &text);
+	// The same from a page's own refresh, which clears what a refresh said
+	// and nothing else: the answer to what a person did stays for them to
+	// read, where a poll a second later had taken it away.
+	void say_from_refresh(const QString &text);
+	// A question, or an offer: each action is a button, and the confirming
+	// one says what it does.
+	void offer(const QString &text, const QList<qtkit_notice_action> &actions);
+	void clear();
+
+	QString text() const;
+	bool offering() const { return !m_actions.isEmpty(); }
+
+signals:
+	// Something was said of what a person did: for a log. Not a refresh's
+	// words, nor an offer.
+	void said(const QString &text);
+
+private:
+	void show_text(const QString &text, const QList<qtkit_notice_action> &actions, bool refresh);
+
+	qtkit_wrapping_label *m_text;
+	qtkit_flow_layout *m_row;
+	QPushButton *m_dismiss;
+	QList<QPushButton *> m_buttons;
+	QList<qtkit_notice_action> m_actions;
+	bool m_refresh = false;
+};
+
+#endif

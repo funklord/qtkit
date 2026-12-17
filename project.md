@@ -264,6 +264,7 @@ Decides: lists
 | Columns hidden in a narrow view | fuzzypickles `gui/src/narrow_tree.h` | by the view's own width here; fuzzypickles' host says when. One the program hid stays hidden |
 | The place kept by scroll and by the chosen row's key | fuzznet `gui/keep_place.h` | fuzzypickles `gui/src/keep_scroll.h` kept the scroll alone, for any scroll area, which this does too |
 | Every chosen row, and what was open | snurra, src/library.cpp | fuzznet kept one row, and a tree came back shut |
+| A click on a row remade meanwhile | snurra, src/library.cpp | Qt goes by the index, which a refill drops, and says nothing: no folder opened while ten thousand tunes were read. The row goes by a name the program gives; snurra's was inside its own view, and mended a double click and a folder's tap |
 | The scroll last, after the layout | all three | choosing a row scrolls to it, and the bar's range is not known before |
 
 fuzznet's `fzn_keep_answer`, which keeps the answer on a view's status line
@@ -292,6 +293,47 @@ Decides: fit-the-room
   and 480 where it does not, since many a desktop dialog is narrower than
   600 and stacking doubles its height, which is the holder's complaint
   about our windows (*The style*).
+
+## The notice bar {#notice}
+
+Status: settled 2026-12-17
+Decides: notice-bar
+
+`include/qtkit/qtkit_notice.h`, from fuzzypickles' `gui/src/notice_bar.h`
+and fuzznet's `gui/notice_line.h`, written after it.
+
+| Part | Taken from | Why, and what the other did |
+|---|---|---|
+| The text a line to itself, the buttons wrapping under it | fuzzypickles | in one row its text was a column one word wide on a Fold, and the page wider than the phone; fuzznet's is one row |
+| Any number of actions | fuzzypickles | it had two; fuzznet one |
+| Cleared before the action runs | fuzzypickles | fuzznet's action is to say what it came to, and one that does not leaves its question up |
+| A refresh clears what a refresh said alone | fuzznet | the answer to a person's act was gone with the next poll |
+| `said`, for a log | fuzznet | |
+| Plain and selectable text | fuzznet | fuzzypickles' was plain |
+| The note's colours by role | new | fuzzypickles copied them when it was made, and kept a light note on a desktop turned dark |
+| Read out as it appears | new | a message box is, as it opens |
+
+## Navigation {#navigation}
+
+Status: settled 2026-12-17
+Decides: phone-navigation
+
+`include/qtkit/qtkit_navigation.h`: fuzzypickles' `gui/src/fzp_tab_strip`
+and `gui/src/fzp_bottom_nav`, the one copy of each. Their sizes follow
+`qtkit_set_touch()`, where theirs are told. New in the strip: made from a
+`QTabWidget` by one call, which was the window's; its scroll bar under the
+tabs rather than over them; and a mouse's wheel takes it along.
+
+## Buttons {#buttons}
+
+Status: settled 2026-12-17
+Decides: buttons
+
+`include/qtkit/qtkit_button.h`: snurra's `snurra_show_active` (the holder,
+2026-12-17: a button with "something active inside it ... should be
+coloured or highlighted") and `snurra_help_button` (the holder,
+2026-12-15), the one copy of each. A button that is merely on is the
+style's, above.
 
 ## Fingers {#fingers}
 
@@ -497,18 +539,11 @@ each back:
   a screen reader, so it matters most of these; but the copies answer
   differently, and only an emulator running TalkBack can say which
   answer holds. Android again.
-- **A notice line in place of a message box** (fuzzypickles
-  `notice_bar`, fuzznet `notice_line.h`), **a reader's place kept
-  across a refresh** (fuzzypickles `keep_scroll.h`, fuzznet
-  `keep_place.h` -- not the same thing: a scroll offset against a
-  chosen row's key), **a long press opening a menu** (beerssh
-  `long_press.h`, fuzznet's conversation view, inline), and **the flow
-  layout's third copy** (fuzznet's `flow_row`). Each has one writer in
-  fuzznet, which does not vendor qtkit: a library taking qtkit puts it
-  in fuzzypickles and snurra through fuzznet's views, and under *the
-  leaf decides* fuzznet would keep its own submodule and take qtkit's
-  directory from outside. Whether it does is fuzznet's decision; until
-  then a qtkit copy serves fuzzypickles and beerssh alone.
+- **The flow layout's third copy** is fuzznet's `flow_row`. fuzznet vendors
+  qtkit since 2026-12, so it can go when its session next touches it.
+- **A section under a heading that opens and closes it** (beerssh
+  `bssh_foldable`, in `src/ui/form_wrap.cpp`), found on 2026-12-17 while
+  reading its form: a basic widget at its first copy, not yet taken.
 - **Colour emoji in ordinary text**: fuzznet measured the application
   font form (`{QFontInfo(app.font()).family(), "Noto Color Emoji"}`) and
   beerssh wrote a per-cell face finder for its terminal. Two halves of

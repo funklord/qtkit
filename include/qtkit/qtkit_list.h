@@ -12,6 +12,8 @@
 #include <QString>
 #include <QStyledItemDelegate>
 
+#include <functional>
+
 class QAbstractItemView;
 class QAbstractScrollArea;
 class QTreeView;
@@ -42,6 +44,15 @@ private:
 	QTreeView *m_view;
 	QList<int> m_columns;
 };
+
+// A click and a double click on a row that was remade between press and
+// release, or between the two clicks. Qt goes by the model's index, which
+// goes with a refill, and then says nothing: on a phone reading ten thousand
+// tunes no folder opened. The row is known by what `name` says of it, the
+// text of its first column unless told, and the view's own clicked() and
+// doubleClicked() are sent where Qt sent neither.
+void qtkit_click_by_name(QAbstractItemView *view,
+                         std::function<QString(const QModelIndex &)> name = {});
 
 // A reader's place, kept while what is shown is cleared and filled again:
 // where it was scrolled, and in an item view the rows chosen, the current

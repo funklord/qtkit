@@ -7,6 +7,7 @@
 #include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QLoggingCategory>
+#include <QMouseEvent>
 #include <QScrollBar>
 #include <QTableView>
 #include <QTimer>
@@ -131,6 +132,80 @@ private:
 	int m_below;
 };
 
+class name_clicker : public QObject {
+public:
+	name_clicker(QAbstractItemView *view, std::function<QString(const QModelIndex &)> name)
+	    : QObject(view), m_view(view), m_name(std::move(name))
+	{
+		view->viewport()->installEventFilter(this);
+		connect(view, &QAbstractItemView::clicked, this, [this] { m_clicked = true; });
+		connect(view, &QAbstractItemView::doubleClicked, this, [this] { m_doubled = true; });
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		const QEvent::Type type = event->type();
+		if (type != QEvent::MouseButtonPress && type != QEvent::MouseButtonDblClick &&
+		    type != QEvent::MouseButtonRelease)
+			return QObject::eventFilter(watched, event);
+		const QMouseEvent *mouse = static_cast<QMouseEvent *>(event);
+		const QPoint at = mouse->position().toPoint();
+		const QString under = mouse->button() == Qt::LeftButton && m_view->viewport()->rect().contains(at)
+		                          ? named(at)
+		                          : QString();
+		const bool same = !under.isEmpty() && under == m_pressed;
+		if (type == QEvent::MouseButtonRelease) {
+			m_clicked = false;
+			// The release after a double click is no click of its own.
+			if (same && !m_second)
+				after(at, under, &m_clicked, &QAbstractItemView::clicked, "click");
+			return false;
+		}
+		m_pressed = under;
+		m_second = type == QEvent::MouseButtonDblClick;
+		if (type == QEvent::MouseButtonDblClick) {
+			m_doubled = false;
+			if (same)
+				after(at, under, &m_doubled, &QAbstractItemView::doubleClicked, "double click");
+		}
+		return false;
+	}
+
+private:
+	QString named(const QPoint &at) const
+	{
+		const QModelIndex index = m_view->indexAt(at);
+		return !index.isValid() ? QString() : m_name ? m_name(index) : index.siblingAtColumn(0).data().toString();
+	}
+
+	// Once the view has had the event, and where it said nothing of it.
+	void after(const QPoint &at, const QString &name, const bool *told,
+	           void (QAbstractItemView::*tell)(const QModelIndex &), const char *what)
+	{
+		QTimer::singleShot(0, this, [this, at, name, told, tell, what] {
+			// Remade once more, perhaps, and another row there.
+			if (*told || named(at) != name)
+				return;
+			qCDebug(list_log, "the list was remade during a %s on \"%s\"; taken as the %s it is", what,
+			        qPrintable(name), what);
+			emit (m_view->*tell)(m_view->indexAt(at));
+		});
+	}
+
+	QAbstractItemView *m_view;
+	std::function<QString(const QModelIndex &)> m_name;
+	QString m_pressed;
+	bool m_second = false;
+	bool m_clicked = false;
+	bool m_doubled = false;
+};
+
+}
+
+void qtkit_click_by_name(QAbstractItemView *view, std::function<QString(const QModelIndex &)> name)
+{
+	new name_clicker(view, std::move(name));
 }
 
 void qtkit_fill_column(QAbstractItemView *view, int column)

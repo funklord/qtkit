@@ -57,6 +57,13 @@ menu a mouse has a button for, and works one control while another finger
 holds a second. A mouse is left as it was, so a computer with both has
 both.
 
+**A notice bar** says what happened, or asks, on the page itself rather
+than in a box over it, and fits a phone with three buttons. **A tab
+strip** keeps every tab's name whole and is dragged along where Qt cuts
+them short, and **a bottom bar** has a phone's sections where the thumb is.
+**A help button** makes the next press say what a control does, for a
+finger that has no tooltips.
+
 **Two fields**: one that offers the names there are to choose from and
 takes anything else typed, as typed; and one that grows line by line with
 what is written, for a message.
