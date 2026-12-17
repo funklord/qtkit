@@ -25,12 +25,15 @@ QTKIT_ROOT = $$PWD
 QT += widgets
 CONFIG += c++17
 INCLUDEPATH += $$QTKIT_ROOT/include
+# Back is handed to Qt on Android by its platform interface, which is private.
+android: QT += core-private gui-private
 contains(QT, dbus) {
 	DEFINES += QTKIT_HAVE_DBUS
 	HEADERS += $$QTKIT_ROOT/src/qtkit_portal_listener.h
 }
 
 SOURCES += \
+	$$QTKIT_ROOT/src/qtkit_back_key.cpp \
 	$$QTKIT_ROOT/src/qtkit_button.cpp \
 	$$QTKIT_ROOT/src/qtkit_desktop_notifier.cpp \
 	$$QTKIT_ROOT/src/qtkit_field.cpp \
@@ -48,6 +51,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_wrapping_label.cpp
 
 HEADERS += \
+	$$QTKIT_ROOT/include/qtkit/qtkit_back_key.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_button.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_desktop_notifier.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_field.h \

@@ -18,6 +18,7 @@ QMAKE_CXXFLAGS += -Wall -Wextra
 QMAKE_CXXFLAGS_RELEASE -= -O2
 QMAKE_CXXFLAGS_RELEASE += -Os
 SOURCES += \
+	back_checks.cpp \
 	check.cpp \
 	field_checks.cpp \
 	finger_checks.cpp \

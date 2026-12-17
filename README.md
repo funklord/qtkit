@@ -64,6 +64,10 @@ them short, and **a bottom bar** has a phone's sections where the thumb is.
 **A help button** makes the next press say what a control does, for a
 finger that has no tooltips.
 
+**A phone's Back** closes the menu or the dialog that is open, or goes one
+step back in the program, and leaves it only when there is nothing to go
+back from. Qt leaves it with the dialog still up.
+
 **Two fields**: one that offers the names there are to choose from and
 takes anything else typed, as typed; and one that grows line by line with
 what is written, for a message.

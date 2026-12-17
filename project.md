@@ -369,6 +369,32 @@ in the tree it came from, and the whole together has not been: the first
 consumer to take it on Android should look at a page dragged by a button,
 a combo box tapped, and a menu held for.
 
+## Back {#back}
+
+Status: settled 2026-12-17
+Decides: back-key
+
+`include/qtkit/qtkit_back_key.h`. bbq-predictor's `src/ui/back_key`,
+beerssh's and snurra's (`app/back_key`) grown from it, and netcfgd's
+`gui/src/phone/one_back`, all four read in full.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| A press that closed something taken whole | beerssh | its release found the window behind, and left the program |
+| A dialog cancelled, not closed | bbq-predictor, snurra | beerssh and netcfgd close it |
+| A swipe's finger that closed a menu has used its Back | bbq-predictor | netcfgd does not have it |
+| 1500 ms, and 400 where the finger is said to have lifted | beerssh | snurra drops the second, one swipe in seven |
+| The keys kept by a dialog tapped beside | all but netcfgd | beerssh's test of who has them, which lets a dialog's own child have them |
+| Two presses within a third of a second are one Back | netcfgd | beerssh and bbq-predictor know only a key repeat |
+| The program's step back, asked by a function | new | snurra's filter knew its own library |
+| The keyboard put away first | beerssh | Qt did, until Android gave the key to us |
+| Android's thread not waited on | all four | Qt waits, and froze where a drop-down was opening: netcfgd, 5 of 24 cold starts |
+
+**The Java class stays the program's**, named in the call: three trees have
+the same forty lines in their own package. The JNI half compiles with Qt
+6.12's Android kit without a warning (2026-12-17) and has been run in no
+program from here; the filter is the suite's.
+
 ## Fonts {#fonts}
 
 Status: settled 2026-12-17
@@ -527,13 +553,14 @@ each back:
 
 - **Android's bars over the window** (fuzzypickles `android_insets`,
   bbq-predictor `apply_safe_area`, netcfgd `ClearOfBars.java` with
-  `layout.cpp`) and **Back taken from Qt** (bbq-predictor `BackKey.java`,
-  netcfgd `one_back.cpp`). Both are half Java in the consumer's own
-  package (`se.vibes.netcfgd`), and qtkit has no Android build: taking
-  them means `qtkit.pri` adding Java to `ANDROID_PACKAGE_SOURCE_DIR` it
-  does not own, and a hull phone in qtkit's suite, since the faults show
-  only on a device (netcfgd's freeze: 5 of 24 cold starts). Worth doing
-  as its own piece of work, with the android-build skill, not in passing.
+  `layout.cpp`). Half Java in the consumer's own package, and its faults
+  show only on a device, so it wants an Android build and a hull phone in
+  qtkit's suite. Worth doing as its own piece of work, with the
+  android-build skill, not in passing.
+- **The Java of *Back*.** It could be qtkit's own class,
+  `se.vibes.qtkit`, once there is a way for `qtkit.pri` to add Java to a
+  consumer's `ANDROID_PACKAGE_SOURCE_DIR`, which it does not own. The same
+  question as the bars above, and to be settled with it.
 - **Popups under TalkBack** (fuzzypickles `in_window.h`; fuzznet
   `combo.h`, `menu_exec.h`, `press_again.h`). Every user it reaches uses
   a screen reader, so it matters most of these; but the copies answer

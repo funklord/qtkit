@@ -5,6 +5,7 @@
 // the files it writes -- in a directory of its own, so the machine's real
 // desktop never answers.
 
+#include "back_checks.h"
 #include "check.h"
 #include "field_checks.h"
 #include "finger_checks.h"
@@ -653,6 +654,7 @@ int main(int argc, char **argv)
 	test_field();
 	test_finger();
 	test_page();
+	test_back(application);
 	std::printf("%d check(s), %d failure(s)\n", checks_made(), checks_failed());
 	return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
 }
