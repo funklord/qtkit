@@ -49,6 +49,10 @@ shows rather than its largest, a label cut with an ellipsis that still
 knows its whole text, and a form that puts its labels over its fields in a
 narrow window.
 
+**Two fields**: one that offers the names there are to choose from and
+takes anything else typed, as typed; and one that grows line by line with
+what is written, for a message.
+
 **Its flow layout** puts a row of buttons on as many lines as the window
 needs. A plain horizontal row can only squeeze its buttons until their
 labels are cut, and keeps any dialog holding it at least as wide as all of

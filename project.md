@@ -296,6 +296,27 @@ refused with a warning nobody reads. hydra, diskcfgd, netcfgd, hull and
 fuzznet still scale points blindly in ten places. fuzzypickles' fixed font
 at the text's size comes with it, as `systemFont` has a size of its own.
 
+## Fields {#fields}
+
+Status: settled 2026-12-17
+Decides: fields
+
+`include/qtkit/qtkit_field.h`, each from one copy.
+
+- **A value chosen or typed** (netcfgd `gui/src/choice_edit.h`; the holder,
+  2026-12-13: text fields where there should be drop-down lists). New: the
+  names can be offered anew with what is typed staying, and completion is a
+  list rather than in the line, where `eth` typed was read as `eth0`
+  (measured: the suite shows Qt's own doing it). netcfgd's list of
+  countries is about regulatory domains and stays there.
+- **A line that grows with its text** (fuzznet `gui/line_box.h`). New:
+  signals in place of functions; what goes past the most allowed is cut
+  from what was just put in, not from the end of what was there; the rows
+  and the font can change.
+
+Their text goes by `text()` and `setText()`, `QLineEdit`'s names and not
+ours, so that a form changes the type and nothing else.
+
 ## The flow layout {#flow-layout}
 
 Status: settled 2026-11-20

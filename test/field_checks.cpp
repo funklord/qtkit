@@ -1,0 +1,132 @@
+#include "field_checks.h"
+
+#include "check.h"
+#include "qtkit/qtkit_field.h"
+
+#include <QAbstractItemView>
+#include <QApplication>
+#include <QCompleter>
+#include <QImage>
+#include <QKeyEvent>
+#include <QLineEdit>
+#include <QMimeData>
+#include <QVBoxLayout>
+
+#include <cstdio>
+
+namespace {
+
+void key(QWidget *to, int code, const QString &text = QString(), Qt::KeyboardModifiers with = Qt::NoModifier)
+{
+	QKeyEvent press(QEvent::KeyPress, code, with, text);
+	QApplication::sendEvent(to, &press);
+	QKeyEvent release(QEvent::KeyRelease, code, with, text);
+	QApplication::sendEvent(to, &release);
+}
+
+void type(QWidget *to, const QString &text)
+{
+	for (const QChar c : text)
+		key(to, c.toUpper().unicode(), c);
+}
+
+void test_choice()
+{
+	const QStringList names{ QStringLiteral("eth0"), QStringLiteral("wlan0") };
+	QComboBox own;
+	own.setEditable(true);
+	own.addItems(names);
+	own.setEditText(QString());
+	own.show();
+	own.activateWindow();
+	own.lineEdit()->setFocus();
+	QApplication::processEvents();
+	type(own.lineEdit(), QStringLiteral("eth"));
+	std::printf("note: \"eth\" typed in Qt's own is \"%s\"\n", qPrintable(own.currentText()));
+	check(own.currentText() == QLatin1String("eth0"), "Qt's own writes the rest of a name by itself");
+
+	qtkit_choice_edit choice(names);
+	choice.show();
+	choice.activateWindow();
+	choice.lineEdit()->setFocus();
+	QApplication::processEvents();
+	check(choice.text().isEmpty() && choice.count() == 3, "nothing chosen at first, a blank among them");
+	type(choice.lineEdit(), QStringLiteral("eth"));
+	check(choice.text() == QLatin1String("eth"), "what is typed is the value");
+	choice.completer()->popup()->hide();
+	key(choice.lineEdit(), Qt::Key_Return);
+	check(choice.count() == 3, "and is not added to the list");
+	choice.setCurrentIndex(2);
+	check(choice.text() == QLatin1String("wlan0"), "a name chosen is the value");
+	choice.setText(QStringLiteral("eth*"));
+	choice.set_choices({ QStringLiteral("eth1") });
+	check(choice.text() == QLatin1String("eth*") && choice.count() == 2,
+	      "new names leave what is typed");
+}
+
+void test_line()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	qtkit_line_box *box = new qtkit_line_box;
+	column.addWidget(box);
+	column.addStretch();
+	window.resize(300, 500);
+	window.show();
+	box->setFocus();
+	QApplication::processEvents();
+	int sent = 0, edited = 0;
+	QObject::connect(box, &qtkit_line_box::sent, [&] { ++sent; });
+	QObject::connect(box, &qtkit_line_box::edited, [&] { ++edited; });
+
+	const int one = box->height();
+	const int line = box->fontMetrics().lineSpacing();
+	QLineEdit plain;
+	check(one < plain.sizeHint().height() + line, "one line is a line's height");
+	type(box, QStringLiteral("ab"));
+	check(edited == 2 && box->text() == QLatin1String("ab"), "each key is a person's change");
+	key(box, Qt::Key_Return, QStringLiteral("\r"));
+	check(sent == 1 && box->text() == QLatin1String("ab"), "Return sends, and writes nothing");
+	key(box, Qt::Key_Return, QStringLiteral("\r"), Qt::ShiftModifier);
+	QApplication::processEvents();
+	check(sent == 1 && box->height() == one + line, "Shift+Return is a new line, and the box grows");
+	edited = 0;
+	box->setText(QStringLiteral("a long line of words ").repeated(40));
+	QApplication::processEvents();
+	check(edited == 0, "what is set is not a person's");
+	check(box->height() == one + 4 * line && box->verticalScrollBarPolicy() == Qt::ScrollBarAsNeeded,
+	      "wrapped words count, to five lines and scrolling past them");
+	box->setText(QString());
+	QApplication::processEvents();
+	check(box->height() == one, "and back to one");
+
+	box->setMaxLength(5);
+	box->setText(QStringLiteral("12345"));
+	QTextCursor cursor = box->textCursor();
+	cursor.setPosition(2);
+	box->setTextCursor(cursor);
+	type(box, QStringLiteral("x"));
+	check(box->text() == QLatin1String("12345") && box->textCursor().position() == 2,
+	      "past the most a key is not taken, and what was there stays");
+
+	struct open_box : qtkit_line_box {
+		using qtkit_line_box::canInsertFromMimeData;
+		using qtkit_line_box::insertFromMimeData;
+	} takes;
+	QMimeData picture;
+	picture.setImageData(QImage(2, 2, QImage::Format_RGB32));
+	check(!takes.canInsertFromMimeData(&picture), "a picture is refused where nobody wants it");
+	int pictures = 0;
+	takes.on_other([&](const QMimeData *what) { return what->hasImage() && ++pictures; });
+	takes.insertFromMimeData(&picture);
+	check(takes.canInsertFromMimeData(&picture) && pictures == 1 && takes.text().isEmpty(),
+	      "and handed on where somebody does");
+}
+
+}
+
+void test_field()
+{
+	test_choice();
+	test_line();
+}

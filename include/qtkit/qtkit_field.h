@@ -1,0 +1,89 @@
+// qtkit_field.h -- two fields to type in: one that offers what there is to
+// choose from, and one that grows with what is written (project.md,
+// *Fields*). Their text goes by the names QLineEdit gives it, so a form
+// changes the type and nothing else.
+
+#ifndef QTKIT_FIELD_H
+#define QTKIT_FIELD_H
+
+#include <QComboBox>
+#include <QPlainTextEdit>
+#include <QString>
+#include <QStringList>
+
+#include <functional>
+
+class QMimeData;
+
+// A value typed, or chosen from the names there are -- an interface, a
+// stored secret -- where a bare line asks for their spelling to be known.
+// Anything else typed stands: a pattern, a name not made yet.
+class qtkit_choice_edit : public QComboBox {
+	Q_OBJECT
+
+public:
+	explicit qtkit_choice_edit(const QStringList &choices = {}, QWidget *parent = nullptr);
+
+	// The names offered, what is typed staying.
+	void set_choices(const QStringList &choices);
+
+	QString text() const { return currentText(); }
+	void setText(const QString &text) { setEditText(text); }
+	void setPlaceholderText(const QString &text);
+};
+
+// Words over as many lines as they take, up to `rows`, and scrolling past
+// that. Return sends and Shift+Return is a new line, as messengers have it;
+// a phone's keyboard gets a Send key. What is pasted keeps its lines.
+class qtkit_line_box : public QPlainTextEdit {
+	Q_OBJECT
+
+public:
+	explicit qtkit_line_box(QWidget *parent = nullptr);
+
+	QString text() const { return toPlainText(); }
+	// The cursor at its end, and no edited().
+	void setText(const QString &text);
+	// What goes past it is not taken, wherever it is typed or pasted.
+	void setMaxLength(int most);
+	// The most lines shown before it scrolls: five unless told.
+	void set_rows(int rows);
+
+	// Something pasted or dropped that may be no words, a picture or a file:
+	// true from `takes` where it was taken.
+	void on_other(std::function<bool(const QMimeData *)> takes) { m_other = std::move(takes); }
+
+	QSize sizeHint() const override;
+	QSize minimumSizeHint() const override;
+
+signals:
+	// Return, or a phone's Send.
+	void sent();
+	// A person's change, and not setText()'s.
+	void edited();
+
+protected:
+	void keyPressEvent(QKeyEvent *event) override;
+	bool canInsertFromMimeData(const QMimeData *what) const override;
+	void insertFromMimeData(const QMimeData *what) override;
+	void resizeEvent(QResizeEvent *event) override;
+	void changeEvent(QEvent *event) override;
+
+private:
+	// The lines the words take as they wrap now, counted to one past the
+	// most shown.
+	int lines() const;
+	int tall() const;
+	void grow();
+	void changed();
+
+	std::function<bool(const QMimeData *)> m_other;
+	int m_most = 0;
+	int m_rows = 5;
+	int m_tall = 0;
+	// The last change's end, to cut what went past the most from.
+	int m_added_to = 0;
+	bool m_setting = false;
+};
+
+#endif

@@ -1,0 +1,178 @@
+// qtkit_field.cpp -- see include/qtkit/qtkit_field.h.
+
+#include "qtkit/qtkit_field.h"
+
+#include <QCompleter>
+#include <QKeyEvent>
+#include <QLineEdit>
+#include <QLoggingCategory>
+#include <QMimeData>
+#include <QScrollBar>
+#include <QSignalBlocker>
+#include <QTextBlock>
+#include <QTextDocument>
+#include <QTextLayout>
+
+namespace {
+
+Q_LOGGING_CATEGORY(field_log, "qtkit.field", QtInfoMsg)
+
+}
+
+qtkit_choice_edit::qtkit_choice_edit(const QStringList &choices, QWidget *parent) : QComboBox(parent)
+{
+	setEditable(true);
+	// What is typed is the value, and not one more to offer.
+	setInsertPolicy(QComboBox::NoInsert);
+	// Offered in a list. Qt's own completes in the line: "eth" typed was
+	// "eth0" by the time it was read.
+	completer()->setCompletionMode(QCompleter::PopupCompletion);
+	set_choices(choices);
+}
+
+void qtkit_choice_edit::set_choices(const QStringList &choices)
+{
+	const QString typed = currentText();
+	const QSignalBlocker quiet(this);
+	clear();
+	// A blank first, for a value that may be none.
+	addItem(QString());
+	addItems(choices);
+	setCurrentIndex(qMax(0, findText(typed, Qt::MatchExactly | Qt::MatchCaseSensitive)));
+	setEditText(typed);
+}
+
+void qtkit_choice_edit::setPlaceholderText(const QString &text)
+{
+	lineEdit()->setPlaceholderText(text);
+}
+
+qtkit_line_box::qtkit_line_box(QWidget *parent) : QPlainTextEdit(parent)
+{
+	setTabChangesFocus(true);
+	setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+	// A phone gives a field of several lines a Return, and no Send.
+	setInputMethodHints(inputMethodHints() & ~Qt::ImhMultiLine);
+	connect(document(), &QTextDocument::contentsChange, this,
+	        [this](int at, int, int added) { m_added_to = at + added; });
+	connect(this, &QPlainTextEdit::textChanged, this, &qtkit_line_box::changed);
+	m_tall = tall();
+}
+
+void qtkit_line_box::setText(const QString &text)
+{
+	m_setting = true;
+	setPlainText(text);
+	moveCursor(QTextCursor::End);
+	m_setting = false;
+}
+
+void qtkit_line_box::setMaxLength(int most)
+{
+	m_most = most;
+	m_added_to = document()->characterCount() - 1;
+	m_setting = true;
+	changed();
+	m_setting = false;
+}
+
+void qtkit_line_box::set_rows(int rows)
+{
+	m_rows = qMax(1, rows);
+	grow();
+}
+
+QSize qtkit_line_box::sizeHint() const
+{
+	return QSize(QPlainTextEdit::sizeHint().width(), tall());
+}
+
+QSize qtkit_line_box::minimumSizeHint() const
+{
+	return QSize(fontMetrics().averageCharWidth() * 8, tall());
+}
+
+void qtkit_line_box::keyPressEvent(QKeyEvent *event)
+{
+	const bool enter = event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter;
+	if (enter && !(event->modifiers() & Qt::ShiftModifier)) {
+		event->accept();
+		emit sent();
+		return;
+	}
+	QPlainTextEdit::keyPressEvent(event);
+}
+
+bool qtkit_line_box::canInsertFromMimeData(const QMimeData *what) const
+{
+	return (m_other && (what->hasImage() || what->hasUrls())) ||
+	       QPlainTextEdit::canInsertFromMimeData(what);
+}
+
+void qtkit_line_box::insertFromMimeData(const QMimeData *what)
+{
+	if (!m_other || !m_other(what))
+		QPlainTextEdit::insertFromMimeData(what);
+}
+
+void qtkit_line_box::resizeEvent(QResizeEvent *event)
+{
+	QPlainTextEdit::resizeEvent(event);
+	grow();
+}
+
+void qtkit_line_box::changeEvent(QEvent *event)
+{
+	QPlainTextEdit::changeEvent(event);
+	if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
+		grow();
+}
+
+int qtkit_line_box::lines() const
+{
+	int lines = 0;
+	for (QTextBlock block = document()->begin(); block.isValid() && lines <= m_rows; block = block.next())
+		lines += qMax(1, block.layout() ? block.layout()->lineCount() : 1);
+	return qMax(1, lines);
+}
+
+int qtkit_line_box::tall() const
+{
+	return qMin(lines(), m_rows) * fontMetrics().lineSpacing() + 2 * int(document()->documentMargin()) +
+	       2 * frameWidth() + 2;
+}
+
+void qtkit_line_box::grow()
+{
+	setVerticalScrollBarPolicy(lines() > m_rows ? Qt::ScrollBarAsNeeded : Qt::ScrollBarAlwaysOff);
+	const int now = tall();
+	if (now == m_tall)
+		return;
+	m_tall = now;
+	updateGeometry();
+}
+
+void qtkit_line_box::changed()
+{
+	const int over = document()->characterCount() - 1 - m_most;
+	if (m_most > 0 && over > 0) {
+		// Off the end of what was just put in, as QLineEdit refuses it,
+		// rather than off the end of the text, which was there first.
+		const int to = qBound(over, m_added_to, document()->characterCount() - 1);
+		int from = to - over;
+		// Not half of a character outside the 16-bit ones.
+		if (from > 0 && document()->characterAt(from).isLowSurrogate())
+			--from;
+		const QSignalBlocker quiet(this);
+		QTextCursor cut(document());
+		cut.setPosition(from);
+		cut.setPosition(to, QTextCursor::KeepAnchor);
+		cut.removeSelectedText();
+		qCDebug(field_log, "%d characters past the most of %d not taken", over, m_most);
+	}
+	grow();
+	if (!m_setting)
+		emit edited();
+}
