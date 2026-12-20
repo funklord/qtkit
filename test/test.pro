@@ -28,6 +28,7 @@ SOURCES += \
 	field_checks.cpp \
 	finger_checks.cpp \
 	fit_checks.cpp \
+	instance_checks.cpp \
 	label_checks.cpp \
 	list_checks.cpp \
 	main.cpp \

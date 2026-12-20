@@ -10,6 +10,7 @@
 #include "field_checks.h"
 #include "finger_checks.h"
 #include "fit_checks.h"
+#include "instance_checks.h"
 #include "label_checks.h"
 #include "list_checks.h"
 #include "page_checks.h"
@@ -658,6 +659,7 @@ int main(int argc, char **argv)
 	test_page();
 	test_back(application);
 	test_sheet(application);
+	test_instance();
 	test_plain(application);
 	std::printf("%d check(s), %d failure(s)\n", checks_made(), checks_failed());
 	return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;

@@ -438,6 +438,8 @@ fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
 | Part | Taken from | Why, and what the others did |
 |---|---|---|
 | A sheet in the window lists the menu, the combo box, the message | fuzzypickles | fuzznet's two are hooks for a host to do that with, and need one to |
+| Clear of what the window's margins and its safe area both keep | new | beerssh saw the last row under the gesture bar, which took the tap (2026-12-18): a `QMainWindow`'s layout has no margins to see, and Qt keeps no `QFrame` within the safe area. The row went to 2359 where the bar began at 2337, on an emulator; `make test-phone`, `sheet-bars` |
+| The way back named "Menu" where the menu has no title | beerssh | a context menu mostly has none, and TalkBack read the mark alone |
 | A row chosen by a screen reader | fuzznet | its double tap only selects, so a list acting on a click could be read and not chosen from |
 | One sheet at a time, but over the overlay it came from | fuzzypickles | a picker's own list closed the picker |
 | Closed by a whole tap outside, not its press | fuzzypickles | Back's gesture begins as one |
@@ -445,8 +447,6 @@ fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
 | Back closes it | new | fuzzypickles' window asks for the open one itself; `qtkit_back_key` does here |
 | Rows 48 px for a finger by themselves | new | fuzzypickles' come of its touch style |
 | A label's Copy by it | new | `Qt::ActionsContextMenu` always makes a window |
-| Clear of what the window's margins and its safe area both keep | new | beerssh saw the last row under the gesture bar, which took the tap (2026-12-18): a `QMainWindow`'s layout has no margins to see, and Qt keeps no `QFrame` within the safe area. The row went to 2359 where the bar began at 2337, on an emulator; `make test-phone`, `sheet-bars` |
-| The way back named "Menu" where the menu has no title | beerssh | a context menu mostly has none, and TalkBack read the mark alone |
 | With a sheet open, the window has no other child for a screen reader | snurra's `in_window`, 2026-12-17 | Qt finds what a finger explores by the first child that has the place, and the sheet is the last: a row touched read out the list behind it, and a double tap worked that. snurra's is for a window that is a plain `QWidget`; here a `QMainWindow` and a `QDialog` too |
 | The row a double tap turned on, and it alone left selected | new, for snurra's report | the first selected was taken, so in a list of which many can be selected nothing came of the second row on |
 | On a desktop a message is a `QMessageBox` | new | fuzzypickles' is a sheet there too |
@@ -601,6 +601,31 @@ in pixels, as Android's is, answers -1 in points, and scaling that is
 refused with a warning nobody reads. hydra, diskcfgd, netcfgd and hull
 still scale points alone in places. fuzzypickles' fixed font
 at the text's size comes with it, as `systemFont` has a size of its own.
+
+## One copy of a program {#single-instance}
+
+Status: settled 2026-12-20
+Decides: single-instance
+
+`include/qtkit/qtkit_single_instance.h`. Written five times: netcfgd's
+`gui/src/one_window`, diskcfgd's and hydra's `src/single_instance`, qtview's
+`app/remote` and dirigent's `src/gui/main.cpp`, all read in full.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| An abstract socket | netcfgd | taken in one step and given back by the kernel. A socket's file has to be told from one left behind: qtview and dirigent look, then remove it and listen, and two started together can each remove the other's (hydra measured it) |
+| For this user on this display | netcfgd | diskcfgd has one for a user, so a second desktop's launch raised the window on the first |
+| Whose the other is, asked of the kernel | netcfgd, diskcfgd | an abstract name is anybody's to take |
+| Words handed over, files or addresses | hydra, qtview | the others say "show" and nothing more |
+| What came before there was a window kept for it | hydra, netcfgd | one that comes at a login, before the window is made |
+| Looked for and not asked, at a login | netcfgd, dirigent | |
+| No wait on a copy that hangs past two seconds | new | connecting to one waits for good once its queue is full, in netcfgd's and diskcfgd's: every later launch hung |
+| Claimed after all where the other ended meanwhile | new | netcfgd's and diskcfgd's went on without the name, and the next launch made two |
+| The window raised as large as it was | netcfgd, diskcfgd | dirigent's `showNormal()` makes a maximised one small |
+
+**hydra keeps its own**: what it guards is a directory that two writers
+ruin, and for that a lock in the directory is right. **qtview's remote
+control** keeps its socket too: its commands are its own.
 
 ## Fields {#fields}
 
@@ -769,6 +794,10 @@ Reported by the trees since 2026-12-11. What holds each back:
   2026-12-17): drawn with its words over it, since several styles cut them at
   a row's height, and busy where nothing is known yet. One copy, and no other
   program has such a list; taken when a second wants it.
+- **A tray icon is not a piece** (2026-12-20): hydra, netcfgd, diskcfgd and
+  dirigent each have one, read in full, and what they share is
+  `QSystemTrayIcon`. The menu and the state drawn are each program's own.
+
 - **Colour emoji in ordinary text**: fuzznet measured the application
   font form (`{QFontInfo(app.font()).family(), "Noto Color Emoji"}`) and
   beerssh wrote a per-cell face finder for its terminal. Two halves of
