@@ -4,10 +4,13 @@
 #include "qtkit/qtkit_list.h"
 
 #include <QApplication>
+#include <QClipboard>
+#include <QContextMenuEvent>
 #include <QHeaderView>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QListWidget>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
 #include <QScrollBar>
@@ -275,10 +278,101 @@ void test_keys()
 	}
 }
 
+void ask_menu(QWidget *on, const QPoint &at)
+{
+	QContextMenuEvent event(QContextMenuEvent::Mouse, at, on->mapToGlobal(at));
+	QApplication::sendEvent(on, &event);
+	QApplication::processEvents();
+}
+
+class tree_with_menu : public QTreeWidget {
+public:
+	int asked = 0;
+
+protected:
+	void contextMenuEvent(QContextMenuEvent *event) override
+	{
+		++asked;
+		event->accept();
+	}
+};
+
+void test_copying()
+{
+	QTreeWidget tree;
+	tree.setColumnCount(3);
+	tree.setSelectionMode(QAbstractItemView::ExtendedSelection);
+	for (const char *branch : { "a", "b" }) {
+		QTreeWidgetItem *top = new QTreeWidgetItem(&tree, { QLatin1String(branch), "1", "x" });
+		new QTreeWidgetItem(top, { QLatin1String(branch) + QStringLiteral(" in"), "2", "y" });
+	}
+	tree.expandAll();
+	tree.show();
+	tree.topLevelItem(1)->child(0)->setSelected(true);
+	tree.topLevelItem(0)->child(0)->setSelected(true);
+	tree.topLevelItem(1)->setSelected(true);
+	QClipboard *board = QApplication::clipboard();
+	board->setText(QStringLiteral("before"));
+	QTest::keyClick(&tree, Qt::Key_C, Qt::ControlModifier);
+	const bool one_cell = board->text() != QLatin1String("a in\t2\ty\nb\t1\tx\nb in\t2\ty");
+	check(one_cell, "Qt's Ctrl+C leaves rows behind");
+
+	qtkit_copy_from_lists(*qApp);
+	QTest::keyClick(&tree, Qt::Key_C, Qt::ControlModifier);
+	check(board->text() == QLatin1String("a in\t2\ty\nb\t1\tx\nb in\t2\ty"),
+	      "with the call every chosen row is copied, in order, each under its branch");
+	tree.header()->moveSection(2, 0);
+	tree.setColumnHidden(1, true);
+	check(qtkit_chosen_text(&tree).startsWith(QLatin1String("y\ta in\n")), "the columns as they are shown");
+	tree.header()->moveSection(0, 2);
+	tree.setColumnHidden(1, false);
+
+	ask_menu(tree.viewport(), tree.visualItemRect(tree.topLevelItem(0)->child(0)).center());
+	QMenu *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+	check(menu && menu->actions().size() == 1, "a right click offers it");
+	board->clear();
+	if (menu) {
+		menu->actions().constFirst()->trigger();
+		menu->close();
+	}
+	check(board->text().count(QLatin1Char('\n')) == 2, "and does it");
+	tree.clearSelection();
+	tree.setSelectionMode(QAbstractItemView::NoSelection);
+	ask_menu(tree.viewport(), tree.visualItemRect(tree.topLevelItem(1)).center());
+	menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+	if (menu) {
+		menu->actions().constFirst()->trigger();
+		menu->close();
+	}
+	check(board->text() == QLatin1String("b\t1\tx"), "where nothing can be chosen, the row pointed at");
+
+	tree_with_menu own;
+	own.addTopLevelItem(new QTreeWidgetItem(QStringList{ "row" }));
+	own.show();
+	ask_menu(own.viewport(), own.visualItemRect(own.topLevelItem(0)).center());
+	check(own.asked == 1 && !QApplication::activePopupWidget(), "a list with a menu by its own handler keeps it");
+	QTreeWidget signalled;
+	signalled.addTopLevelItem(new QTreeWidgetItem(QStringList{ "row" }));
+	signalled.setContextMenuPolicy(Qt::CustomContextMenu);
+	int asked = 0;
+	QObject::connect(&signalled, &QWidget::customContextMenuRequested, [&] { ++asked; });
+	signalled.show();
+	ask_menu(signalled.viewport(), signalled.visualItemRect(signalled.topLevelItem(0)).center());
+	check(asked == 1 && !QApplication::activePopupWidget(), "and one by its signal");
+
+	QTableWidget table(2, 2);
+	for (int cell = 0; cell < 4; ++cell)
+		table.setItem(cell / 2, cell % 2, new QTableWidgetItem(QString::number(cell)));
+	table.verticalHeader()->moveSection(1, 0);
+	table.selectAll();
+	check(qtkit_chosen_text(&table) == QLatin1String("2\t3\n0\t1"), "a table's rows as they were dragged");
+}
+
 }
 
 void test_list()
 {
+	test_copying();
 	test_keys();
 	test_clicks();
 	test_filling();

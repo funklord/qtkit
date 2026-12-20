@@ -2,13 +2,19 @@
 
 #include "qtkit/qtkit_list.h"
 
+#include "qtkit/qtkit_sheet.h"
+
 #include <QAbstractItemView>
+#include <QApplication>
+#include <QClipboard>
+#include <QContextMenuEvent>
 #include <QCoreApplication>
 #include <QEvent>
 #include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QKeyEvent>
 #include <QLoggingCategory>
+#include <QMenu>
 #include <QMouseEvent>
 #include <QScrollBar>
 #include <QSignalBlocker>
@@ -439,4 +445,121 @@ void qtkit_keep_place::restore()
 	}
 	m_view->verticalScrollBar()->setValue(m_down);
 	m_view->horizontalScrollBar()->setValue(m_across);
+}
+
+namespace {
+
+// Where a row stands among those shown: its place under its parent, and
+// before that its parent's. By the row alone the first under one branch and
+// the first under another were one line.
+QList<int> standing(QModelIndex index)
+{
+	QList<int> at;
+	for (; index.isValid(); index = index.parent())
+		at.prepend(index.row());
+	return at;
+}
+
+const QHeaderView *columns_of(const QAbstractItemView *view)
+{
+	if (const QTreeView *tree = qobject_cast<const QTreeView *>(view))
+		return tree->header();
+	if (const QTableView *table = qobject_cast<const QTableView *>(view))
+		return table->horizontalHeader();
+	return nullptr;
+}
+
+QString text_of(const QAbstractItemView *view, const QModelIndexList &cells)
+{
+	const QHeaderView *columns = columns_of(view);
+	const QTableView *table = qobject_cast<const QTableView *>(view);
+	QMap<QList<int>, QMap<int, QString>> rows;
+	for (const QModelIndex &cell : cells) {
+		if (columns && columns->isSectionHidden(cell.column()))
+			continue;
+		QList<int> row = standing(cell);
+		// A table's rows can be dragged into another order.
+		if (table)
+			row.last() = table->verticalHeader()->visualIndex(cell.row());
+		rows[row][columns ? columns->visualIndex(cell.column()) : cell.column()] =
+		    cell.data(Qt::DisplayRole).toString();
+	}
+	QStringList lines;
+	for (const QMap<int, QString> &row : std::as_const(rows))
+		lines << QStringList(row.values()).join(QLatin1Char('\t'));
+	return lines.join(QLatin1Char('\n'));
+}
+
+class list_copier : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::KeyPress) {
+			QAbstractItemView *view = qobject_cast<QAbstractItemView *>(watched);
+			return view && static_cast<QKeyEvent *>(event)->matches(QKeySequence::Copy) &&
+			       copy(qtkit_chosen_text(view));
+		}
+		return event->type() == QEvent::ContextMenu && !m_asking && watched->isWidgetType() &&
+		       offer(static_cast<QWidget *>(watched), static_cast<QContextMenuEvent *>(event));
+	}
+
+private:
+	static bool copy(const QString &text)
+	{
+		if (text.isEmpty())
+			return false;
+		QGuiApplication::clipboard()->setText(text);
+		return true;
+	}
+
+	bool offer(QWidget *on, QContextMenuEvent *event)
+	{
+		QPointer<QAbstractItemView> view = qobject_cast<QAbstractItemView *>(on->parentWidget());
+		if (!view || view->viewport() != on)
+			return false;
+		const QModelIndex under = view->indexAt(event->pos());
+		// Everybody who may have a menu for it is asked first, the view and
+		// what it stands in: a view that has one by its own event handler
+		// says nowhere that it has.
+		m_asking = true;
+		QCoreApplication::sendEvent(on, event);
+		m_asking = false;
+		if (event->isAccepted() || !view)
+			return true;
+		QString text = qtkit_chosen_text(view);
+		// A view of which nothing can be chosen has rows to copy all the same.
+		if (text.isEmpty() && under.isValid()) {
+			QModelIndexList row;
+			for (int column = 0; column < under.model()->columnCount(under.parent()); ++column)
+				row << under.siblingAtColumn(column);
+			text = text_of(view, row);
+		}
+		if (text.isEmpty())
+			return true;
+		QMenu *menu = new QMenu(view);
+		menu->setAttribute(Qt::WA_DeleteOnClose);
+		QAction *action = menu->addAction(QCoreApplication::translate("qtkit_list", "&Copy"));
+		action->setShortcut(QKeySequence::Copy);
+		connect(action, &QAction::triggered, this, [text] { copy(text); });
+		qtkit_popup_menu(menu, view, event->globalPos());
+		event->accept();
+		return true;
+	}
+
+	bool m_asking = false;
+};
+
+}
+
+void qtkit_copy_from_lists(QApplication &application)
+{
+	application.installEventFilter(new list_copier(&application));
+}
+
+QString qtkit_chosen_text(const QAbstractItemView *view)
+{
+	return view && view->selectionModel() ? text_of(view, view->selectionModel()->selectedIndexes()) : QString();
 }

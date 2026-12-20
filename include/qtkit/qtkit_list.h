@@ -16,6 +16,7 @@
 
 class QAbstractItemView;
 class QAbstractScrollArea;
+class QApplication;
 class QPoint;
 class QTreeView;
 
@@ -64,6 +65,15 @@ void qtkit_click_by_name(QAbstractItemView *view,
 // as the list gets the keyboard.
 void qtkit_open_by_keys(QAbstractItemView *view, std::function<void(const QModelIndex &)> open,
                         std::function<void(const QModelIndex &, const QPoint &)> menu = {});
+
+// Ctrl+C in any list, tree or table of the program copies what is chosen, a
+// row to a line and its cells by tabs, as a spreadsheet takes them, where Qt
+// copies the current cell alone. And a right click, or a finger held, offers
+// Copy where nothing else has a menu for it. Called once, in main().
+void qtkit_copy_from_lists(QApplication &application);
+
+// What that copies: the rows and the columns in the order they are shown.
+QString qtkit_chosen_text(const QAbstractItemView *view);
 
 // A reader's place, kept while what is shown is cleared and filled again:
 // where it was scrolled, and in an item view the rows chosen, the current

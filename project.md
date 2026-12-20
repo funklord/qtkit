@@ -308,6 +308,15 @@ tap too where the desktop opens by one click, and no row is marked until
 something has gone to it. New: any view and not a `QListWidget` alone, and a
 row that is off is not opened.
 
+**Copied from** (`qtkit_copy_from_lists`, netcfgd `gui/src/item_copy`; the
+holder, 2026-12-13: "many fields can be selected but not modified or
+copied"): Qt's Ctrl+C copies the current cell alone, and nothing offers more.
+One call for every view there is or will be, netcfgd's way. New: rows of a
+tree go by their branch, where the first of two branches became one line;
+columns and dragged rows go as they are shown, hidden ones not at all; a view
+with a menu by its own event handler keeps it, which nothing else tells of;
+and where nothing can be chosen the row pointed at is copied.
+
 fuzznet's `fzn_keep_answer`, which keeps the answer on a view's status line
 across a refresh, knows how its views talk and stays there.
 
