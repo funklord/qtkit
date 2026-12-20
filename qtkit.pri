@@ -43,10 +43,12 @@ contains(QT, dbus) {
 }
 
 SOURCES += \
+	$$QTKIT_ROOT/src/qtkit_awake.cpp \
 	$$QTKIT_ROOT/src/qtkit_back_key.cpp \
 	$$QTKIT_ROOT/src/qtkit_button.cpp \
 	$$QTKIT_ROOT/src/qtkit_desktop_notifier.cpp \
 	$$QTKIT_ROOT/src/qtkit_field.cpp \
+	$$QTKIT_ROOT/src/qtkit_find_bar.cpp \
 	$$QTKIT_ROOT/src/qtkit_finger.cpp \
 	$$QTKIT_ROOT/src/qtkit_fit.cpp \
 	$$QTKIT_ROOT/src/qtkit_flow_layout.cpp \
@@ -59,6 +61,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_plain.cpp \
 	$$QTKIT_ROOT/src/qtkit_sheet.cpp \
 	$$QTKIT_ROOT/src/qtkit_single_instance.cpp \
+	$$QTKIT_ROOT/src/qtkit_stop_signals.cpp \
 	$$QTKIT_ROOT/src/qtkit_style.cpp \
 	$$QTKIT_ROOT/src/qtkit_surface_guard.cpp \
 	$$QTKIT_ROOT/src/qtkit_theme.cpp \
@@ -67,10 +70,12 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_wrapping_label.cpp
 
 HEADERS += \
+	$$QTKIT_ROOT/include/qtkit/qtkit_awake.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_back_key.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_button.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_desktop_notifier.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_field.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_find_bar.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_finger.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_fit.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_flow_layout.h \
@@ -83,6 +88,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_plain.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_sheet.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_single_instance.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_stop_signals.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_style.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_surface_guard.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_theme.h \

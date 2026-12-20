@@ -2,11 +2,13 @@
 
 #include "check.h"
 #include "qtkit/qtkit_button.h"
+#include "qtkit/qtkit_find_bar.h"
 #include "qtkit/qtkit_navigation.h"
 #include "qtkit/qtkit_notice.h"
 #include "qtkit/qtkit_style.h"
 
 #include <QApplication>
+#include <QLineEdit>
 #include <QHelpEvent>
 #include <QImage>
 #include <QLabel>
@@ -125,6 +127,57 @@ void test_notice()
 	(void)QTest::qWaitFor(under, 3000);
 	check(one_line && under() && bar->width() < text->sizeHint().width() + dismiss->width() && bar->width() >= least,
 	      "which one word does not keep wide");
+}
+
+void test_find()
+{
+	QWidget host;
+	QVBoxLayout column(&host);
+	qtkit_find_bar bar;
+	column.addWidget(&bar);
+	host.resize(320, 100);
+	host.show();
+	host.activateWindow();
+	QStringList said;
+	int closed = 0;
+	QObject::connect(&bar, &qtkit_find_bar::search, [&](const QString &text, bool forward, bool anew) {
+		said << text + (forward ? ">" : "<") + (anew ? "!" : "");
+	});
+	QObject::connect(&bar, &qtkit_find_bar::dismissed, [&] { ++closed; });
+	check(bar.isHidden(), "a find bar is hidden until it is asked for");
+	bar.begin();
+	QApplication::processEvents();
+	QLineEdit *field = bar.findChild<QLineEdit *>(QStringLiteral("find_field"));
+	const QLabel *count = bar.findChild<QLabel *>(QStringLiteral("find_count"));
+	check(field->hasFocus() && said.isEmpty(), "then it has the keyboard, and looks for nothing yet");
+	QTest::keyClicks(field, QStringLiteral("ab"));
+	QTest::qWait(50);
+	const int before = count->width();
+	bar.set_result(1, 12);
+	(void)QTest::qWaitFor([&] { return count->width() != before; }, 300);
+	QTest::keyClick(field, Qt::Key_Return);
+	QTest::keyClick(field, Qt::Key_Enter, Qt::ShiftModifier);
+	bar.findChild<QToolButton *>(QStringLiteral("find_next"))->click();
+	bar.findChild<QToolButton *>(QStringLiteral("find_previous"))->click();
+	check(said == QStringList({ "a>!", "ab>!", "ab>", "ab<", "ab>", "ab<" }),
+	      "each letter looks anew; Return and the buttons go on and back");
+	check(count->text() == QLatin1String("1 of 12") && count->width() == before && field->width() > 100,
+	      "the count moves nothing, with room for the words on a phone");
+	bar.set_result(0, 0);
+	check(count->text() == QLatin1String("No matches"), "none is said");
+	said.clear();
+	bar.offer_case();
+	bar.findChild<QToolButton *>(QStringLiteral("find_case"))->click();
+	check(said == QStringList{ "ab>!" } && bar.case_matters(), "capitals made to count look anew");
+	QTest::keyClick(field, Qt::Key_Escape);
+	check(closed == 1 && bar.isHidden(), "Escape closes it");
+	said.clear();
+	bar.begin();
+	check(said == QStringList{ "ab>!" } && field->selectedText() == QLatin1String("ab"),
+	      "and the next time the same is looked for, to be typed over");
+	field->clear();
+	bar.set_result(0, 0);
+	check(count->text().isEmpty(), "with nothing typed nothing is said");
 }
 
 void test_strip()
@@ -267,6 +320,7 @@ void test_buttons()
 void test_page()
 {
 	test_notice();
+	test_find();
 	test_strip();
 	test_bottom();
 	test_buttons();

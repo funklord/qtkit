@@ -3,6 +3,7 @@
 // test/phone/run.py works it from outside; see there.
 
 #include <QtWidgets>
+#include "qtkit/qtkit_awake.h"
 #include "qtkit/qtkit_back_key.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_sheet.h"
@@ -57,6 +58,7 @@ int main(int argc, char **argv)
 	QGridLayout *top = new QGridLayout;
 	column->addLayout(top);
 	int depth = 0;
+	qtkit_awake awake(qtkit_awake::what::screen); // three steps down, and not else
 	int cell = 0;
 	QLabel *state = new QLabel("depth 0");
 	auto button = [&](const char *name, QLayout *into) {
@@ -110,6 +112,7 @@ int main(int argc, char **argv)
 	});
 	QObject::connect(button("deeper", top), &QPushButton::clicked, [&] {
 		state->setText(QString("depth %1").arg(++depth));
+		awake.set(depth == 3);
 		SAY("depth %d", depth);
 	});
 	QPushButton *left = button("left", top);
@@ -171,6 +174,7 @@ int main(int argc, char **argv)
 		if (!depth)
 			return false;
 		state->setText(QString("depth %1").arg(--depth));
+		awake.set(depth == 3);
 		SAY("stepped back to %d", depth);
 		return true;
 	});

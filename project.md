@@ -684,6 +684,61 @@ Decides: single-instance
 ruin, and for that a lock in the directory is right. **qtview's remote
 control** keeps its socket too: its commands are its own.
 
+## Told to stop {#stop-signals}
+
+Status: settled 2026-12-20
+Decides: stop-signals
+
+`include/qtkit/qtkit_stop_signals.h`. A logout, `kill` or Ctrl-C ended a
+process with nothing saved and what it had started left running. Read in full:
+hydra's `src/shutdown_signals`, diskcfgd's `src/posix_signals` and snurra's in
+its `src/main.cpp`. All write a byte in the handler and work in the loop.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| The first takes the handlers away, so that another ends it | hydra, diskcfgd | snurra's stays, and a hung one took every Ctrl-C |
+| All of them, whichever came | new | there only the one that came: Ctrl-C and then `kill` at a hung program did nothing |
+| `errno` as it was | hydra | |
+| SIGHUP too, unless told otherwise | hydra | diskcfgd reads its settings again by it |
+| One ignored stays so | new | under `nohup` each would have ended with the terminal |
+
+## Staying awake {#awake}
+
+Status: settled 2026-12-20
+Decides: awake
+
+`include/qtkit/qtkit_awake.h`: the screen for a film, or the computer for what
+is under way. Read in full: qtview's `app/screen_awake`, snurra's in
+`src/tile.cpp`, and beerssh's in `src/platform/platform_desktop.cpp`, which is
+about sleep and not the screen.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| The X server told every half minute | snurra, qtview | TDE's locker goes by it, and serves nothing on the bus |
+| `org.freedesktop.ScreenSaver` | qtview | |
+| The portal where that refuses and there is no X server | snurra | qtview had nothing there |
+| systemd's lock and the old power manager's | beerssh | |
+| Nothing waited for, and an answer that comes too late given back | snurra, beerssh | qtview asks and waits, half a second where nobody answers |
+| Android's own flag on the window | new | none had it: snurra says so of its films |
+
+## Finding {#finding}
+
+Status: settled 2026-12-20
+Decides: find-bar
+
+`include/qtkit/qtkit_find_bar.h`, from hydra's `src/find_bar` and beerssh's
+`src/ui/find_bar`.
+
+| Part | Taken from | Why, and what the other did |
+|---|---|---|
+| The count as wide as its longest words | hydra | beerssh's moved the buttons with every letter |
+| Shift+Return back, and capitals where they can count | hydra | |
+| Anew or on, said apart | hydra | beerssh has a signal for each |
+| The style's arrows | hydra | beerssh writes them, and a phone's font once had none |
+| Names for a screen reader | beerssh | hydra's had the tooltip alone |
+| No word before the field | beerssh | hydra's "Find:" takes a phone's room |
+| Return kept from the window | new | a dialog's default button had it as well |
+
 ## Starting at the login {#login-start}
 
 Status: settled 2026-12-20
@@ -874,6 +929,9 @@ Reported by the trees since 2026-12-11. What holds each back:
   2026-12-17): drawn with its words over it, since several styles cut them at
   a row's height, and busy where nothing is known yet. One copy, and no other
   program has such a list; taken when a second wants it.
+- **A size in words is not a piece** (2026-12-20): fuzznet and fuzzypickles
+  each write one, and `QLocale::formattedDataSize()` does it in the person's
+  own language.
 - **A tray icon is not a piece** (2026-12-20): hydra, netcfgd, diskcfgd and
   dirigent each have one, read in full, and what they share is
   `QSystemTrayIcon`. The menu and the state drawn are each program's own.

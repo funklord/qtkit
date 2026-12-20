@@ -87,6 +87,16 @@ who cannot read the usual one, and a Qt program ignores it. After
 **One copy of a program**: started a second time, it hands the files it was given
 to the copy that runs and brings that window forward, as large as it was.
 
+**Told to stop** by a logout, a shutdown or Ctrl-C, a program ends as if its
+window were closed, and so saves; a second one still ends it where that hangs.
+
+**The screen kept on** while a film plays, or the computer while a copy runs, on X11,
+Wayland and, for the screen, Android.
+
+**Copying from a list**: Ctrl+C and a menu take every chosen row, ready for a
+spreadsheet, where Qt copies one cell and offers nothing. **A find bar** for whatever a
+program shows.
+
 **A start at the login**, kept where the desktop keeps it, so that its own dialog
 and the program's tick box never say different things.
 

@@ -462,6 +462,21 @@ def sheet_bars(device, _):
 	expect(y + height <= bottom, f"the sheet's last row, to {y + height}, is under the bar at {bottom}")
 
 
+# As a film asks for it: the flag is on the program's window and on no other.
+def awake(device, _):
+	def kept():
+		return device.shell("dumpsys window windows | grep -A40 'Window{.*qtkit' | grep -c KEEP_SCREEN_ON").strip() != "0"
+	expect(not kept(), "the screen is kept on with nobody asking")
+	for depth in (1, 2, 3):
+		device.tap_until("deeper", depth=depth)
+	time.sleep(1)
+	expect(kept(), "the screen was not kept on")
+	device.back_key()
+	device.wait_for(depth=2)
+	time.sleep(1)
+	expect(not kept(), "the screen was never let go of")
+
+
 # The owner's "Font size", changed as a person does it: from the settings, with
 # the program behind them.
 def text_size(device, _):
@@ -555,9 +570,9 @@ for name, case in (
 	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret),
-	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("reader-return", reader_return),
+	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("awake", awake), ("reader-return", reader_return),
 ):
-	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "reader-return") else "finger/" + name] = (case, "")
+	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "awake", "reader-return") else "finger/" + name] = (case, "")
 
 
 def run(device, package, chosen):

@@ -21,6 +21,8 @@
 #include "wheel_checks.h"
 
 #include "qtkit/qtkit_desktop_notifier.h"
+#include "qtkit/qtkit_awake.h"
+#include "qtkit/qtkit_stop_signals.h"
 #include "qtkit/qtkit_flow_layout.h"
 #include "qtkit/qtkit_icons.h"
 #include "qtkit/qtkit_theme.h"
@@ -50,6 +52,13 @@
 #include <functional>
 #include <utility>
 #include <sys/prctl.h>
+
+#include <QDBusObjectPath>
+#include <QDBusUnixFileDescriptor>
+#include <QTest>
+#include <csignal>
+#include <poll.h>
+#include <unistd.h>
 
 namespace {
 
@@ -481,6 +490,149 @@ void test_notifier_without_bus()
 	check(notifier.live() == 0, "notifier: nothing is up with no bus");
 }
 
+// What keeps things awake, faked: screen saver, portal, power manager and
+// logind, every call kept as "member arguments".
+struct fake_keeper : QDBusVirtualObject {
+	QStringList received;
+	QStringList deaf;       // the services that refuse
+	bool hold = false;
+	QList<QDBusMessage> held;
+	QDBusConnection *connection = nullptr;
+
+	QString introspect(const QString &) const override { return QString(); }
+	void answer(const QDBusMessage &message)
+	{
+		if (message.member() != QLatin1String("Inhibit")) {
+			connection->send(message.createReply());
+		} else if (message.interface().contains(QLatin1String("portal"))) {
+			connection->send(message.createReply(
+			    QVariant::fromValue(QDBusObjectPath(QStringLiteral("/org/freedesktop/portal/desktop/request/1")))));
+		} else if (message.interface().contains(QLatin1String("login1"))) {
+			int ends[2];
+			check(pipe(ends) == 0, "a pipe for logind's lock");
+			connection->send(message.createReply(QVariant::fromValue(QDBusUnixFileDescriptor(ends[1]))));
+			close(ends[1]);
+			lock = ends[0];
+		} else {
+			connection->send(message.createReply(QVariant(77u)));
+		}
+	}
+	bool handleMessage(const QDBusMessage &message, const QDBusConnection &) override
+	{
+		QStringList said{ message.interface().section(QLatin1Char('.'), 2), message.member() };
+		for (const QVariant &argument : message.arguments())
+			if (argument.canConvert<QString>())
+				said << argument.toString();
+		received << said.join(QLatin1Char(' '));
+		for (const QString &each : std::as_const(deaf))
+			if (message.interface().contains(each)) {
+				connection->send(message.createErrorReply(QDBusError::AccessDenied, QStringLiteral("no")));
+				return true;
+			}
+		if (hold)
+			held << message;
+		else
+			answer(message);
+		return true;
+	}
+	// Whether somebody has logind's lock still: its other end is at its end
+	// once nobody has.
+	bool locked() const
+	{
+		pollfd end = { lock, POLLIN, 0 };
+		return lock >= 0 && poll(&end, 1, 0) == 0;
+	}
+	int lock = -1;
+};
+
+void test_awake()
+{
+	private_bus bus;
+	if (!bus.start()) {
+		std::printf("note: no private dbus-daemon could start; staying awake went unchecked\n");
+		return;
+	}
+	QDBusConnection server = QDBusConnection::connectToBus(bus.address, QStringLiteral("qtkit-keeper"));
+	const QString asking = QStringLiteral("qtkit-awake");
+	QDBusConnection::connectToBus(bus.address, asking);
+	fake_keeper fake;
+	fake.connection = &server;
+	bool there = true;
+	for (const char *service : { "org.freedesktop.ScreenSaver", "org.freedesktop.portal.Desktop",
+	                             "org.freedesktop.PowerManagement", "org.freedesktop.login1" })
+		there = there && server.registerService(QLatin1String(service));
+	check(there && server.registerVirtualObject(QStringLiteral("/org/freedesktop"), &fake, QDBusConnection::SubPath),
+	      "awake: the fakes take their names");
+	const auto said = [&](const char *what) {
+		return wait_until([&] { return fake.received.filter(QLatin1String(what)).size() > 0; });
+	};
+	{
+		qtkit_awake screen(qtkit_awake::what::screen);
+		screen.ask_buses(asking, asking);
+		screen.set(true, QStringLiteral("a film"));
+		screen.set(true, QStringLiteral("a film"));
+		check(said("ScreenSaver Inhibit") && fake.received.constLast().endsWith(QLatin1String(" a film")) &&
+		          fake.received.size() == 1,
+		      "the screen saver is asked once, and told what for");
+		QTest::qWait(50);
+		screen.set(false);
+		check(said("ScreenSaver UnInhibit 77") && fake.received.size() == 2, "and let go of by its number");
+		fake.received.clear();
+		fake.hold = true;
+		screen.set(true);
+		check(wait_until([&] { return fake.held.size() == 1; }), "an answer is slow");
+		screen.set(false);
+		fake.answer(fake.held.takeFirst());
+		fake.hold = false;
+		check(said("UnInhibit 77"), "one that comes when it is no more wanted is given back");
+		fake.received.clear();
+		fake.deaf << QStringLiteral("ScreenSaver");
+		screen.set(true);
+		check(said("portal.Inhibit Inhibit"), "a desktop with no screen saver has its portal asked");
+		QTest::qWait(50);
+	}
+	check(said("portal.Request Close"), "which is let go of with what asked");
+	fake.received.clear();
+	qtkit_awake computer(qtkit_awake::what::computer);
+	computer.ask_buses(asking, asking);
+	computer.set(true, QStringLiteral("a copy"));
+	check(said("PowerManagement.Inhibit Inhibit") && said("login1.Manager Inhibit sleep:idle") &&
+	          fake.received.filter(QStringLiteral("ScreenSaver")).isEmpty(),
+	      "the computer is kept by those who put it to sleep, and the screen is not");
+	QTest::qWait(100);
+	check(fake.locked(), "logind's lock is held");
+	computer.set(false);
+	check(said("UnInhibit 77") && wait_until([&] { return !fake.locked(); }), "until it is no more wanted");
+	close(fake.lock);
+	QDBusConnection::disconnectFromBus(asking);
+	QDBusConnection::disconnectFromBus(QStringLiteral("qtkit-keeper"));
+}
+
+void test_stop_signals()
+{
+	struct sigaction ignored, before[3], now;
+	const int numbers[] = { SIGTERM, SIGINT, SIGHUP };
+	for (int at = 0; at < 3; ++at)
+		sigaction(numbers[at], nullptr, &before[at]);
+	signal(SIGHUP, SIG_IGN);
+	int told = 0, times = 0;
+	check(qtkit_on_stop_signals([&](int number) { told = number; ++times; }) && !qtkit_on_stop_signals(),
+	      "stop signals are followed, once");
+	sigaction(SIGHUP, nullptr, &ignored);
+	check(ignored.sa_handler == SIG_IGN, "one that was ignored stays so");
+	raise(SIGTERM);
+	check(times == 0, "nothing is done in the handler");
+	check(wait_until([&] { return times > 0; }) && told == SIGTERM && times == 1, "but by the event loop");
+	bool as_before = true;
+	for (const int number : { SIGTERM, SIGINT }) {
+		sigaction(number, nullptr, &now);
+		as_before = as_before && now.sa_handler == SIG_DFL;
+	}
+	check(as_before, "and another, of either kind, ends a program that hangs");
+	for (int at = 0; at < 3; ++at)
+		sigaction(numbers[at], &before[at], nullptr);
+}
+
 void test_notifier_on_a_bus()
 {
 	private_bus bus;
@@ -650,6 +802,8 @@ int main(int argc, char **argv)
 	test_flow_matches_a_row();
 	test_notifier_without_bus();
 	test_notifier_on_a_bus();
+	test_awake();
+	test_stop_signals();
 	test_style(application);
 	test_labels();
 	test_wheel();
