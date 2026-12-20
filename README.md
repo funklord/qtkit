@@ -82,6 +82,9 @@ label or the tooltip that quotes it in Qt; after one call in `main()`,
 **One copy of a program**: started a second time, it hands the files it was given
 to the copy that runs and brings that window forward, as large as it was.
 
+**A start at the login**, kept where the desktop keeps it, so that its own dialog
+and the program's tick box never say different things.
+
 **A phone's Back** closes the menu or the dialog that is open, or goes one
 step back in the program, and leaves it only when there is nothing to go
 back from. Qt leaves it with the dialog still up, or stops for good where

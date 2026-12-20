@@ -1,10 +1,17 @@
 #include "instance_checks.h"
 
 #include "check.h"
+#include "qtkit/qtkit_login_start.h"
 #include "qtkit/qtkit_single_instance.h"
 
 #include <QApplication>
+#include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
+#include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTest>
 #include <QWidget>
 
@@ -32,10 +39,61 @@ int strange_peer(const QByteArray &name)
 	return peer;
 }
 
+void test_login_start()
+{
+	const QByteArray config_was = qgetenv("XDG_CONFIG_HOME");
+	QTemporaryDir config;
+	qputenv("XDG_CONFIG_HOME", config.path().toLocal8Bit());
+	const QString id = QStringLiteral("se.vibes.qtkit-suite");
+	const QString path = config.path() + QStringLiteral("/autostart/se.vibes.qtkit-suite.desktop");
+	const qtkit_login_entry entry = { id, QStringLiteral("A suite"), QStringLiteral("a \\ in\ntwo lines"), QString(),
+		                          { QStringLiteral("--login"), QStringLiteral("50% of $HOME") } };
+	const auto text = [&] {
+		QFile file(path);
+		return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+	};
+	const auto written = [&](const char *more) {
+		QFile file(path);
+		check(file.open(QIODevice::Append) && file.write(more) > 0, "somebody's dialog writes to the entry");
+	};
+	check(!qtkit_starts_with_login(id) && !qtkit_login_start_answered(id), "no entry is no start at the login");
+	check(qtkit_start_with_login(entry, true) && qtkit_starts_with_login(id) && qtkit_login_start_path(id) == path,
+	      "asked for, there is one, where the desktop looks");
+	check(text().contains(QLatin1String(" --login \"50%% of \\\\$HOME\"\n")) &&
+	          text().contains(QLatin1String("Comment=a \\\\ in\\ntwo lines\n")),
+	      "with its arguments and words as an entry has them");
+	if (const QString validator = QStandardPaths::findExecutable(QStringLiteral("desktop-file-validate"));
+	    !validator.isEmpty())
+		check(QProcess::execute(validator, { path }) == 0, "which freedesktop's own checker takes");
+	written("[Desktop Action x]\nHidden=true\n");
+	check(qtkit_starts_with_login(id), "a line of another part of it says nothing");
+	for (const char *off : { "[Desktop Entry]\nHidden=true\n", "[Desktop Entry]\nX-GNOME-Autostart-enabled=false\n" }) {
+		check(qtkit_start_with_login(entry, true) && qtkit_starts_with_login(id), "asked for again, it is on again");
+		written(off);
+		check(!qtkit_starts_with_login(id) && qtkit_login_start_answered(id), "turned off in the desktop, it is off");
+	}
+	check(qtkit_start_with_login(entry, false) && !QFile::exists(path) && qtkit_start_with_login(entry, false),
+	      "and no more is no entry");
+	QDir(config.path() + QStringLiteral("/autostart")).removeRecursively();
+	QFile in_the_way(config.path() + QStringLiteral("/autostart"));
+	check(in_the_way.open(QIODevice::WriteOnly), "a file where the folder should be");
+	QString why;
+	check(!qtkit_start_with_login(entry, true, &why) && why.contains(path), "what cannot be written is said");
+
+	check(qtkit_exec_argument(QStringLiteral("/usr/bin/a-program")) == QLatin1String("/usr/bin/a-program"),
+	      "a plain path stays plain");
+	check(qtkit_exec_argument(QString()) == QLatin1String("\"\""), "and none is still an argument");
+	if (config_was.isEmpty())
+		qunsetenv("XDG_CONFIG_HOME");
+	else
+		qputenv("XDG_CONFIG_HOME", config_was);
+}
+
 }
 
 void test_instance()
 {
+	test_login_start();
 	const QByteArray display_was = qgetenv("DISPLAY"), wayland_was = qgetenv("WAYLAND_DISPLAY");
 	qunsetenv("WAYLAND_DISPLAY");
 	qputenv("DISPLAY", ":7");
@@ -66,6 +124,10 @@ void test_instance()
 		const QByteArray name = "qtkit-" + program.toUtf8() + '-' + QByteArray::number(qulonglong(getuid())) + "-:7";
 		int peer = strange_peer(name);
 		check(write(peer, "show\n", 5) == 5, "a line is written to it");
+		close(peer);
+		// No words, as it is said there, and then something more.
+		peer = strange_peer(name);
+		check(write(peer, "\0\0\0\0x", 5) == 5, "and half of something");
 		close(peer);
 		peer = strange_peer(name);
 		QElapsedTimer clock;

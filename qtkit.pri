@@ -53,6 +53,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_font.cpp \
 	$$QTKIT_ROOT/src/qtkit_icons.cpp \
 	$$QTKIT_ROOT/src/qtkit_list.cpp \
+	$$QTKIT_ROOT/src/qtkit_login_start.cpp \
 	$$QTKIT_ROOT/src/qtkit_navigation.cpp \
 	$$QTKIT_ROOT/src/qtkit_notice.cpp \
 	$$QTKIT_ROOT/src/qtkit_plain.cpp \
@@ -75,6 +76,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_font.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_icons.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_list.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_login_start.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_navigation.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_notice.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_plain.h \

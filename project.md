@@ -627,6 +627,31 @@ Decides: single-instance
 ruin, and for that a lock in the directory is right. **qtview's remote
 control** keeps its socket too: its commands are its own.
 
+## Starting at the login {#login-start}
+
+Status: settled 2026-12-20
+Decides: login-start
+
+`include/qtkit/qtkit_login_start.h`: one file in `~/.config/autostart`, which
+is the choice and the only copy of it. Read in full: diskcfgd's
+`src/autostart`, dirigent's `src/gui/login_start` and fuzzypickles'
+`gui/src/desktop_watch`.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| Off as the desktop's dialog writes it, `Hidden` and GNOME's own key | diskcfgd | dirigent knew the first, and fuzzypickles neither: it showed on what was off |
+| The program by its name where that finds it | dirigent | a path goes stale with an update that moves it |
+| A path's percent doubled | diskcfgd | `%f` in a path runs the wrong thing and nothing says so |
+| A quote's backslash doubled as text | fuzzypickles | diskcfgd left it single, an escape the format does not have. dirigent escaped nothing |
+| Whole or not at all | all | |
+| Whether it has been answered | diskcfgd | for a program that offers it once |
+
+Tried through GLib's launcher (`gio launch`): a program in a folder whose name
+has spaces, quotes, a dollar sign, backquotes and a backslash was started, and
+its arguments came as they were given. A percent in the program's own path is
+the one thing GLib cannot start, though the entry is right and freedesktop's
+checker takes it: it looks for the program before it undoes the doubling.
+
 ## Fields {#fields}
 
 Status: settled 2026-12-17
@@ -797,12 +822,6 @@ Reported by the trees since 2026-12-11. What holds each back:
 - **A tray icon is not a piece** (2026-12-20): hydra, netcfgd, diskcfgd and
   dirigent each have one, read in full, and what they share is
   `QSystemTrayIcon`. The menu and the state drawn are each program's own.
-
-- **Colour emoji in ordinary text**: fuzznet measured the application
-  font form (`{QFontInfo(app.font()).family(), "Noto Color Emoji"}`) and
-  beerssh wrote a per-cell face finder for its terminal. Two halves of
-  different problems, and the application-font form is written nowhere
-  yet: it waits for a tree to write it.
 
 ## Who uses it
 
