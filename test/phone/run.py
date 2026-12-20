@@ -203,6 +203,13 @@ class NotSetUp(Exception):
 	pass
 
 
+# A swipe Android made no Back of, whose finger closed what was open all the
+# same. That is all a person asked for, and another swipe would be a Back over
+# nothing; the case is begun again, to have one with its Back.
+class NoBack(Exception):
+	pass
+
+
 def expect(wanted, what):
 	if not wanted:
 		raise AssertionError(what)
@@ -225,7 +232,8 @@ HANDED = "Back, handed over by Android"
 
 
 # A swipe Android makes no Back of is made again: on a busy machine it now and
-# then gives the program the finger and nothing else.
+# then gives the program the finger and nothing else. True where the finger had
+# closed something by then.
 def go_back(device, back):
 	for attempt in range(3):
 		device.forget()
@@ -233,12 +241,14 @@ def go_back(device, back):
 		time.sleep(1.5)
 		if back != device.back_swipe or device.left() or any("Back" in line or line.startswith(("key ", "keyboard"))
 		                                                     for line in device.said()):
-			return
+			return False
+		if any(line.startswith("window ") and line.endswith(" hidden") for line in device.said()):
+			return True
 	raise AssertionError("no Back came of three swipes")
 
 
 def after_back(device, back, **wanted):
-	go_back(device, back)
+	finger_alone = go_back(device, back)
 	state = device.state(8)
 	expect(state, "the program says nothing more")
 	said = device.said()
@@ -247,6 +257,8 @@ def after_back(device, back, **wanted):
 	expect(not device.left(), "the program was left")
 	for key, value in wanted.items():
 		expect(state[key] == value, f"{key} is {state[key]}, not {value}")
+	if finger_alone:
+		raise NoBack
 
 
 def one_thing(name, **wanted):
@@ -553,8 +565,13 @@ def run(device, package, chosen):
 	for name in chosen:
 		case, how = CASES[name]
 		try:
-			device.start(package)
-			case(device, {"key": device.back_key, "swipe": device.back_swipe, "": None}[how])
+			for attempt in range(4):
+				device.start(package)
+				try:
+					case(device, {"key": device.back_key, "swipe": device.back_swipe, "": None}[how])
+					break
+				except NoBack:
+					print(f"again: {name}: the finger closed what was open, and Android made no Back", flush=True)
 			print(f"ok: {package.rsplit('_', 1)[1]} {name}", flush=True)
 		except (AssertionError, NotSetUp, subprocess.TimeoutExpired) as problem:
 			failed += 1
