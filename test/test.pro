@@ -36,4 +36,5 @@ SOURCES += \
 	plain_checks.cpp \
 	sheet_checks.cpp \
 	style_checks.cpp \
+	text_checks.cpp \
 	wheel_checks.cpp

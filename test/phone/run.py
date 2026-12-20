@@ -450,6 +450,23 @@ def sheet_bars(device, _):
 	expect(y + height <= bottom, f"the sheet's last row, to {y + height}, is under the bar at {bottom}")
 
 
+# The owner's "Font size", changed as a person does it: from the settings, with
+# the program behind them.
+def text_size(device, _):
+	usual = device.state()["text"]
+	try:
+		for scale in (1.5, 1.0):
+			device.shell(f"input keyevent 3; sleep 1; settings put system font_scale {scale}; sleep 1;"
+			             f"am start -W -n {device.package}/{ACTIVITY}")
+			time.sleep(2)
+			state = device.state()
+			expect(state, "it did not come back")
+			expect(abs(state["text"] / usual - scale) < 0.12, f"text of {usual} is {state['text']} at {scale}")
+		expect(not any(line.startswith("window QMainWindow shown") for line in device.said()), "it was begun anew")
+	finally:
+		device.shell("settings put system font_scale 1.0")
+
+
 # --- Under a screen reader ----------------------------------------------
 
 TALKBACK = "com.google.android.marvin.talkback"
@@ -526,9 +543,9 @@ for name, case in (
 	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret),
-	("bars", bars), ("sheet-bars", sheet_bars), ("reader-return", reader_return),
+	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("reader-return", reader_return),
 ):
-	CASES[name if name in ("race", "bars", "sheet-bars", "reader-return") else "finger/" + name] = (case, "")
+	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "reader-return") else "finger/" + name] = (case, "")
 
 
 def run(device, package, chosen):

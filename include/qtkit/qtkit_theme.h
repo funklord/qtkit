@@ -122,7 +122,8 @@ private:
 };
 
 // The one line a program needs: a qtkit_theme owned by the application,
-// following the desktop, and the desktop's icon theme set (qtkit_icons.h).
+// following the desktop, with the desktop's icon theme (qtkit_icons.h) and on
+// TDE its font (qtkit_font.h).
 qtkit_theme *qtkit_follow_desktop(QApplication &application,
                                   const char *override_variable = nullptr);
 

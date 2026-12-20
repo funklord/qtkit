@@ -17,6 +17,7 @@
 #include "plain_checks.h"
 #include "sheet_checks.h"
 #include "style_checks.h"
+#include "text_checks.h"
 #include "wheel_checks.h"
 
 #include "qtkit/qtkit_desktop_notifier.h"
@@ -660,6 +661,7 @@ int main(int argc, char **argv)
 	test_back(application);
 	test_sheet(application);
 	test_instance();
+	test_text(application);
 	test_plain(application);
 	std::printf("%d check(s), %d failure(s)\n", checks_made(), checks_failed());
 	return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;

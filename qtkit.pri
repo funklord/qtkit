@@ -62,6 +62,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_style.cpp \
 	$$QTKIT_ROOT/src/qtkit_surface_guard.cpp \
 	$$QTKIT_ROOT/src/qtkit_theme.cpp \
+	$$QTKIT_ROOT/src/qtkit_text_size.cpp \
 	$$QTKIT_ROOT/src/qtkit_wheel.cpp \
 	$$QTKIT_ROOT/src/qtkit_wrapping_label.cpp
 
@@ -85,5 +86,6 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_style.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_surface_guard.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_theme.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_text_size.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_wheel.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_wrapping_label.h

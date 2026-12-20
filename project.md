@@ -609,6 +609,47 @@ refused with a warning nobody reads. hydra, diskcfgd, netcfgd and hull
 still scale points alone in places. fuzzypickles' fixed font
 at the text's size comes with it, as `systemFont` has a size of its own.
 
+**TDE's own font** (`qtkit_follow_desktop_font`, called by
+`qtkit_follow_desktop`): kdeglobals' `font=` is a size smaller than what Qt
+gives a program there, measured at 8 points against 9 (claude-guidelines,
+2026-11-24), so every window was an eighth larger than TDE's beside it. It had
+waited for a tree to write it while fuzzypickles and diskcfgd each waited for
+it here. In a TDE session alone, and not over a platform theme somebody named
+nor a font the program or its command line chose. `fixed=` is the family
+`qtkit_fixed_font()` gives.
+
+**Emoji in colour** (`qtkit_colour_emoji`, from fuzzypickles'
+`fzp_follow_emoji_font`, its one copy). Measured here with Noto Color Emoji
+installed: Qt 6.8.2 takes a thumb from Noto Sans Symbols2 and a face from
+DejaVu Sans, black outlines, and a flag as two boxes; 6.12 takes all three
+from the colour face by itself. So from 6.9 the call does nothing, which is
+also better: naming the face turns a cogwheel and a play mark to colour as
+well, in either version, and Qt's own does not. That is why it is asked for
+and not done for everybody.
+
+## The size of the text {#text-size}
+
+Status: settled 2026-12-20
+Decides: text-size
+
+`include/qtkit/qtkit_text_size.h`. Android's "Font size", which Qt does not
+follow: the text of whoever cannot read the usual one grew in every other
+program. Both copies were read in full, fuzzypickles' `gui/src/text_size` and
+beerssh's `src/ui/interface_scale`.
+
+| Part | Taken from | Why, and what the other did |
+|---|---|---|
+| Read again as the program comes to the front | both | Android tells a Qt program nothing of it |
+| From the size each font began at | both | Android's are in whole pixels, and one carried on from the last drifts |
+| The fonts of classes as well | fuzzypickles | Android's theme gives buttons and lists their own, and beerssh's set the application's alone |
+| Every widget given a font of its own | beerssh | fuzzypickles' titles each had to say so, and what forgot stayed small |
+| One with a style sheet polished again | beerssh | it keeps the font it was polished with |
+| One given another size since, from that | new | beerssh went by the first it had seen |
+| A widget that says its font is a fact left alone | beerssh | a sample of a terminal's font |
+| Off, and back to what it was | beerssh | its setting |
+
+`make test-phone`, `text-size`, changes it in Android with the program behind.
+
 ## One copy of a program {#single-instance}
 
 Status: settled 2026-12-20
@@ -787,12 +828,6 @@ From the survey of 2026-11-20, what is left and why:
   make one `QMessageBox::about` call with their own text; the one shared
   lesson, escaping the address in rich text, is a paragraph in
   `project-attribution`, not code. beerssh's licences page is its own.
-- **TDE's fonts, from the same kdeglobals** (claude-guidelines' inbox,
-  2026-11-24): `[General]` `font=` and `fixed=` are a size smaller than
-  what Qt gives a program there, and `QFont::fromString` reads them.
-  raidcfgd asked for a shared home (2026-11-24) and made one
-  `systemFont` call rather than a copy, so still no tree has written it:
-  it waits for two.
 - **No phone has run the pieces for one from here**, only an emulator of
   Android 16 (*Fingers*, *Back*, *In the window*, *A second window*). How a
   drag feels, and a maker's own Android, are for the tree that takes them;

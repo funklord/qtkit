@@ -1,0 +1,177 @@
+// qtkit_text_size.cpp -- see include/qtkit/qtkit_text_size.h.
+
+#include "qtkit/qtkit_text_size.h"
+
+#include "qtkit/qtkit_font.h"
+
+#include <QApplication>
+#include <QFont>
+#include <QHash>
+#include <QLoggingCategory>
+#include <QPointer>
+#include <QStyle>
+#include <QVariant>
+#include <QWidget>
+
+#ifdef Q_OS_ANDROID
+#include <QCoreApplication>
+#include <QJniObject>
+#endif
+
+namespace {
+
+Q_LOGGING_CATEGORY(text_size_log, "qtkit.text_size", QtInfoMsg)
+
+constexpr char keep_property[] = "qtkit_keep_font_size";
+constexpr char basis_property[] = "qtkit_font_basis";
+
+qreal applied = 1;
+bool following = false;
+
+bool same_size(const QFont &a, const QFont &b)
+{
+	return qFuzzyCompare(a.pointSizeF(), b.pointSizeF()) && a.pixelSize() == b.pixelSize();
+}
+
+// A font as it was before any scale, and the one made of it last. Always from
+// that one: Android's are in whole pixels, and a size carried on from the
+// last one drifts by the rounding.
+struct basis {
+	QFont font;
+	qreal scale = 1;
+	QFont given;
+
+	// `now` at `to`. One that the program has given another size since is
+	// begun from anew, at the scale there was.
+	QFont scaled(const QFont &now, qreal to)
+	{
+		if (!same_size(now, given)) {
+			font = now;
+			scale = applied;
+		}
+		const QFont sized = qtkit_scaled_font(font, to / scale);
+		given = now;
+		if (sized.pointSizeF() > 0)
+			given.setPointSizeF(sized.pointSizeF());
+		else if (sized.pixelSize() > 0)
+			given.setPixelSize(sized.pixelSize());
+		return given;
+	}
+};
+
+basis basis_of(const QFont &font)
+{
+	return { font, applied, font };
+}
+
+struct carried {
+	QPointer<QWidget> widget;
+	QFont font;
+};
+
+}
+
+Q_DECLARE_METATYPE(basis)
+
+qreal qtkit_system_text_scale()
+{
+#ifdef Q_OS_ANDROID
+	const QJniObject context = QNativeInterface::QAndroidApplication::context();
+	const QJniObject resources =
+	    context.isValid() ? context.callObjectMethod("getResources", "()Landroid/content/res/Resources;") : QJniObject();
+	const QJniObject configuration =
+	    resources.isValid() ? resources.callObjectMethod("getConfiguration", "()Landroid/content/res/Configuration;")
+	                        : QJniObject();
+	if (!configuration.isValid()) {
+		qCWarning(text_size_log, "Android gave no configuration to read the text's size from; taken as the usual");
+		return 1;
+	}
+	const qreal scale = configuration.getField<jfloat>("fontScale");
+	return scale > 0 ? scale : 1;
+#else
+	return 1;
+#endif
+}
+
+qreal qtkit_text_scale()
+{
+	return applied;
+}
+
+void qtkit_keep_font_size(QWidget *widget, bool keep)
+{
+	widget->setProperty(keep_property, keep);
+}
+
+void qtkit_set_text_scale(qreal scale)
+{
+	static basis all = basis_of(QApplication::font());
+	static QHash<QByteArray, basis> own;
+
+	// Android's own steps go from 0.8 to 2; a reading past these is a fault
+	// of somebody's, and would leave a program nobody can use.
+	scale = scale > 0 ? qBound(qreal(0.5), scale, qreal(3)) : 1;
+	if (qFuzzyCompare(scale, applied))
+		return;
+	qCInfo(text_size_log, "the text goes from %g to %g times its usual size", applied, scale);
+
+	// Read before any is set, since the application's font reaches widgets
+	// and forgets the classes'.
+	QList<carried> widgets;
+	QWidgetList styled;
+	for (QWidget *widget : QApplication::allWidgets()) {
+		if (widget->property(keep_property).toBool())
+			continue;
+		if (widget->testAttribute(Qt::WA_SetFont)) {
+			const QVariant kept = widget->property(basis_property);
+			basis from = kept.isValid() ? kept.value<basis>() : basis_of(widget->font());
+			widgets.append({ widget, from.scaled(widget->font(), scale) });
+			widget->setProperty(basis_property, QVariant::fromValue(from));
+		} else if (widget->testAttribute(Qt::WA_StyleSheet)) {
+			styled << widget;
+		}
+	}
+	const QFont font = QApplication::font();
+	QList<QPair<QByteArray, QFont>> classes;
+	for (const QByteArray &name : qtkit_font_classes()) {
+		const QFont now = QApplication::font(name.constData());
+		// Only one that differs: a class's font is kept over what a parent
+		// was given, so one for every class would undo those.
+		if (now == font)
+			continue;
+		if (!own.contains(name))
+			own.insert(name, basis_of(now));
+		classes.append({ name, own[name].scaled(now, scale) });
+	}
+	const QFont all_scaled = all.scaled(font, scale);
+	applied = scale;
+
+	QApplication::setFont(all_scaled);
+	for (const auto &[name, its] : std::as_const(classes))
+		QApplication::setFont(its, name.constData());
+	for (const carried &each : std::as_const(widgets))
+		if (each.widget)
+			each.widget->setFont(each.font);
+	// One with a style sheet takes its font as it is polished, and keeps it.
+	for (QWidget *widget : std::as_const(styled)) {
+		widget->style()->unpolish(widget);
+		widget->style()->polish(widget);
+		widget->updateGeometry();
+		widget->update();
+	}
+}
+
+void qtkit_follow_text_size(QApplication &application, bool follow)
+{
+	static bool connected = false;
+	following = follow;
+	qtkit_set_text_scale(follow ? qtkit_system_text_scale() : 1);
+	if (connected)
+		return;
+	connected = true;
+	QObject::connect(&application, &QGuiApplication::applicationStateChanged, &application,
+	                 [](Qt::ApplicationState state) {
+		if (following && state == Qt::ApplicationActive)
+			qtkit_set_text_scale(qtkit_system_text_scale());
+	});
+}

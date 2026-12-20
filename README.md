@@ -18,7 +18,8 @@ asking it first would hide every other source. It puts a complete dark
 palette on the program, including the shading roles a style draws frames
 and headers with, and follows the desktop when it changes. It never asks
 the session bus when none is named, because doing so starts a bus daemon
-that nothing stops.
+that nothing stops. On TDE it gives the program the font chosen there too, where
+Qt's own guess is a size larger than every window beside it.
 
 **Its style** makes a window as compact as the desktop's own programs.
 Qt puts nine pixels round every layout, met again in every page inside a
@@ -78,6 +79,10 @@ either, nor any other window of its own: one call in `main()`,
 **Words as they are written**: a file or a contact named `<b>...` styles the
 label or the tooltip that quotes it in Qt; after one call in `main()`,
 `qtkit_show_words_as_written(app)`, rich text is only what asked to be.
+
+**Text as large as a phone's owner set it**: Android's font size is for people
+who cannot read the usual one, and a Qt program ignores it. After
+`qtkit_follow_text_size(app)` every font follows, titles in proportion.
 
 **One copy of a program**: started a second time, it hands the files it was given
 to the copy that runs and brings that window forward, as large as it was.

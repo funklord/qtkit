@@ -8,6 +8,7 @@
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_surface_guard.h"
+#include "qtkit/qtkit_text_size.h"
 
 #define SAY(...) qInfo("PROBE " __VA_ARGS__)
 
@@ -47,6 +48,7 @@ int main(int argc, char **argv)
 	qtkit_style::install(app);
 	qtkit_set_touch(true);
 	qtkit_guard_surfaces(app);
+	qtkit_follow_text_size(app);
 	watcher watch;
 
 	QMainWindow window;
@@ -187,9 +189,10 @@ int main(int argc, char **argv)
 		QWidget *open = qtkit_open_sheet();
 		QWidget *popup = QApplication::activePopupWidget();
 		QWidget *modal = QApplication::activeModalWidget();
-		SAY("beat %d sheet %d popup %d modal %d depth %d page %d rows %d keyboard %d", ++beat, int(open != nullptr),
+		SAY("beat %d sheet %d popup %d modal %d depth %d page %d rows %d keyboard %d text %d", ++beat, int(open != nullptr),
 		    int(popup != nullptr), int(modal != nullptr), depth, area->verticalScrollBar()->value(),
-		    list->verticalScrollBar()->value(), int(QGuiApplication::inputMethod()->isVisible()));
+		    list->verticalScrollBar()->value(), int(QGuiApplication::inputMethod()->isVisible()),
+		    QFontMetrics(state->font()).height() * 10);
 		if (now == last)
 			return;
 		last = now;

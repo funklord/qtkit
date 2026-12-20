@@ -1,6 +1,7 @@
 // qtkit_theme.cpp -- see include/qtkit/qtkit_theme.h.
 
 #include "qtkit/qtkit_theme.h"
+#include "qtkit/qtkit_font.h"
 #include "qtkit/qtkit_icons.h"
 #include "qtkit/qtkit_style.h"
 
@@ -430,8 +431,9 @@ qtkit_theme *qtkit_follow_desktop(QApplication &application,
                                   const char *override_variable)
 {
 	qtkit_theme *theme = new qtkit_theme(application, qtkit_choice::system, override_variable);
-	// The icons with the colours: on TDE neither reaches a Qt program unless
-	// it reads what the desktop wrote down (qtkit_icons.h).
+	// The font and the icons with the colours: on TDE none of them reaches a
+	// Qt program unless it reads what the desktop wrote down.
+	qtkit_follow_desktop_font();
 	qtkit_follow_desktop_icons(theme->applied());
 	return theme;
 }
