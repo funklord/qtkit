@@ -195,7 +195,7 @@ int main(int argc, char **argv)
 		last = now;
 		for (QWidget *w : all) {
 			static const QStringList told = { "qmenu", "sheet", "dialog", "deeper", "left", "right", "p1", "p2", "p3",
-				                          "sheetcombo", "plaincombo", "list", "field" };
+				                          "sheetcombo", "plaincombo", "list", "field", "qtkit_sheet_list" };
 			if (told.contains(w->objectName()))
 				where(w);
 		}

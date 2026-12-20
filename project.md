@@ -445,6 +445,8 @@ fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
 | Back closes it | new | fuzzypickles' window asks for the open one itself; `qtkit_back_key` does here |
 | Rows 48 px for a finger by themselves | new | fuzzypickles' come of its touch style |
 | A label's Copy by it | new | `Qt::ActionsContextMenu` always makes a window |
+| Clear of what the window's margins and its safe area both keep | new | beerssh saw the last row under the gesture bar, which took the tap (2026-12-18): a `QMainWindow`'s layout has no margins to see, and Qt keeps no `QFrame` within the safe area. The row went to 2359 where the bar began at 2337, on an emulator; `make test-phone`, `sheet-bars` |
+| The way back named "Menu" where the menu has no title | beerssh | a context menu mostly has none, and TalkBack read the mark alone |
 | With a sheet open, the window has no other child for a screen reader | snurra's `in_window`, 2026-12-17 | Qt finds what a finger explores by the first child that has the place, and the sheet is the last: a row touched read out the list behind it, and a double tap worked that. snurra's is for a window that is a plain `QWidget`; here a `QMainWindow` and a `QDialog` too |
 | The row a double tap turned on, and it alone left selected | new, for snurra's report | the first selected was taken, so in a list of which many can be selected nothing came of the second row on |
 | On a desktop a message is a `QMessageBox` | new | fuzzypickles' is a sheet there too |
@@ -778,10 +780,11 @@ Reported by the trees since 2026-12-11. What holds each back:
 Status: open
 Decides: qtkit-adoption
 
-On the evening of 2026-12-17, read from each tree's gitlink, all as `qtkit/`
-at the root: fuzzypickles, netcfgd, hull and bbq-predictor at `849f629`,
-dirigent at `efe2bb3`, snurra and diskcfgd at `1d0610f`, situ and qtview at
-`d0f42df`, fuzznet at `c56e232`, hydra at `572368b`. beerssh vendors nothing
-yet. An include of an old
-header name still builds (*Every file is named*, above). qtkit's remote is
+On 2026-12-20, read from each tree's gitlink, all twelve as `qtkit/` at the
+root: fuzzypickles, hull, snurra and beerssh at `5edc8eb`, hydra and situ at
+`7c89e1a`, dirigent at `af0c0ba`, netcfgd and bbq-predictor at `849f629`,
+diskcfgd at `1d0610f`, qtview at `d0f42df`, fuzznet at `c56e232`. beerssh has
+its menus in the window only while a screen reader runs. hull's `theme.h` and
+netcfgd's `theme.h` and `flow_layout.h` are the old header names still
+included (*Every file is named*, above). qtkit's remote is
 `funklord/qtkit`.

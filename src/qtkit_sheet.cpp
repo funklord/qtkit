@@ -31,6 +31,7 @@
 #include <QPushButton>
 #include <QToolButton>
 #include <QVBoxLayout>
+#include <QWindow>
 
 #include <memory>
 
@@ -45,11 +46,6 @@ bool in_window = false;
 #endif
 
 QPointer<QWidget> open_one;
-
-QString words(const char *text)
-{
-	return QCoreApplication::translate("qtkit_sheet", text);
-}
 
 // Over the whole window, what is behind it dimmed, with one panel at the
 // bottom, where a thumb is.
@@ -74,10 +70,7 @@ public:
 		if (!m_window)
 			return;
 		setGeometry(m_window->rect());
-		// Within the window's margins, which on a phone are the system's bars
-		// it is drawn under; what is behind is dimmed to the edges.
-		const QRect usable = rect().marginsRemoved(m_window->layout() ? m_window->layout()->contentsMargins()
-		                                                              : QMargins());
+		const QRect usable = rect().marginsRemoved(kept_clear());
 		const int wide = qMin(usable.width(), 560);
 		const int wanted = m_content->hasHeightForWidth() ? m_content->totalHeightForWidth(wide)
 		                                                  : m_panel->sizeHint().height();
@@ -146,6 +139,22 @@ private:
 	{
 		const QPoint at = event->position().toPoint();
 		return rect().contains(at) && !m_panel->geometry().contains(at);
+	}
+
+	// What of the window the panel stays out of; what is behind is dimmed to
+	// the edges. A phone's bars are in the layout's margins where the program
+	// puts them there. Where Qt does, by the window's safe area, they are not
+	// (a QMainWindow has none to see), and Qt keeps no QFrame clear of them:
+	// the last row lay under the gesture bar, which took the tap (beerssh,
+	// 2026-12-18).
+	QMargins kept_clear() const
+	{
+		QMargins margins = m_window->layout() ? m_window->layout()->contentsMargins() : QMargins();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+		if (const QWindow *handle = m_window->windowHandle())
+			margins = margins | handle->safeAreaMargins();
+#endif
+		return margins;
 	}
 
 	QPointer<QWidget> m_window;
@@ -239,6 +248,14 @@ QString without_marks(const QString &text)
 	return plain;
 }
 
+// A context menu mostly has no title, and a submenu's way back to it was read
+// out as the mark alone (beerssh under TalkBack, 2026-12-18).
+QString name_of(const QMenu *menu)
+{
+	const QString title = without_marks(menu->title());
+	return title.isEmpty() ? QCoreApplication::translate("qtkit_sheet", "Menu") : title;
+}
+
 constexpr int k_action_role = Qt::UserRole + 1;
 constexpr int k_back_role = Qt::UserRole + 2;
 
@@ -247,7 +264,7 @@ void fill(row_list *list, QMenu *menu, const QMenu *from)
 	list->clear();
 	emit menu->aboutToShow();
 	if (from)
-		list->add(QIcon(), QStringLiteral("\u2039 ") + without_marks(from->title()))->setData(k_back_role, true);
+		list->add(QIcon(), QStringLiteral("\u2039 ") + name_of(from))->setData(k_back_role, true);
 	for (QAction *action : menu->actions()) {
 		if (!action->isVisible())
 			continue;
@@ -289,8 +306,7 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 		made->content()->invalidate();
 		made->place();
 	};
-	const QString title = without_marks(menu->title());
-	*list = new_list(made, title.isEmpty() ? words("Menu") : title, [=](QListWidgetItem *row) {
+	*list = new_list(made, name_of(menu), [=](QListWidgetItem *row) {
 		if (row->data(k_back_role).toBool()) {
 			opened->removeLast();
 			// Later: the row clicked is one of those to go.
@@ -520,7 +536,7 @@ void qtkit_show_message(QWidget *context, const QString &title, const QString &t
 	body->setObjectName(QStringLiteral("qtkit_sheet_text"));
 	body->setTextFormat(format);
 	body->setText(text);
-	QPushButton *ok = new QPushButton(words("OK"), made);
+	QPushButton *ok = new QPushButton(QCoreApplication::translate("qtkit_sheet", "OK"), made);
 	ok->setObjectName(QStringLiteral("qtkit_sheet_ok"));
 	if (qtkit_finger())
 		ok->setMinimumHeight(qtkit_style::k_target);
@@ -545,7 +561,9 @@ bool qtkit_combo_sheet(QComboBox *combo)
 	sheet *made = new_sheet(combo);
 	const QPointer<QComboBox> still(combo);
 	auto list = std::make_shared<QPointer<row_list>>();
-	*list = new_list(made, combo->accessibleName().isEmpty() ? words("Choose") : combo->accessibleName(),
+	*list = new_list(made,
+	                 combo->accessibleName().isEmpty() ? QCoreApplication::translate("qtkit_sheet", "Choose")
+	                                                   : combo->accessibleName(),
 	                 [made, still, list](QListWidgetItem *row) {
 		const int chosen = (*list)->row(row);
 		made->close();
@@ -675,5 +693,5 @@ void qtkit_name_clear_button(QLineEdit *field)
 {
 	for (QToolButton *button : field->findChildren<QToolButton *>())
 		if (button->accessibleName().isEmpty())
-			button->setAccessibleName(words("Clear: %1").arg(field->accessibleName()));
+			button->setAccessibleName(QCoreApplication::translate("qtkit_sheet", "Clear: %1").arg(field->accessibleName()));
 }

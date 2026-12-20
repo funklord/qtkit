@@ -422,16 +422,32 @@ def caret(device, _):
 
 # Qt does this itself since 6.12: the status bar and the gesture bar are
 # Android's to draw, over a window that is the whole screen.
-def bars(device, _):
+def bar_edges(device):
 	found = device.shell("dumpsys window | grep -E 'type=(statusBars|navigationBars) '")
 	top = re.search(r"type=statusBars frame=\[\d+,\d+\]\[\d+,(\d+)\]", found)
 	bottom = re.search(r"type=navigationBars frame=\[\d+,(\d+)\]", found)
 	if not top or not bottom:
 		raise NotSetUp(f"Android says nothing of its bars: {found[:300]}")
+	expect(0 < int(top.group(1)) and int(bottom.group(1)) < device.height, "Android has no bars to keep clear of")
+	return int(top.group(1)), int(bottom.group(1))
+
+
+def bars(device, _):
+	top, bottom = bar_edges(device)
 	first = device.place("qmenu")[1]
 	_, y, _, height = device.place("area")
-	expect(int(top.group(1)) > 0 and first >= int(top.group(1)), f"{first} is under the status bar, to {top.group(1)}")
-	expect(y + height <= int(bottom.group(1)), f"{y + height} is under the bar at {bottom.group(1)}")
+	expect(first >= top, f"{first} is under the status bar, to {top}")
+	expect(y + height <= bottom, f"{y + height} is under the bar at {bottom}")
+
+
+# A tap on a row under the gesture bar is the bar's. The sheet is placed by
+# hand, so Qt keeps nothing of it clear.
+def sheet_bars(device, _):
+	_, bottom = bar_edges(device)
+	device.tap_until("sheet", sheet=1)
+	time.sleep(1)  # it says where its rows are
+	_, y, _, height = device.place("qtkit_sheet_list")
+	expect(y + height <= bottom, f"the sheet's last row, to {y + height}, is under the bar at {bottom}")
 
 
 # --- Under a screen reader ----------------------------------------------
@@ -510,9 +526,9 @@ for name, case in (
 	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret),
-	("bars", bars), ("reader-return", reader_return),
+	("bars", bars), ("sheet-bars", sheet_bars), ("reader-return", reader_return),
 ):
-	CASES[name if name in ("race", "bars", "reader-return") else "finger/" + name] = (case, "")
+	CASES[name if name in ("race", "bars", "sheet-bars", "reader-return") else "finger/" + name] = (case, "")
 
 
 def run(device, package, chosen):

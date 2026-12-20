@@ -243,6 +243,14 @@ void test_sheet(QApplication &application)
 	if (qtkit_open_sheet())
 		qtkit_open_sheet()->close();
 
+	QMenu untitled;
+	untitled.addMenu(QStringLiteral("More"))->addAction(QStringLiteral("Deep"));
+	qtkit_popup_menu(&untitled, &window, QPoint());
+	click(list_in(&window), QStringLiteral("More \u203a"));
+	check(rows(list_in(&window)) == QStringList({ QStringLiteral("\u2039 Menu"), QStringLiteral("Deep") }),
+	      "the way back to a menu with no title has a word to be read out");
+	qtkit_open_sheet()->close();
+
 	bar.addMenu(&menu);
 	qtkit_route_menu_bar(&bar);
 	QApplication::processEvents();
