@@ -75,10 +75,10 @@ sibling holding every one of qtkit's names less the prefix. Renaming
 `qtkit_theme.cpp` back made both fail -- the name check, and with it
 skipped, the link.
 
-`theme.h`, `flow_layout.h` and `icons.h` stay as one-line forwarding
-headers, so a consumer's include builds unchanged; they are not in
-`qtkit.pri`, so moc never reads them. They go once *Who uses it* says
-nobody includes them. `CONFIG += object_parallel_to_source`, the
+The old names `theme.h`, `flow_layout.h` and `icons.h` were kept as
+forwarding headers until no tree's master included them, and went on
+2026-12-20; a tree still pinned before that builds as it did, and one
+updating its gitlink past it must include the `qtkit_` names. `CONFIG += object_parallel_to_source`, the
 workaround fuzzypickles and raidcfgd carry, fixes the objects but not
 moc's output.
 
@@ -945,7 +945,6 @@ On 2026-12-20, read from each tree's gitlink, all twelve as `qtkit/` at the
 root: fuzzypickles, hull, snurra and beerssh at `5edc8eb`, hydra and situ at
 `7c89e1a`, dirigent at `af0c0ba`, netcfgd and bbq-predictor at `849f629`,
 diskcfgd at `1d0610f`, qtview at `d0f42df`, fuzznet at `c56e232`. beerssh has
-its menus in the window only while a screen reader runs. hull's `theme.h` and
-netcfgd's `theme.h` and `flow_layout.h` are the old header names still
-included (*Every file is named*, above). qtkit's remote is
+its menus in the window only while a screen reader runs. No tree includes the old header names any more (*Every file is named*,
+above). qtkit's remote is
 `funklord/qtkit`.

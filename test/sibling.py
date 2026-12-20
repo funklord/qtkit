@@ -68,9 +68,8 @@ def main():
 	    % (n, len(n), n, n) for n in names)
 	write(os.path.join(out, "main.cpp"),
 	      "".join('#include "sibling/%s.h"\n' % n for n in names) +
-	      # The old names, kept as forwarding headers, still build.
-	      '#include "qtkit/flow_layout.h"\n#include "qtkit/icons.h"\n'
-	      '#include "qtkit/theme.h"\n'
+	      '#include "qtkit/qtkit_flow_layout.h"\n#include "qtkit/qtkit_icons.h"\n'
+	      '#include "qtkit/qtkit_theme.h"\n'
 	      '#include "qtkit/qtkit_desktop_notifier.h"\n'
 	      "#include <QByteArray>\n#include <QColor>\n#include <cstdio>\n"
 	      "int main()\n{\n\tbool ok = true;\n" + checks +
