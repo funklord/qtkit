@@ -5,11 +5,16 @@
 
 #include <QApplication>
 #include <QHeaderView>
+#include <QKeyEvent>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
 #include <QScrollBar>
 #include <QTableWidget>
+#include <QTest>
 #include <QTreeWidget>
+#include <QVBoxLayout>
 
 #include <cstdio>
 
@@ -221,10 +226,60 @@ void test_clicks()
 	}
 }
 
+void test_keys()
+{
+	for (const bool helped : { false, true }) {
+		QWidget window;
+		QVBoxLayout column(&window);
+		QLineEdit before;
+		QListWidget list;
+		list.addItems({ "a", "b", "c" });
+		list.item(2)->setFlags(Qt::NoItemFlags);
+		column.addWidget(&before);
+		column.addWidget(&list);
+		QStringList opened, asked;
+		int told = 0;
+		QObject::connect(&list, &QListWidget::currentRowChanged, [&] { ++told; });
+		if (helped)
+			qtkit_open_by_keys(&list, [&](const QModelIndex &at) { opened << at.data().toString(); },
+			                   [&](const QModelIndex &at, const QPoint &) { asked << at.data().toString(); });
+		window.show();
+		window.activateWindow();
+		before.setFocus();
+		QApplication::processEvents();
+		list.setFocus(Qt::TabFocusReason);
+		QApplication::processEvents();
+		if (!helped) {
+			check(list.currentRow() == 0, "Qt marks a list's first row as it gets the keyboard");
+			continue;
+		}
+		check(list.hasFocus() && list.currentRow() == -1 && told == 0, "helped, none is until somebody goes to one");
+		QTest::keyClick(&list, Qt::Key_Return);
+		check(opened.isEmpty(), "and there is none to open");
+		QTest::keyClick(&list, Qt::Key_Down);
+		check(list.currentRow() == 0, "the first arrow goes to the first");
+		QTest::keyClick(&list, Qt::Key_Down);
+		for (const int key : { Qt::Key_Return, Qt::Key_Enter, Qt::Key_Space, Qt::Key_Select })
+			QTest::keyClick(&list, Qt::Key(key));
+		check(opened == QStringList({ "b", "b", "b", "b" }), "each of the four keys opens the row gone to");
+		QKeyEvent held(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier, QString(), true);
+		QApplication::sendEvent(&list, &held);
+		check(opened.size() == 4, "once, however long it is held");
+		QTest::keyClick(&list, Qt::Key_Menu);
+		QTest::keyClick(&list, Qt::Key_F10, Qt::ShiftModifier);
+		QTest::keyClick(&list, Qt::Key_F10);
+		check(asked == QStringList({ "b", "b" }), "Menu and Shift+F10 ask for its menu");
+		list.setCurrentRow(2);
+		QTest::keyClick(&list, Qt::Key_Return);
+		check(opened.size() == 4, "a row that is off is not opened");
+	}
+}
+
 }
 
 void test_list()
 {
+	test_keys();
 	test_clicks();
 	test_filling();
 	test_narrowing();

@@ -8,9 +8,11 @@
 #include <QCheckBox>
 #include <QCompleter>
 #include <QImage>
+#include <QInputMethodQueryEvent>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QMimeData>
+#include <QPushButton>
 #include <QVBoxLayout>
 
 #include <cstdio>
@@ -141,10 +143,32 @@ void test_words()
 	check(days.chosen().isEmpty() && !days.box(QStringLiteral("sol")), "and none is none");
 }
 
+void test_enter_key()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	QLineEdit line(QStringLiteral("words"));
+	QPushButton send(QStringLiteral("Send"));
+	column.addWidget(&line);
+	column.addWidget(&send);
+	window.show();
+	const auto asked = [&](Qt::InputMethodQuery what) {
+		QInputMethodQueryEvent query(Qt::ImEnterKeyType | Qt::ImSurroundingText);
+		QApplication::sendEvent(&line, &query);
+		return query.value(what);
+	};
+	const int own = asked(Qt::ImEnterKeyType).toInt();
+	qtkit_enter_key(&line, Qt::EnterKeySend);
+	check(own != Qt::EnterKeySend && asked(Qt::ImEnterKeyType).toInt() == Qt::EnterKeySend,
+	      "a phone's Enter says what the field is for");
+	check(asked(Qt::ImSurroundingText).toString() == QLatin1String("words"), "and the field answers the rest itself");
+}
+
 }
 
 void test_field()
 {
+	test_enter_key();
 	test_words();
 	test_choice();
 	test_line();

@@ -16,6 +16,7 @@
 
 class QAbstractItemView;
 class QAbstractScrollArea;
+class QPoint;
 class QTreeView;
 
 // Every column of a tree or a table can be dragged, and `column` has what
@@ -53,6 +54,16 @@ private:
 // doubleClicked() are sent where Qt sent neither.
 void qtkit_click_by_name(QAbstractItemView *view,
                          std::function<QString(const QModelIndex &)> name = {});
+
+// A list whose rows a tap opens, by a program that listens to clicked(), for a
+// keyboard and a remote too: Return, Enter, Space or Select is `open` of the
+// current row, once however long it is held, and Menu or Shift+F10 is `menu`
+// at it, where there is one. Not activated(): where the desktop opens by one
+// click that comes with every tap as well, and the row opened twice. And no
+// row is marked as current until something has gone to it; Qt marks the first
+// as the list gets the keyboard.
+void qtkit_open_by_keys(QAbstractItemView *view, std::function<void(const QModelIndex &)> open,
+                        std::function<void(const QModelIndex &, const QPoint &)> menu = {});
 
 // A reader's place, kept while what is shown is cleared and filled again:
 // where it was scrolled, and in an item view the rows chosen, the current

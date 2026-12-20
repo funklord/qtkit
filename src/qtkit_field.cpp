@@ -6,6 +6,8 @@
 
 #include <QCheckBox>
 #include <QCompleter>
+#include <QCoreApplication>
+#include <QInputMethodQueryEvent>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QLoggingCategory>
@@ -214,4 +216,41 @@ void qtkit_word_checks::set_chosen(const QStringList &chosen)
 QCheckBox *qtkit_word_checks::box(const QString &word) const
 {
 	return m_boxes.value(m_words.indexOf(word), nullptr);
+}
+
+namespace {
+
+class enter_key_filter : public QObject {
+public:
+	enter_key_filter(QWidget *field, Qt::EnterKeyType key) : QObject(field), m_key(key)
+	{
+		field->installEventFilter(this);
+	}
+
+protected:
+	bool eventFilter(QObject *field, QEvent *event) override
+	{
+		if (event->type() != QEvent::InputMethodQuery || m_asking)
+			return false;
+		QInputMethodQueryEvent *query = static_cast<QInputMethodQueryEvent *>(event);
+		if (!(query->queries() & Qt::ImEnterKeyType))
+			return false;
+		// The field's own answers to all of it, and then this one.
+		m_asking = true;
+		QCoreApplication::sendEvent(field, event);
+		m_asking = false;
+		query->setValue(Qt::ImEnterKeyType, QVariant::fromValue(m_key));
+		return true;
+	}
+
+private:
+	Qt::EnterKeyType m_key;
+	bool m_asking = false;
+};
+
+}
+
+void qtkit_enter_key(QWidget *field, Qt::EnterKeyType key)
+{
+	new enter_key_filter(field, key);
 }

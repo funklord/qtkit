@@ -3,12 +3,15 @@
 #include "qtkit/qtkit_list.h"
 
 #include <QAbstractItemView>
+#include <QCoreApplication>
 #include <QEvent>
 #include <QHeaderView>
 #include <QItemSelectionModel>
+#include <QKeyEvent>
 #include <QLoggingCategory>
 #include <QMouseEvent>
 #include <QScrollBar>
+#include <QSignalBlocker>
 #include <QTableView>
 #include <QTimer>
 #include <QTreeView>
@@ -208,6 +211,85 @@ private:
 	bool m_doubled = false;
 };
 
+}
+
+namespace {
+
+class row_keys : public QObject {
+public:
+	row_keys(QAbstractItemView *view, std::function<void(const QModelIndex &)> open,
+	         std::function<void(const QModelIndex &, const QPoint &)> menu)
+	    : QObject(view), m_view(view), m_open(std::move(open)), m_menu(std::move(menu))
+	{
+		view->installEventFilter(this);
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (watched != m_view || m_passing)
+			return false;
+		if (event->type() == QEvent::FocusIn)
+			return focus_in(event);
+		return event->type() == QEvent::KeyPress && key(static_cast<QKeyEvent *>(event));
+	}
+
+private:
+	bool focus_in(QEvent *event)
+	{
+		QItemSelectionModel *rows = m_view->selectionModel();
+		if (!rows || rows->currentIndex().isValid())
+			return false;
+		// Nobody is told of a row come and gone.
+		const QSignalBlocker quiet(rows);
+		m_passing = true;
+		QCoreApplication::sendEvent(m_view, event);
+		m_passing = false;
+		rows->clearCurrentIndex();
+		return true;
+	}
+
+	bool key(const QKeyEvent *pressed)
+	{
+		const QModelIndex at = m_view->currentIndex();
+		const bool shown = at.isValid() && m_view->visualRect(at).isValid();
+		// A field open in the row has the keys.
+		if (!shown || !at.flags().testFlag(Qt::ItemIsEnabled) || m_view->indexWidget(at))
+			return false;
+		switch (pressed->key()) {
+		case Qt::Key_Return:
+		case Qt::Key_Enter:
+		case Qt::Key_Space:
+		case Qt::Key_Select:
+			if (!pressed->isAutoRepeat())
+				m_open(at);
+			return true;
+		case Qt::Key_F10:
+			if (!pressed->modifiers().testFlag(Qt::ShiftModifier))
+				return false;
+			Q_FALLTHROUGH();
+		case Qt::Key_Menu:
+			if (!m_menu)
+				return false;
+			m_menu(at, m_view->viewport()->mapToGlobal(m_view->visualRect(at).center()));
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	QAbstractItemView *m_view;
+	std::function<void(const QModelIndex &)> m_open;
+	std::function<void(const QModelIndex &, const QPoint &)> m_menu;
+	bool m_passing = false;
+};
+
+}
+
+void qtkit_open_by_keys(QAbstractItemView *view, std::function<void(const QModelIndex &)> open,
+                        std::function<void(const QModelIndex &, const QPoint &)> menu)
+{
+	new row_keys(view, std::move(open), std::move(menu));
 }
 
 void qtkit_click_by_name(QAbstractItemView *view, std::function<QString(const QModelIndex &)> name)

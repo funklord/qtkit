@@ -34,6 +34,11 @@ public:
 	void setPlaceholderText(const QString &text);
 };
 
+// What a phone's keyboard shows on its Enter over `field`, and does: Send or
+// Search, say, as a Return. Qt answers Next wherever another widget is below
+// the field, so that Enter went to the button beside it and sent nothing.
+void qtkit_enter_key(QWidget *field, Qt::EnterKeyType key);
+
 // Words over as many lines as they take, up to `rows`, and scrolling past
 // that. Return sends and Shift+Return is a new line, as messengers have it;
 // a phone's keyboard gets a Send key. What is pasted keeps its lines.

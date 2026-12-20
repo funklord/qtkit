@@ -301,6 +301,13 @@ Decides: lists
 | A click on a row remade meanwhile | snurra, src/library.cpp | Qt goes by the index, which a refill drops, and says nothing: no folder opened while ten thousand tunes were read. The row goes by a name the program gives; snurra's was inside its own view, and mended a double click and a folder's tap |
 | The scroll last, after the layout | all three | choosing a row scrolls to it, and the bar's range is not known before |
 
+**By the keyboard and a remote** (`qtkit_open_by_keys`, beerssh
+`src/ui/list_keys`, 2026-12-18): a list a tap opens, by `clicked()`, did
+nothing for Return. beerssh's reasons are kept: `activated()` comes with every
+tap too where the desktop opens by one click, and no row is marked until
+something has gone to it. New: any view and not a `QListWidget` alone, and a
+row that is off is not opened.
+
 fuzznet's `fzn_keep_answer`, which keeps the answer on a view's status line
 across a refresh, knows how its views talk and stays there.
 
@@ -673,6 +680,10 @@ Decides: fields
 - **A few fixed words as boxes to tick** (netcfgd `gui/src/word_checks`),
   their order and a word it has no box for kept. New: `edited`, a person's
   change.
+
+- **What a phone's Enter does over a field** (fuzznet `gui/enter_key.h`): Qt
+  answers Next wherever another widget is below it, so Enter under a line
+  with a Send button went to the button and sent nothing.
 
 Their text goes by `text()` and `setText()`, `QLineEdit`'s names and not
 ours, so that a form changes the type and nothing else.
