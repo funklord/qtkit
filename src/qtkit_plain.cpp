@@ -19,6 +19,18 @@ Q_LOGGING_CATEGORY(plain_log, "qtkit.plain", QtInfoMsg)
 
 constexpr char rich_property[] = "qtkit_rich_tip";
 
+constexpr QLatin1String tip_opens("<p style='white-space:pre-wrap'>");
+constexpr QLatin1String tip_closes("</p>");
+
+// Made by qtkit_plain_tip() already, or by fuzznet's fzn_plain_tip(), which
+// writes the same: escaped again it would show its tags. A name that is
+// itself such a text has no markup inside, and loses its wrapping alone.
+bool escaped_already(const QString &tip)
+{
+	return tip.startsWith(tip_opens) && tip.endsWith(tip_closes) &&
+	       tip.indexOf(QLatin1Char('<'), tip_opens.size()) == tip.size() - tip_closes.size();
+}
+
 bool in_a_message_box(const QWidget *widget)
 {
 	for (; widget; widget = widget->isWindow() ? nullptr : widget->parentWidget())
@@ -80,7 +92,7 @@ private:
 				return false;
 			within = QRect();
 		}
-		if (!Qt::mightBeRichText(tip))
+		if (!Qt::mightBeRichText(tip) || escaped_already(tip))
 			return false;
 		QToolTip::showText(help->globalPos(), qtkit_plain_tip(tip), widget, within, widget->toolTipDuration());
 		help->accept();
@@ -105,6 +117,6 @@ QString qtkit_plain_tip(const QString &text)
 {
 	// Left alone where Qt would: plain, it is one line to a line.
 	return Qt::mightBeRichText(text)
-	           ? QStringLiteral("<p style='white-space:pre-wrap'>%1</p>").arg(text.toHtmlEscaped())
+	           ? tip_opens + text.toHtmlEscaped() + tip_closes
 	           : text;
 }

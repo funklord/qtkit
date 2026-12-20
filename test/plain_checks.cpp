@@ -73,6 +73,15 @@ void test_plain(QApplication &application)
 	guessed->setToolTip(name);
 	check(tip_at(guessed, QPoint(2, 2)).contains(written), "but not the next one set there");
 
+	const QString through = qtkit_plain_tip(name);
+	guessed->setToolTip(through);
+	list->item(0)->setToolTip(through);
+	check(through.contains(written) && tip_at(guessed, QPoint(2, 2)) == through &&
+	          tip_at(list->viewport(), row) == through,
+	      "one escaped where it was set is not escaped again");
+	guessed->setToolTip(QStringLiteral("<p style='white-space:pre-wrap'><img src='x'></p>"));
+	check(tip_at(guessed, QPoint(2, 2)).contains(QStringLiteral("&lt;img")), "nor is markup let through in its dress");
+
 	QMessageBox box;
 	box.setText(QStringLiteral("<b>About</b>"));
 	box.show();

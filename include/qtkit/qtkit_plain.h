@@ -20,7 +20,8 @@ class QWidget;
 // - a QLabel is plain unless its format was set, to Qt::RichText say, before
 //   it was shown;
 // - a tooltip of a widget, of a list's item and of a tab is shown as written
-//   unless it was given with qtkit_set_rich_tip().
+//   unless it was given with qtkit_set_rich_tip(). One that has been through
+//   qtkit_plain_tip() already is not escaped twice.
 //
 // A QMessageBox's text goes on as before, since its about() is rich without
 // saying so: set its textFormat, or use qtkit_show_message().

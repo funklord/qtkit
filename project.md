@@ -250,6 +250,7 @@ nothing against it.
 | Every label made plain as it is first shown, by one call | new | there each label is made by a function and the gate refuses `new QLabel(`; a program of 130 labels takes one line here |
 | One that set its format left as it is | new | rich text is then what is asked for |
 | A tooltip escaped as it is shown, a list item's and a tab's too | fuzznet, its `fzn_plain_tip` | there where it is set; names come mostly by a model's `ToolTipRole` |
+| One escaped already left as it is | new | a view that came with `fzn_plain_tip`'s in it, in a program that makes the call, showed its tags (fuzzypickles, 2026-12-18). The two write the same text, so it is known by its form; one with markup inside is escaped all the same |
 | A message box left alone | new | `about()` is rich and cannot say so; `qtkit_show_message()` is plain |
 | Opt in | new | a program with rich labels that never said so would show their tags |
 
