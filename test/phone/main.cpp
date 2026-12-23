@@ -3,14 +3,17 @@
 // test/phone/run.py works it from outside; see there.
 
 #include <QtWidgets>
+#include "qtkit/qtkit_activity.h"
 #include "qtkit/qtkit_awake.h"
 #include "qtkit/qtkit_back_key.h"
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_surface_guard.h"
 #include "qtkit/qtkit_text_size.h"
+#include "qtkit/qtkit_theme.h"
 #include "qtkit/qtkit_value_guard.h"
 
 #define SAY(...) qInfo("PROBE " __VA_ARGS__)
@@ -48,9 +51,15 @@ int main(int argc, char **argv)
 {
 	qputenv("QT_LOGGING_RULES", "qtkit.*=true");
 	QApplication app(argc, argv);
-	qtkit_style::install(app);
+	qtkit_theme theme(app);
 	qtkit_set_touch(true);
 	qtkit_guard_surfaces(app);
+	// Left out where a case is to see what it is there for.
+	if (!app.arguments().contains("--display-as-qt"))
+		qtkit_follow_display_size(app);
+	if (!app.arguments().contains("--behind-as-qt"))
+		qtkit_go_on_behind(app);
+	qtkit_menus_in_window(app);
 	qtkit_follow_text_size(app);
 	watcher watch;
 
@@ -163,11 +172,18 @@ int main(int argc, char **argv)
 	for (const char *n : { "p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9", "p10", "p11", "p12" })
 		button(n, l);
 	QLineEdit *field = new QLineEdit;
+	qtkit_menu_on_hold(field);
 	field->setObjectName("field");
-	l->addWidget(field);
+	QHBoxLayout *line = new QHBoxLayout;
+	line->addWidget(field, 1);
+	l->addLayout(line);
+	QObject::connect(button("read", line), &QPushButton::clicked, [field] { SAY("field has %d", int(field->text().size())); });
+	QObject::connect(field, &QLineEdit::textChanged, [](const QString &t) { SAY("field told %d", int(t.size())); });
 	qtkit_scroll_by_finger(area);
 	qtkit_scroll_lists_by_finger(app);
 	qtkit_keep_caret_in_sight(area);
+	qtkit_still_lists(app);
+	qtkit_commit_by_buttons(app);
 
 	QObject::connect(area->verticalScrollBar(), &QScrollBar::valueChanged, [](int v) { SAY("page %d", v); });
 	QObject::connect(list->verticalScrollBar(), &QScrollBar::valueChanged, [](int v) { SAY("rows %d", v); });
@@ -207,16 +223,19 @@ int main(int argc, char **argv)
 		QWidget *open = qtkit_open_sheet();
 		QWidget *popup = QApplication::activePopupWidget();
 		QWidget *modal = QApplication::activeModalWidget();
-		SAY("beat %d sheet %d popup %d modal %d depth %d page %d rows %d keyboard %d text %d", ++beat, int(open != nullptr),
+		SAY("beat %d sheet %d popup %d modal %d depth %d page %d rows %d keyboard %d text %d dark %d ratio %d wide %d", ++beat, int(open != nullptr),
 		    int(popup != nullptr), int(modal != nullptr), depth, area->verticalScrollBar()->value(),
 		    list->verticalScrollBar()->value(), int(QGuiApplication::inputMethod()->isVisible()),
-		    QFontMetrics(state->font()).height() * 10);
+		    QFontMetrics(state->font()).height() * 10, int(theme.applied() == qtkit_scheme::dark),
+		    int(window.devicePixelRatioF() * 160), int(window.width() * window.devicePixelRatioF()));
+		// Something to paint while it is put away: that is where it may stop.
+		state->update();
 		if (now == last)
 			return;
 		last = now;
 		for (QWidget *w : all) {
 			static const QStringList told = { "qmenu", "sheet", "dialog", "deeper", "left", "right", "p1", "p2", "p3",
-				                          "sheetcombo", "plaincombo", "choice", "list", "field", "qtkit_sheet_list" };
+				                          "sheetcombo", "plaincombo", "choice", "list", "field", "read", "qtkit_sheet_list" };
 			if (told.contains(w->objectName()))
 				where(w);
 		}

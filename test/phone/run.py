@@ -432,6 +432,62 @@ def caret(device, _):
 	expect(y + height <= int(keys.group(1)), f"the field, to {y + height}, is under the keyboard at {keys.group(1)}")
 
 
+# Android's own "Display size", chosen larger and smaller under a program that
+# runs: drawn in it at once, and as wide as the screen.
+def display(device, words):
+	usual = int(re.findall(r"(\d+)", device.shell("wm density"))[-1])
+	device.start(device.package, words)
+	try:
+		for density in (560, 340, 560, 480, usual):
+			device.shell(f"wm density {density}")
+			time.sleep(3)
+			state = device.state(15)
+			expect(state, f"it ended at a density of {density}")
+			expect(abs(state["ratio"] - density) < 8, f"drawn at {state['ratio']} where the display is {density}")
+			expect(abs(state["wide"] - device.width) < 12, f"{state['wide']} wide on a screen of {device.width}")
+	finally:
+		device.shell("wm density reset")
+
+
+# Put away by Home, by the screen going off and as its display changes, while
+# it has something to paint: it goes on behind.
+def behind(device, words):
+	device.start(device.package, words)
+	try:
+		for cycle in range(12):
+			gap = (0, 0.1, 0.3, 0.8, 2)[cycle % 5]
+			away = "input keyevent " + ("3" if cycle % 2 else "223")
+			device.shell(away + "; wm size 840x2000; wm density 340")
+			time.sleep(gap)
+			expect(device.state(25), f"it stood still behind, cycle {cycle + 1}")
+			device.shell(f"input keyevent 224; wm size reset; wm density reset; wm dismiss-keyguard; am start -W -n {device.package}/{ACTIVITY}")
+			time.sleep(gap)
+			expect(device.state(25), f"it stood still as it came back, cycle {cycle + 1}")
+	finally:
+		device.shell("input keyevent 224; wm size reset; wm density reset; wm dismiss-keyguard")
+
+
+# Three letters on the keyboard itself, which keeps them as a word it may yet
+# change; `input text` comes as keys and never is one.
+def word(device, _):
+	to_the_field(device)
+	time.sleep(2)
+	keys = re.search(r"type=ime frame=\[\d+,(\d+)\]", device.shell("dumpsys window"))
+	if not keys:
+		raise NotSetUp("Android knows of no keyboard")
+	top = int(keys.group(1))
+	x, y = device.width // 2, top + int((device.height - top) * 0.45)
+	device.forget()
+	for _ in range(3):
+		device.drag(x, y, x, y, 60)
+		time.sleep(0.5)
+	if any(line.startswith("field told") for line in device.said()):
+		raise NotSetUp("this keyboard gives a letter at once")
+	device.tap("read")
+	time.sleep(1.5)
+	said_once(device, "field has 3")
+
+
 # Qt does this itself since 6.12: the status bar and the gesture bar are
 # Android's to draw, over a window that is the whole screen.
 def bar_edges(device):
@@ -489,6 +545,12 @@ def text_size(device, _):
 			state = device.state()
 			expect(state, "it did not come back")
 			expect(abs(state["text"] / usual - scale) < 0.12, f"text of {usual} is {state['text']} at {scale}")
+		# In front all along, as from the tile in the quick settings.
+		for scale in (1.5, 1.0):
+			device.shell(f"settings put system font_scale {scale}")
+			time.sleep(4)
+			state = device.state()
+			expect(abs(state["text"] / usual - scale) < 0.12, f"text of {usual} is {state['text']} at {scale}, in front")
 		expect(not any(line.startswith("window QMainWindow shown") for line in device.said()), "it was begun anew")
 	finally:
 		device.shell("settings put system font_scale 1.0")
@@ -512,6 +574,21 @@ def text_fresh(device, _):
 				       f"text of {usual} is {state['text']} at {scale}, night {night}, {'installed' if clear else 'started again'}")
 	finally:
 		device.shell("cmd uimode night no; settings put system font_scale 1.0")
+
+
+# Android turned dark and light under a program that runs, begun in either.
+def night(device, _):
+	try:
+		for first in (0, 1):
+			device.shell(f"cmd uimode night {'yes' if first else 'no'}")
+			time.sleep(2)
+			device.start(device.package)
+			for dark in (first, 1 - first, first):
+				device.shell(f"cmd uimode night {'yes' if dark else 'no'}")
+				time.sleep(4)
+				expect(device.state(12)["dark"] == dark, f"begun with dark {first}, it is not {dark} as Android is")
+	finally:
+		device.shell("cmd uimode night no")
 
 
 # A menu opened by the Menu key's press, its release coming as Android's thread
@@ -652,10 +729,10 @@ for name, case in (
 for name, case in (
 	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
-	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret),
-	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("choice", choice), ("awake", awake), ("reader-return", reader_return), ("old-reader", old_reader),
+	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret), ("word", word),
+	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("choice", choice), ("awake", awake), ("reader-return", reader_return), ("old-reader", old_reader),
 ):
-	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "awake", "reader-return", "old-reader") else "finger/" + name] = (case, "")
+	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "awake", "reader-return", "old-reader") else "finger/" + name] = (case, "")
 
 
 def run(device, package, chosen):

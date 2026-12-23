@@ -23,20 +23,27 @@ include tool/android.mk
 PHONE_APKS = $(ANDROID_BUILD_DIR)/android-build/qtkit_phone_callback.apk \
              $(KEY_DIR)/android-build/qtkit_phone_key.apk
 
-# Qt's own manifest with the two lines said otherwise. Both are looked for,
-# since a template that has lost one would test the same thing twice.
-$(KEY_DIR)/package/AndroidManifest.xml: $(KEY_DIR)/kit.source
+# Qt's own manifest, asking to go on behind, which it does not by itself; and
+# for `key` with two lines said otherwise. All are looked for, since a template
+# that has lost one would test the same thing twice.
+ON_BEHIND = s|^\( *\)</activity>|<meta-data android:name="android.app.background_running" android:value="true"/>\n&|
+$(ANDROID_BUILD_DIR)/package/AndroidManifest.xml: $(ANDROID_BUILD_DIR)/kit.source test/phone/Makefile
 	mkdir -p $(@D)
-	sed -e 's/enableOnBackInvokedCallback="true"/enableOnBackInvokedCallback="false"/' \
+	sed -e '$(ON_BEHIND)' $(QT_ANDROID_ROOT)/src/android/templates/AndroidManifest.xml > $@
+	@grep -q background_running $@ || \
+		{ echo "phone: Qt's manifest template is not as this expects" >&2; rm -f $@; exit 1; }
+$(KEY_DIR)/package/AndroidManifest.xml: $(KEY_DIR)/kit.source test/phone/Makefile
+	mkdir -p $(@D)
+	sed -e '$(ON_BEHIND)' -e 's/enableOnBackInvokedCallback="true"/enableOnBackInvokedCallback="false"/' \
 	    -e 's/android:launchMode="singleTop"/& android:windowSoftInputMode="adjustResize"/' \
 	    $(QT_ANDROID_ROOT)/src/android/templates/AndroidManifest.xml > $@
-	@grep -q 'Callback="false"' $@ && grep -q adjustResize $@ || \
+	@grep -q background_running $@ && grep -q 'Callback="false"' $@ && grep -q adjustResize $@ || \
 		{ echo "phone: Qt's manifest template is not as this expects" >&2; rm -f $@; exit 1; }
 
 $(ANDROID_BUILD_DIR)/Makefile $(KEY_DIR)/Makefile: %/Makefile: test/phone/phone.pro qtkit.pri %/kit.source
 	cd $* && $(QT_ANDROID_ROOT)/bin/qmake $(CURDIR)/test/phone/phone.pro PHONE=$(notdir $*)
 
-$(KEY_DIR)/Makefile: $(KEY_DIR)/package/AndroidManifest.xml
+$(ANDROID_BUILD_DIR)/Makefile $(KEY_DIR)/Makefile: %/Makefile: %/package/AndroidManifest.xml
 
 # Qt's `apk` puts the library and qtkit's Java in and runs Gradle. make
 # cannot know what changed below it, so it is always asked.
