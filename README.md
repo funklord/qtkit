@@ -35,7 +35,9 @@ them only where there is one. The theme puts the style on, and a layout or table
 a small window the height of a guess, and the last lines are cut; this one
 asks for the height at the width it has, and breaks a key or a path no
 line has room for rather than making the window as wide as it. Help text
-can be put with the control it explains, nearer to it than to the next.
+can be put with the control it explains, nearer to it than to the next. **A
+check box and a radio button** wrap their sentence too, where Qt's make the
+window as wide as it.
 
 **Its wheel guard** lets a settings page be scrolled past its combo
 boxes, sliders and number fields without changing them. In Qt each takes

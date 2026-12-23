@@ -72,6 +72,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_value_guard.cpp \
 	$$QTKIT_ROOT/src/qtkit_wait_bar.cpp \
 	$$QTKIT_ROOT/src/qtkit_wheel.cpp \
+	$$QTKIT_ROOT/src/qtkit_wrapping_check.cpp \
 	$$QTKIT_ROOT/src/qtkit_wrapping_label.cpp
 
 HEADERS += \
@@ -102,4 +103,5 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_value_guard.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_wait_bar.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_wheel.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_wrapping_check.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_wrapping_label.h

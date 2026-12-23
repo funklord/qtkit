@@ -1,6 +1,7 @@
 #include "label_checks.h"
 
 #include "check.h"
+#include "qtkit/qtkit_wrapping_check.h"
 #include "qtkit/qtkit_wrapping_label.h"
 
 #include <QAction>
@@ -12,6 +13,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QTest>
 #include <QVBoxLayout>
 
 #include <cstdio>
@@ -126,6 +128,47 @@ void test_long_word()
 	check(QApplication::clipboard()->text() == key, "copied whole, nothing put in to break at");
 }
 
+template <class own_button, class button> void test_check(const char *of)
+{
+	std::printf("note: %s\n", of);
+	const QString words = QStringLiteral("Arm a &confirm window; the change is undone unless confirmed");
+	own_button own(words);
+	button one(words);
+	check(one.sizeHint() == own.sizeHint(), "with room it is one line, as Qt has it");
+	check(own.minimumSizeHint().width() == own.sizeHint().width() && one.minimumSizeHint().width() < 200,
+	      "Qt's is as wide as its sentence, and this is not");
+	QWidget window;
+	QVBoxLayout column(&window);
+	button *narrow = new button(words);
+	column.addWidget(narrow);
+	column.addWidget(new QPushButton(QStringLiteral("below")));
+	window.show();
+	for (int turn = 0; turn < 3; ++turn) {
+		window.resize(200, 1);
+		QApplication::processEvents();
+	}
+	const int line = narrow->fontMetrics().height();
+	check(window.width() == 200 && narrow->height() >= 3 * line && narrow->height() >= narrow->heightForWidth(narrow->width()),
+	      "in a narrow window it has the lines it takes, at the window's least height too");
+	check(narrow->text() == words, "its text as it was given");
+	QImage drawn(narrow->size(), QImage::Format_RGB32);
+	narrow->render(&drawn);
+	const bool ground = drawn.pixelColor(drawn.width() - 1, 0).lightness() < 128;
+	const auto ink = [&](int from, int to) {
+		for (int y = from; y < to; ++y)
+			for (int x = 40; x < drawn.width(); ++x)
+				if ((drawn.pixelColor(x, y).lightness() < 128) != ground)
+					return true;
+		return false;
+	};
+	check(ink(0, line) && ink(drawn.height() - line, drawn.height()), "drawn from the first line to the last");
+	QTest::mouseClick(narrow, Qt::LeftButton, Qt::NoModifier, QPoint(60, narrow->height() - line / 2));
+	check(narrow->isChecked(), "and pressed by its last line");
+	window.resize(900, 200);
+	QApplication::processEvents();
+	check(narrow->heightForWidth(narrow->width()) == own.sizeHint().height(), "one line again with room");
+}
+
 void test_silent()
 {
 	QWidget window;
@@ -196,6 +239,8 @@ void test_notes()
 
 void test_labels()
 {
+	test_check<QCheckBox, qtkit_wrapping_check>("a check box");
+	test_check<QRadioButton, qtkit_wrapping_radio>("a radio button");
 	test_height();
 	test_long_word();
 	test_silent();

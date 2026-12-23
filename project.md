@@ -239,6 +239,14 @@ fault, see the candidates).
 | Copy from a menu, asked for | netcfgd | there on every label; a broken word cannot be selected |
 | A note and its control one row | beerssh | the holder, 2026-10-31: help text as far from the next control as from its own is "unclear what it pertains to ... general advice for widgets". Pairs hide together, and the control keeps its name for a screen reader |
 
+**A check box and a radio button of the same kind**
+(`include/qtkit/qtkit_wrapping_check.h`, 2026-12-23). Qt draws several lines
+there and breaks none, and asks for the whole sentence as its least width.
+netcfgd broke the text itself once, at 260 pixels, in a walk over every window
+(`gui/src/layout.cpp`); some 24 boxes in seven trees are as long. Here text() is
+left as it is and the break goes by the width, in the option Qt draws from, where
+the language it is in may break a line.
+
 Text that is selectable, rich, or has a buddy breaks between words only, as
 `QLabel` does.
 
