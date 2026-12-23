@@ -66,6 +66,13 @@ void qtkit_click_by_name(QAbstractItemView *view,
 void qtkit_open_by_keys(QAbstractItemView *view, std::function<void(const QModelIndex &)> open,
                         std::function<void(const QModelIndex &, const QPoint &)> menu = {});
 
+// No list, tree or table of the program does by itself what a press on it did
+// not ask for: Qt scrolls to the row half a second later, and a tree sideways
+// too, to where its column begins; and it asks a phone for its keyboard,
+// which came up over the rows of lists nobody can edit. The keys still take
+// the view along, and a drag to its edge still scrolls. Called once, in main().
+void qtkit_still_lists(QApplication &application);
+
 // Ctrl+C in any list, tree or table of the program copies what is chosen, a
 // row to a line and its cells by tabs, as a spreadsheet takes them, where Qt
 // copies the current cell alone. And a right click, or a finger held, offers

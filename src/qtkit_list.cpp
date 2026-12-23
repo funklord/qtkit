@@ -3,6 +3,7 @@
 #include "qtkit/qtkit_list.h"
 
 #include "qtkit/qtkit_sheet.h"
+#include "qtkit/qtkit_style.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -11,6 +12,7 @@
 #include <QCoreApplication>
 #include <QEvent>
 #include <QHeaderView>
+#include <QInputMethodQueryEvent>
 #include <QItemSelectionModel>
 #include <QKeyEvent>
 #include <QLoggingCategory>
@@ -426,8 +428,15 @@ void qtkit_keep_place::restore()
 			for (auto open = m_open.cbegin(); open != m_open.cend(); ++open)
 				if (const QModelIndex at = found.value(open.key()); at.isValid())
 					tree->setExpanded(at, open.value());
-		if (const QModelIndex at = found.value(m_current); at.isValid() && !m_current.isEmpty())
+		if (const QModelIndex at = found.value(m_current); at.isValid() && !m_current.isEmpty()) {
+			// Without going to it: a tree opens whatever is folded over the
+			// row it goes to, and a branch folded over the current one opened
+			// at each refill (diskcfgd).
+			const bool goes_to = items->hasAutoScroll();
+			items->setAutoScroll(false);
 			items->selectionModel()->setCurrentIndex(at, QItemSelectionModel::NoUpdate);
+			items->setAutoScroll(goes_to);
+		}
 		const QItemSelectionModel::SelectionFlags how =
 		    items->selectionBehavior() == QAbstractItemView::SelectRows
 		        ? QItemSelectionModel::Select | QItemSelectionModel::Rows
@@ -552,6 +561,56 @@ private:
 	bool m_asking = false;
 };
 
+}
+
+namespace {
+
+class list_stiller : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		const QEvent::Type type = event->type();
+		if (type == QEvent::InputMethodQuery)
+			return refuse_keyboard(qobject_cast<QAbstractItemView *>(watched),
+			                       static_cast<QInputMethodQueryEvent *>(event));
+		if ((type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick) && watched->isWidgetType())
+			hold(qobject_cast<QAbstractItemView *>(watched->parent()), watched);
+		return false;
+	}
+
+private:
+	// The press starts the timer only where the view scrolls by itself, and
+	// nothing else of that is wanted before the event loop turns: a drag to
+	// the edge comes after.
+	static void hold(QAbstractItemView *view, const QObject *pressed)
+	{
+		if (!view || view->viewport() != pressed || !view->hasAutoScroll())
+			return;
+		view->setAutoScroll(false);
+		QTimer::singleShot(0, view, [view] { view->setAutoScroll(true); });
+	}
+
+	// Where a row is edited the focus is its editor's. But a list that begins
+	// to edit at any key takes a composed one too, by a keyboard on a desk.
+	static bool refuse_keyboard(const QAbstractItemView *view, QInputMethodQueryEvent *asked)
+	{
+		if (!view || !(asked->queries() & Qt::ImEnabled) ||
+		    (!qtkit_touch() && (view->editTriggers() & QAbstractItemView::AnyKeyPressed)))
+			return false;
+		asked->setValue(Qt::ImEnabled, false);
+		asked->accept();
+		return true;
+	}
+};
+
+}
+
+void qtkit_still_lists(QApplication &application)
+{
+	application.installEventFilter(new list_stiller(&application));
 }
 
 void qtkit_copy_from_lists(QApplication &application)

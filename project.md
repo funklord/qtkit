@@ -289,7 +289,7 @@ page that scrolls may be one its program wants turned by the wheel.
 
 ## Lists {#lists}
 
-Status: settled 2026-12-17
+Status: settled 2026-12-23
 Decides: lists
 
 `include/qtkit/qtkit_list.h`: four things for a tree or a table.
@@ -322,6 +322,24 @@ tree go by their branch, where the first of two branches became one line;
 columns and dragged rows go as they are shown, hidden ones not at all; a view
 with a menu by its own event handler keeps it, which nothing else tells of;
 and where nothing can be chosen the row pointed at is copied.
+
+**Still under a finger** (`qtkit_still_lists`, one call for every list): what
+Qt does by itself after a press, and nobody asked for.
+
+- hydra `src/still_lists.h` (the holder, 2026-12-13: "when you select things
+  in a list it jumps the view to the start of that row"). A press starts a
+  timer, of a double click's time and 100 ms, and then the view scrolls to the
+  row; a tree goes sideways to where its column begins. Ten more programs have
+  lists and none had this. Off while the press is handled and no longer, as
+  hydra has it, so that the keys and a drag to the edge still scroll.
+- fuzzypickles `gui/src/main_window.cpp`: a list asks for a phone's keyboard
+  wherever its current row could be edited, though the list lets nobody. New:
+  one that begins to edit at any key still asks on a desk, or a word composed
+  for a cell in Chinese would never reach it.
+
+And the place kept no longer opens a branch folded over the current row, which
+diskcfgd had met in its own refill and mended there: a tree opens what is over
+a row it goes to.
 
 fuzznet's `fzn_keep_answer`, which keeps the answer on a view's status line
 across a refresh, knows how its views talk and stays there.

@@ -94,7 +94,8 @@ window were closed, and so saves; a second one still ends it where that hangs.
 Wayland and, for the screen, Android.
 
 **Copying from a list**: Ctrl+C and a menu take every chosen row, ready for a
-spreadsheet, where Qt copies one cell and offers nothing. **A find bar** for whatever a
+spreadsheet, where Qt copies one cell and offers nothing. **Lists that stay where they are** when a row is
+clicked, where Qt moves them half a second later. **A find bar** for whatever a
 program shows.
 
 **A wait bar** for whatever takes time: counted where something can be

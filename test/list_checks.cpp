@@ -2,11 +2,13 @@
 
 #include "check.h"
 #include "qtkit/qtkit_list.h"
+#include "qtkit/qtkit_style.h"
 
 #include <QApplication>
 #include <QClipboard>
 #include <QContextMenuEvent>
 #include <QHeaderView>
+#include <QInputMethodQueryEvent>
 #include <QKeyEvent>
 #include <QLineEdit>
 #include <QListWidget>
@@ -168,6 +170,20 @@ void test_place()
 	check(chosen.size() == 1 && chosen.constFirst()->text(0) == QLatin1String("g1 row7"),
 	      "the row chosen is chosen where it now is, and the one gone is not");
 
+	tree.setCurrentItem(tree.topLevelItem(1)->child(5));
+	tree.topLevelItem(1)->setExpanded(false);
+	QApplication::processEvents();
+	check(tree.currentItem()->parent() && !tree.topLevelItem(1)->isExpanded(),
+	      "a branch is folded over the current row, or there is nothing to keep");
+	{
+		const qtkit_keep_place place(&tree);
+		fill(6);
+	}
+	QApplication::processEvents();
+	check(!tree.topLevelItem(1)->isExpanded() && tree.currentItem() && tree.currentItem()->text(0) == QLatin1String("g1 row11"),
+	      "it stays folded, with the row current in it");
+	check(tree.hasAutoScroll(), "and the keys take the view along as before");
+
 	QPlainTextEdit log;
 	log.resize(200, 100);
 	log.show();
@@ -278,6 +294,72 @@ void test_keys()
 	}
 }
 
+bool asks_keyboard(QWidget *of)
+{
+	QInputMethodQueryEvent asked(Qt::ImEnabled);
+	QApplication::sendEvent(of, &asked);
+	return asked.value(Qt::ImEnabled).toBool();
+}
+
+// Before anything has made the program's lists still, and after.
+void test_stillness()
+{
+	QTreeWidget tree;
+	tree.setColumnCount(2);
+	for (int i = 0; i < 40; ++i)
+		new QTreeWidgetItem(&tree, { QStringLiteral("row %1").arg(i), QStringLiteral("more") });
+	tree.setEditTriggers(QAbstractItemView::NoEditTriggers);
+	tree.topLevelItem(3)->setFlags(tree.topLevelItem(3)->flags() | Qt::ItemIsEditable);
+	tree.setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+	tree.header()->setStretchLastSection(false);
+	tree.resize(200, 200);
+	tree.show();
+	tree.header()->resizeSection(0, 600);
+	tree.activateWindow();
+	QApplication::processEvents();
+	QScrollBar *across = tree.horizontalScrollBar();
+	// What is waited for is a double click's time and 100 ms.
+	const int usual = QApplication::doubleClickInterval();
+	QApplication::setDoubleClickInterval(50);
+	const auto tap = [&] {
+		across->setValue(300);
+		const QPoint at(100, tree.visualItemRect(tree.topLevelItem(3)).center().y());
+		mouse(tree.viewport(), QEvent::MouseButtonPress, at);
+		mouse(tree.viewport(), QEvent::MouseButtonRelease, at);
+		QTest::qWait(400);
+		return across->value();
+	};
+	check(tap() == 0 && tree.currentItem() == tree.topLevelItem(3), "Qt scrolls a tree sideways after a tap on a row");
+	check(asks_keyboard(&tree), "and has it ask for a keyboard where nothing can be edited");
+
+	qtkit_still_lists(*qApp);
+	tree.setCurrentItem(nullptr);
+	check(tap() == 300 && tree.currentItem() == tree.topLevelItem(3), "with the call it stays, and the row is chosen");
+	check(tree.hasAutoScroll(), "it scrolls by itself again after that");
+	tree.setFocus();
+	QTest::keyClick(&tree, Qt::Key_End);
+	check(tree.verticalScrollBar()->value() > 0, "as the keys have it do");
+	tree.setCurrentItem(tree.topLevelItem(3));
+	check(!asks_keyboard(&tree), "it asks for no keyboard");
+	QTableWidget table(2, 2);
+	table.setItem(0, 0, new QTableWidgetItem(QStringLiteral("cell")));
+	table.show();
+	table.setCurrentCell(0, 0);
+	check(table.editTriggers() & QAbstractItemView::AnyKeyPressed, "a table is edited by any key as Qt has it");
+	const bool touch = qtkit_touch();
+	qtkit_set_touch(false);
+	check(asks_keyboard(&table), "one edited by any key still does on a desk");
+	qtkit_set_finger(1);
+	qtkit_set_touch(true);
+	check(!asks_keyboard(&table), "and by touch does not");
+	qtkit_set_finger(-1);
+	QLineEdit field;
+	field.show();
+	check(asks_keyboard(&field), "a field does");
+	qtkit_set_touch(touch);
+	QApplication::setDoubleClickInterval(usual);
+}
+
 void ask_menu(QWidget *on, const QPoint &at)
 {
 	QContextMenuEvent event(QContextMenuEvent::Mouse, at, on->mapToGlobal(at));
@@ -372,6 +454,7 @@ void test_copying()
 
 void test_list()
 {
+	test_stillness();
 	test_copying();
 	test_keys();
 	test_clicks();
