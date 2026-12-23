@@ -110,6 +110,10 @@ protected:
 				release(widget, mouse);
 			return true;
 		}
+		// Any press ends that, a mouse's as well: a mouse's first click after a
+		// touch taken away was lost.
+		if (type == QEvent::MouseButtonPress)
+			m_taken = false;
 		if (!of_a_finger(mouse))
 			return false;
 		if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick) {

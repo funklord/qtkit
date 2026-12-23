@@ -125,6 +125,11 @@ void test_scrolling()
 	check(some.pressed == 2, "and the next tap does again");
 	QTest::mouseClick(some.inside->findChild<QPushButton *>(), Qt::LeftButton);
 	check(some.pressed == 3, "a mouse is left alone");
+	// The release Qt makes for one taken away may have gone elsewhere.
+	QTouchEvent cancel(QEvent::TouchCancel, screen());
+	QApplication::sendEvent(some.area.windowHandle(), &cancel);
+	QTest::mouseClick(some.inside->findChild<QPushButton *>(), Qt::LeftButton);
+	check(some.pressed == 4, "and its first click after a finger taken away is not lost");
 }
 
 void test_lists()
