@@ -6,6 +6,7 @@
 #include "qtkit/qtkit_style.h"
 
 #include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
 #include <QCompleter>
@@ -278,15 +279,16 @@ protected:
 		if (type != QEvent::MouseButtonPress && type != QEvent::TouchBegin && type != QEvent::MouseButtonRelease)
 			return false;
 		// The window has the press before Qt gives the focus by it, and what
-		// is pressed after; and the release before the click it makes.
+		// is pressed after; and the release before the click it makes. What
+		// takes touches, as a list does, has the focus by the touch already.
 		if (watched->isWindowType()) {
-			if (type == QEvent::MouseButtonPress)
-				stand_in(static_cast<QWindow *>(watched), static_cast<QMouseEvent *>(event));
+			if (type != QEvent::MouseButtonRelease)
+				stand_in(static_cast<QWindow *>(watched), static_cast<QPointerEvent *>(event)->point(0).globalPosition());
 			else if (type == QEvent::MouseButtonRelease)
 				focus_now(static_cast<QMouseEvent *>(event));
 			return false;
 		}
-		if (type == QEvent::MouseButtonPress && watched == m_standing)
+		if (type != QEvent::MouseButtonRelease && watched == m_standing)
 			stand_down();
 		if (type != QEvent::MouseButtonRelease && qobject_cast<QAbstractButton *>(watched))
 			QGuiApplication::inputMethod()->commit();
@@ -299,37 +301,50 @@ private:
 	// the release is beside the button. One that takes none leaves it to the
 	// page it is on, and the keyboard goes as well. So for as long as Qt gives
 	// the focus by this press, the button is the field. And so with a combo
-	// box, which opens as the finger lifts.
-	void stand_in(const QWindow *window, const QMouseEvent *press)
+	// box, which opens as the finger lifts, and a list, whose last rows come
+	// down as it grows.
+	void stand_in(const QWindow *window, const QPointF &at)
 	{
 		stand_down();
 		m_pressed = nullptr;
 		QWidget *field = QApplication::focusWidget();
 		if (!qtkit_finger() || !field || !field->testAttribute(Qt::WA_InputMethodEnabled))
 			return;
-		QWidget *button = QApplication::widgetAt(press->globalPosition().toPoint());
-		const QComboBox *combo = qobject_cast<QComboBox *>(button);
-		if (!qobject_cast<QAbstractButton *>(button) && (!combo || combo->isEditable()))
+		QWidget *button = QApplication::widgetAt(at.toPoint());
+		if (!button)
 			return;
-		if (!button->isEnabled() || button->focusProxy() || button->window() != field->window() ||
+		const QComboBox *combo = qobject_cast<QComboBox *>(button);
+		// Its viewport has the press, and the focus by way of the viewport.
+		QAbstractItemView *list = qobject_cast<QAbstractItemView *>(button->parentWidget());
+		if (list && (list->viewport() != button || list->isAncestorOf(field)))
+			return;
+		if (!list && !qobject_cast<QAbstractButton *>(button) && (!combo || combo->isEditable()))
+			return;
+		if (!button->isEnabled() || button->focusProxy() != list || button->window() != field->window() ||
 		    button->window()->windowHandle() != window || !(field->focusPolicy() & Qt::ClickFocus))
 			return;
 		m_standing = button;
+		m_proxy = list;
 		m_policy = button->focusPolicy();
-		if (m_policy & Qt::ClickFocus)
+		if ((list ? list->focusPolicy() : m_policy) & Qt::ClickFocus)
 			m_pressed = button;
-		m_from = press->globalPosition();
-		button->setFocusPolicy(Qt::StrongFocus);
-		button->setFocusProxy(field);
+		m_from = at;
+		change(button, Qt::StrongFocus, field);
 		// Where the press is somebody's who lets it go no further.
 		QTimer::singleShot(0, this, [this] { stand_down(); });
 	}
 	void stand_down()
 	{
-		if (QWidget *button = std::exchange(m_standing, nullptr)) {
-			button->setFocusProxy(nullptr);
-			button->setFocusPolicy(m_policy);
-		}
+		if (QWidget *button = std::exchange(m_standing, nullptr))
+			change(button, m_policy, m_proxy);
+	}
+	// A policy is given on to the proxy there is: the list's would be left at
+	// its viewport's, which is none.
+	static void change(QWidget *button, Qt::FocusPolicy policy, QWidget *proxy)
+	{
+		button->setFocusProxy(nullptr);
+		button->setFocusPolicy(policy);
+		button->setFocusProxy(proxy);
 	}
 
 	// Before the click, so that what its slot does with the focus stands. A
@@ -346,6 +361,7 @@ private:
 	}
 
 	QPointer<QWidget> m_standing;
+	QPointer<QWidget> m_proxy;
 	QPointer<QWidget> m_pressed;
 	QPointF m_from;
 	Qt::FocusPolicy m_policy = Qt::NoFocus;

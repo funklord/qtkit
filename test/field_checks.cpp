@@ -14,10 +14,12 @@
 #include <QInputMethodQueryEvent>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QListWidget>
 #include <QMimeData>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QTest>
+#include <QTimer>
 #include <QVBoxLayout>
 
 #ifdef HAVE_QT_PRIVATE
@@ -254,6 +256,47 @@ focus_kept tapped_combo()
 	return found;
 }
 
+// The last row of a list below a field it is searched by, in a window that grows
+// as the field loses the focus: a phone's keyboard going.
+focus_kept tapped_last_row()
+{
+	focus_kept found;
+	QWidget window;
+	QVBoxLayout column(&window);
+	QLineEdit line;
+	QListWidget list;
+	for (int i = 0; i < 60; ++i)
+		list.addItem(QStringLiteral("row %1").arg(i));
+	column.addWidget(&line);
+	column.addWidget(&list);
+	window.resize(300, 300);
+	window.show();
+	window.activateWindow();
+	line.setFocus();
+	list.scrollToBottom();
+	QObject::connect(&list, &QListWidget::itemClicked, [&](const QListWidgetItem *item) {
+		found.clicked += item == list.item(59);
+	});
+	QObject::connect(qApp, &QApplication::focusChanged, &window, [&](QWidget *old, QWidget *) {
+		if (old == &line)
+			QTimer::singleShot(10, &window, [&] { window.resize(300, 500); });
+	});
+	QTest::qWait(QApplication::doubleClickInterval() + 100);
+	QWidget *view = list.viewport();
+	const Qt::FocusPolicy policy = view->focusPolicy();
+	const Qt::FocusPolicy list_policy = list.focusPolicy();
+	const QPoint at = list.visualItemRect(list.item(59)).center();
+	QTest::touchEvent(view, touch_screen()).press(1, at, view);
+	QTest::qWait(50);
+	found.down = window.focusWidget() == &line;
+	QTest::touchEvent(view, touch_screen()).release(1, at, view);
+	QTest::qWait(50);
+	found.after = window.focusWidget() == &line;
+	check(view->focusPolicy() == policy && view->focusProxy() == &list && list.focusPolicy() == list_policy,
+	      "the list is as it was");
+	return found;
+}
+
 #ifdef HAVE_QT_PRIVATE
 // A phone's keyboard, as far as a word it still holds.
 class held_word : public QPlatformInputContext {
@@ -307,6 +350,7 @@ void test_commit_by_buttons()
 	const focus_kept own = tapped_beside_field(false);
 	check(own.clicked == 1 && !own.down, "Qt's button takes the focus as the finger lands");
 	check(!tapped_combo().down, "and a combo box");
+	check(tapped_last_row().clicked == 0, "and a list, whose last rows move from under the finger");
 	check(!tapped_beside_field(false, Qt::NoFocus).down, "or the page it is on, where it takes none");
 #ifdef HAVE_QT_PRIVATE
 	check(read_by_a_button() == QLatin1String("Hello from "),
@@ -321,6 +365,8 @@ void test_commit_by_buttons()
 	check(back.clicked == 1 && back.down && back.after, "and the field keeps it where the slot gives it back");
 	const focus_kept combo = tapped_combo();
 	check(combo.clicked == 1 && combo.down && !combo.after, "a combo box opens with the focus moved as the finger lifts");
+	const focus_kept row = tapped_last_row();
+	check(row.clicked == 1 && row.down && !row.after, "a row is clicked with the focus moved as the finger lifts");
 	const focus_kept none = tapped_beside_field(false, Qt::NoFocus);
 	check(none.clicked == 1 && none.down && none.after, "one that takes no focus leaves it where it is");
 #ifdef HAVE_QT_PRIVATE

@@ -965,7 +965,8 @@ Decides: fields
   policy: the page a button is on takes what the button does not, and the
   keyboard went all the same. The button stands in for the field, as its focus
   proxy, while Qt gives the focus by the press. A combo box, which opens as
-  the finger lifts, the same. A screen reader's
+  the finger lifts, the same; and a list, whose last rows come down as it grows
+  into the keyboard's room, so that another row was under the finger. A screen reader's
   double tap is no press and is not covered: a program that sends by a button
   still calls `QInputMethod::commit()` there.
 

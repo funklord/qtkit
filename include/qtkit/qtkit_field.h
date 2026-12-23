@@ -44,11 +44,11 @@ void qtkit_enter_key(QWidget *field, Qt::EnterKeyType key);
 
 // A button pressed takes the word still being written with it: a phone's
 // keyboard has it as a suggestion until a space comes, outside the field's
-// text(), and a message was sent without its last word. And a button or a combo
-// box tapped takes the focus as the finger lifts, not as it lands: with the focus the
-// keyboard went, the form moved under the finger, and nothing was pressed.
-// Called once, in main().
-// Not by a screen reader, whose double tap is no press.
+// text(), and a message was sent without its last word. And a button, a combo
+// box or a list tapped takes the focus as the finger lifts, not as it lands:
+// with the focus the keyboard went, the form moved under the finger, and
+// nothing was pressed. Called once, in main(). Not by a screen reader, whose
+// double tap is no press.
 void qtkit_commit_by_buttons(QApplication &application);
 
 // Words over as many lines as they take, up to `rows`, and scrolling past
