@@ -112,6 +112,7 @@ signals:
 
 private:
 	void apply(qtkit_scheme scheme);
+	void tell_qt(qtkit_scheme scheme);
 
 	QApplication &m_application;
 	qtkit_choice m_choice;

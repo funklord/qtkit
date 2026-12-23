@@ -115,6 +115,7 @@ and why it beat the others:
 | No re-apply when the answer has not changed | beerssh, hydra | setPalette raises the event a platform may report a change through |
 | Telling Qt the scheme (Qt 6.8) | hydra, beerssh | Qt's own dialogs read the hint, not the palette |
 | The hint skipped once qtkit has set it | new | see below |
+| Qt not told what it says by itself | new | see *On a phone* below |
 
 **The hint read back, unverified.** Once a program calls
 `QStyleHints::setColorScheme`, `colorScheme()` may report that request
@@ -126,6 +127,14 @@ unexercised rather than passing silently. hydra and beerssh both set
 and then read the hint; whether they stick on a desktop whose platform
 theme honours the request (GTK's, Plasma's) is theirs to measure, and it
 is recorded here, not reported as a fault.
+
+**On a phone nothing but the hint says that it turned dark.** Once told a
+scheme, Qt's Android half reports that one and no change of the system's
+(`QAndroidPlatformTheme::colorScheme()`, Qt 6.12), and there is no portal and
+no file to ask instead: a program that began light stayed light. beerssh
+met it on an emulator with Qt 6.11.1 and read Android's own setting by JNI. Now
+Qt is not told what it already says, so the hint goes on following, and it is
+let go of when the choice goes back to the system's. `make test-phone`, `night`.
 
 **A disabled entry's Light is the ground's colour** (beerssh, 2026-12-17).
 Fusion draws a disabled menu entry's words twice, the under ones in the

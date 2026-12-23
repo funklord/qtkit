@@ -364,7 +364,19 @@ qtkit_theme::qtkit_theme(QApplication &application, qtkit_choice choice,
 void qtkit_theme::set_choice(qtkit_choice choice)
 {
 	m_choice = choice;
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	// Qt says what the system does again, as when the program started.
+	if (QStyleHints *hints = QGuiApplication::styleHints(); hints && m_told_qt && choice == qtkit_choice::system) {
+		m_applying = true;
+		hints->unsetColorScheme();
+		m_applying = false;
+		m_told_qt = false;
+	}
+#endif
 	reapply();
+	// The same scheme as the one chosen before is not applied again, and Qt
+	// was just let go of.
+	tell_qt(m_applied);
 }
 
 qtkit_scheme qtkit_theme::resolve() const
@@ -408,11 +420,23 @@ void qtkit_theme::apply(qtkit_scheme scheme)
 		// light: a desktop's light theme is the user's.
 		m_application.setPalette(m_application.style()->standardPalette());
 	}
+	tell_qt(scheme);
+	m_applying = false;
+}
+
+void qtkit_theme::tell_qt([[maybe_unused]] qtkit_scheme scheme)
+{
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
 	// Told as well, so Qt's own dialogs and anything that asks it rather
 	// than the palette agree. Read back, this is our answer and not the
 	// desktop's, so resolve() then skips the hint (m_told_qt).
 	if (QStyleHints *hints = QGuiApplication::styleHints()) {
+		// Not where Qt says so by itself: told, it stops following the system,
+		// and on a phone nothing else says that it changed. A program stayed
+		// as light or dark as it began (beerssh, on an emulator).
+		if (!m_told_qt && m_choice == qtkit_choice::system && from_qt_hint() == scheme)
+			return;
+		m_applying = true;
 		if (scheme == qtkit_scheme::unknown) {
 			hints->unsetColorScheme();
 			m_told_qt = false;
@@ -422,9 +446,9 @@ void qtkit_theme::apply(qtkit_scheme scheme)
 			                          : Qt::ColorScheme::Light);
 			m_told_qt = true;
 		}
+		m_applying = false;
 	}
 #endif
-	m_applying = false;
 }
 
 qtkit_theme *qtkit_follow_desktop(QApplication &application,
