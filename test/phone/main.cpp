@@ -5,11 +5,13 @@
 #include <QtWidgets>
 #include "qtkit/qtkit_awake.h"
 #include "qtkit/qtkit_back_key.h"
+#include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_surface_guard.h"
 #include "qtkit/qtkit_text_size.h"
+#include "qtkit/qtkit_value_guard.h"
 
 #define SAY(...) qInfo("PROBE " __VA_ARGS__)
 
@@ -130,6 +132,8 @@ int main(int argc, char **argv)
 	button("p0", l);
 	QComboBox *combo = new qtkit_combo_box;
 	combo->setObjectName("sheetcombo");
+	QComboBox *choice = new qtkit_choice_edit({ "red", "green" });
+	choice->setObjectName("choice");
 	QComboBox *plain = new QComboBox;
 	plain->setObjectName("plaincombo");
 	for (QComboBox *c : { combo, plain }) {
@@ -138,6 +142,8 @@ int main(int argc, char **argv)
 		QObject::connect(c, &QComboBox::currentTextChanged,
 		                 [c](const QString &t) { SAY("%s is %s", qPrintable(c->objectName()), qPrintable(t)); });
 	}
+	l->addWidget(choice);
+	QObject::connect(choice, &QComboBox::currentTextChanged, [](const QString &t) { SAY("choice is %s", qPrintable(t)); });
 	QListWidget *list = new QListWidget;
 	list->setObjectName("list");
 	list->setFixedHeight(240);
@@ -178,6 +184,14 @@ int main(int argc, char **argv)
 		SAY("stepped back to %d", depth);
 		return true;
 	});
+	// As a program of its own menu does: open on the Menu key's press.
+	QShortcut menu_key(QKeySequence(Qt::Key_Menu), &window);
+	QObject::connect(&menu_key, &QShortcut::activated, [&] {
+		SAY("menu key");
+		QMenu *m = fill(new QMenu(&window));
+		m->setAttribute(Qt::WA_DeleteOnClose);
+		m->popup(window.mapToGlobal(QPoint(60, 300)));
+	});
 	QObject::connect(&back, &qtkit_back_key::leaving, [] { SAY("leaving"); });
 	app.installEventFilter(&watch); // after Back's, so asked first
 	// Where everything is, whenever it has changed, and that the program is alive.
@@ -202,7 +216,7 @@ int main(int argc, char **argv)
 		last = now;
 		for (QWidget *w : all) {
 			static const QStringList told = { "qmenu", "sheet", "dialog", "deeper", "left", "right", "p1", "p2", "p3",
-				                          "sheetcombo", "plaincombo", "list", "field", "qtkit_sheet_list" };
+				                          "sheetcombo", "plaincombo", "choice", "list", "field", "qtkit_sheet_list" };
 			if (told.contains(w->objectName()))
 				where(w);
 		}
@@ -210,6 +224,9 @@ int main(int argc, char **argv)
 		where(area);
 	});
 	tell.start(250);
+	// To see it end on an old phone, which the guard is there to prevent.
+	if (app.arguments().contains("--values-told"))
+		qtkit_set_values_told(true);
 	window.showMaximized();
 	return app.exec();
 }

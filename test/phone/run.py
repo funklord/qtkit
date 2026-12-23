@@ -128,20 +128,20 @@ class Device:
 				lost = problem
 		raise lost
 
-	def start(self, package):
+	def start(self, package, words=""):
 		for attempt in range(3):
 			try:
-				return self.start_once(package)
+				return self.start_once(package, words)
 			except NotSetUp as problem:
 				lost = problem
 		raise lost
 
-	def start_once(self, package):
+	def start_once(self, package, words=""):
 		self.package = package
 		self.shell(f"am force-stop {package}")
 		time.sleep(0.5)
 		self.start_mark = os.path.getsize(self.log_path)
-		self.shell(f"am start -W -n {package}/{ACTIVITY}")
+		self.shell(f"am start -W -n {package}/{ACTIVITY}" + (f" -e applicationArguments '{words}'" if words else ""))
 		if not self.state(60):
 			raise NotSetUp("it did not start")
 		end = time.time() + 30
@@ -494,6 +494,55 @@ def text_size(device, _):
 		device.shell("settings put system font_scale 1.0")
 
 
+# Installed at a large size: Qt keeps Android's fonts as large as they are at
+# the first start, in a file of its own that does not say so. A program that
+# scaled those had its text four times as large at twice the size.
+def text_fresh(device, _):
+	usual = device.state()["text"]
+	try:
+		for night in ("no", "yes"):
+			device.shell(f"cmd uimode night {night}; settings put system font_scale 2.0")
+			for scale, clear in ((2.0, True), (2.0, False), (1.0, False)):
+				if clear:
+					device.shell(f"am force-stop {device.package}; pm clear {device.package}")
+				device.shell(f"settings put system font_scale {scale}")
+				device.start(device.package)
+				state = device.state()
+				expect(abs(state["text"] / usual - scale) < 0.12,
+				       f"text of {usual} is {state['text']} at {scale}, night {night}, {'installed' if clear else 'started again'}")
+	finally:
+		device.shell("cmd uimode night no; settings put system font_scale 1.0")
+
+
+# A menu opened by the Menu key's press, its release coming as Android's thread
+# is wanted for the menu's window.
+def menu_key(device, _):
+	for attempt in range(8):
+		device.forget()
+		device.shell("input keyevent 82")
+		time.sleep(1.5)
+		state = device.state(12)
+		expect(state, f"stopped for good at try {attempt + 1}")
+		said_once(device, "menu key")
+		expect(state["popup"] == 1, "its menu did not open")
+		device.back_key()
+		device.wait_for(popup=0)
+
+
+# The arrow of a field that can be typed in as well.
+def choice(device, _):
+	x, y, width, height = device.place("choice")
+	device.drag(x + width - height // 3, y + height // 2, x + width - height // 3, y + height // 2, 60)
+	state = device.wait_for(limit=10, sheet=1)
+	expect(not state["popup"], "Qt's own list opened too")
+	time.sleep(1)
+	device.forget()
+	_, top, _, rows = device.place("qtkit_sheet_list")
+	device.drag(device.width // 2, int(top + rows * 0.5), device.width // 2, int(top + rows * 0.5), 90)
+	device.wait_for(limit=10, sheet=0)
+	said_once(device, "choice is red")
+
+
 # --- Under a screen reader ----------------------------------------------
 
 TALKBACK = "com.google.android.marvin.talkback"
@@ -552,6 +601,40 @@ def reader_return(device, _):
 				           for line in device.said()), "its surface was made unguarded")
 
 
+# Qt tells a scroll bar's place with what Android has from 11 on (API 30), and
+# before that the program ended. `uiautomator events` stands in for a screen
+# reader, which an old image has none of: to Qt it is the same (bbq-predictor).
+def old_reader(device, _):
+	if int(device.shell("getprop ro.build.version.sdk")) >= 30:
+		raise NotSetUp("this Android takes a control's value")
+	client = subprocess.Popen(device.adb_command + ["shell", "uiautomator events"], stdout=subprocess.DEVNULL,
+	                          stderr=subprocess.DEVNULL)
+	def read_a_list():
+		device.start_mark = os.path.getsize(device.log_path)
+		x, y = device.width // 2, device.height // 2
+		for _ in range(3):
+			device.drag(x, y, x, y - device.height // 5, 600)
+			device.drag(x, y - device.height // 5, x, y, 600)
+			time.sleep(3)
+		with open(device.log_path, "rb") as log:
+			log.seek(device.start_mark)
+			refused = b"RangeInfo" in log.read()
+		return refused, device.state(20) is not None
+	try:
+		time.sleep(5)
+		device.start(device.package)
+		refused, alive = read_a_list()
+		expect(alive and not refused, f"with the guard: refused {refused}, alive {alive}")
+		# And that it was put to the question at all.
+		device.start(device.package, "--values-told")
+		refused, alive = read_a_list()
+		if not refused or alive:
+			raise NotSetUp(f"without the guard it is no different: refused {refused}, alive {alive}")
+	finally:
+		client.kill()
+		client.wait()
+
+
 CASES = {}
 for name, case in (
 	("menu", one_thing("qmenu", popup=1)),
@@ -570,9 +653,9 @@ for name, case in (
 	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret),
-	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("awake", awake), ("reader-return", reader_return),
+	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("choice", choice), ("awake", awake), ("reader-return", reader_return), ("old-reader", old_reader),
 ):
-	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "awake", "reader-return") else "finger/" + name] = (case, "")
+	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "awake", "reader-return", "old-reader") else "finger/" + name] = (case, "")
 
 
 def run(device, package, chosen):
@@ -707,7 +790,8 @@ def main():
 			device.prepare(options.packages)
 			for path in options.packages:
 				package = "org.qtproject.example." + os.path.basename(path).removesuffix(".apk")
-				chosen = options.cases or list(CASES)
+				# Those an older Android alone can fail are asked for by name.
+				chosen = options.cases or [name for name in CASES if name != "old-reader"]
 				failed += run(device, package, chosen)
 				ran += len(chosen)
 		finally:
