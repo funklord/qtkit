@@ -1,0 +1,32 @@
+// qtkit_activity.h -- what Qt on Android is not told of its activity, or
+// waits for and never gets (project.md, *The activity*). Off Android nothing
+// here does anything.
+
+#ifndef QTKIT_ACTIVITY_H
+#define QTKIT_ACTIVITY_H
+
+class QApplication;
+class QString;
+
+// These two are called once, in main(), after the application is made.
+
+// "Display size" in Android's settings, for whoever needs everything larger,
+// and a monitor with a scale of its own, are drawn as soon as they change. Qt
+// draws them one change late, with the bottom of the window off the screen,
+// and may crash as it paints. For a manifest that lists `density` among its
+// configChanges, as Qt's own does; else Android starts the program anew.
+void qtkit_follow_display_size(QApplication &application);
+
+// A program that goes on in the background, by `android.app.background_running`
+// in its manifest, does go on. Painting as it is put away, Qt can wait for a
+// surface that a stopped activity never gets, and downloads, sessions and
+// everything else on its thread stand still until it is shown again.
+void qtkit_go_on_behind(QApplication &application);
+
+// A file dialog's name filter as it can be given: none on Android. Qt makes
+// MIME types of the patterns, and Android's own picker greys out every file
+// it knows by another type: "*.spec" was an RPM's, and no file of that name
+// could be chosen. What is chosen is to be looked at anyway.
+QString qtkit_name_filter(const QString &filter);
+
+#endif

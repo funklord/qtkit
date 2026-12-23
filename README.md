@@ -114,6 +114,11 @@ Back came as a drop-down was opening. One object made in `main()`,
 `qtkit_back_key back(app)`; the Java it needs comes into the package by
 itself.
 
+**Android's "Display size"** is drawn as soon as it is changed, after
+`qtkit_follow_display_size(app)`; Qt is one change late. And a program that is to
+**go on in the background** does, after `qtkit_go_on_behind(app)`, where Qt may
+stand still until it is shown again.
+
 **On a phone before Android 11** Qt ends a program that has a scroll bar as
 soon as a screen reader asks about it. With qtkit in the program it does not,
 and there is nothing to call.

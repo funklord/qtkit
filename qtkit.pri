@@ -35,7 +35,9 @@ android: QT += core-private gui-private
 android {
 	qtkit_java.files = $$QTKIT_ROOT/android/qtkit_back.java
 	qtkit_java.path = /java/se/vibes/qtkit
-	INSTALLS += qtkit_java
+	qtkit_qt_java.files = $$QTKIT_ROOT/android/qtkit_activity.java
+	qtkit_qt_java.path = /java/org/qtproject/qt/android
+	INSTALLS += qtkit_java qtkit_qt_java
 }
 contains(QT, dbus) {
 	DEFINES += QTKIT_HAVE_DBUS
@@ -43,6 +45,7 @@ contains(QT, dbus) {
 }
 
 SOURCES += \
+	$$QTKIT_ROOT/src/qtkit_activity.cpp \
 	$$QTKIT_ROOT/src/qtkit_awake.cpp \
 	$$QTKIT_ROOT/src/qtkit_back_key.cpp \
 	$$QTKIT_ROOT/src/qtkit_button.cpp \
@@ -72,6 +75,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_wrapping_label.cpp
 
 HEADERS += \
+	$$QTKIT_ROOT/include/qtkit/qtkit_activity.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_awake.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_back_key.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_button.h \

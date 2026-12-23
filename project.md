@@ -827,6 +827,36 @@ take time"). qtview has the same by hand three times (`duplicates_window`,
 | The range given only where it is another | new | |
 | A line high whatever the font | hydra | there as the font was when it was made, and it was cut or thin after the text's size changed |
 
+## The activity {#activity}
+
+Status: settled 2026-12-23
+Decides: display-size, stopped-activity
+
+`include/qtkit/qtkit_activity.h`, two calls and a filter for Android, each from two trees:
+
+| Part | Taken from | Why, and what the other did |
+|---|---|---|
+| "Display size" drawn at once, each screen's scale pinned | beerssh `src/platform/platform_android.cpp`, by way of fuzzypickles' `gui/src/display_scale` | Qt reads the density before the activity has the new one, and Android's thread writes it while Qt paints. Both have the same mend; fuzzypickles' watcher needs nothing else of the program |
+| No endless wait for a surface while stopped | beerssh, its hang watchdog and `BsshSurfaceFeed.java` | hydra's needs an activity class of its own; by callbacks any program's activity does |
+| The watch only while the activity is stopped | hydra `HydraActivity.java` | beerssh's thread polls for as long as the program runs |
+| The beat only while it is behind | new | both beat each second for ever; a program that stops before it hears that it is behind does not beat either |
+| Nothing where the manifest does not ask to go on | new | Qt's loop stands still then by design |
+
+**A file dialog's filter, none on Android** (`qtkit_name_filter`; fuzzypickles
+`gui/src/file_filter.h` and fuzznet `gui/staged_file.h` had the same two
+lines): `*.fzs` became `application/vnd.fuzzysheet` where Android calls the
+file `application/octet-stream`, and stock Android's picker offered none.
+Samsung's ignores the type, so a Samsung phone does not show it.
+
+The Java is in Qt's own package, since what it calls is private to it, and
+qtkit.pri brings it as it does Back's. hydra, snurra, netcfgd and
+bbq-predictor list `density` among their configChanges and mend none of the
+first; snurra and fuzzypickles go on behind and mend none of the second.
+
+Staying in beerssh, each its one copy and with a policy in it: the end of the
+process as its window is swiped away, and the keys of a hardware keyboard
+after a monitor has gone.
+
 ## Values and old phones {#value-guard}
 
 Status: settled 2026-12-23

@@ -1,0 +1,150 @@
+// qtkit_activity.cpp -- see include/qtkit/qtkit_activity.h.
+
+#include "qtkit/qtkit_activity.h"
+
+#include <QApplication>
+#include <QString>
+
+#ifdef Q_OS_ANDROID
+
+#include <QJniEnvironment>
+#include <QJniObject>
+#include <QLoggingCategory>
+#include <QScreen>
+#include <QTimer>
+#include <QWindow>
+
+#include <QtGui/private/qhighdpiscaling_p.h>
+#include <qpa/qplatformscreen.h>
+#include <qpa/qplatformwindow.h>
+#include <qpa/qwindowsysteminterface.h>
+
+#include <iterator>
+
+namespace {
+
+Q_LOGGING_CATEGORY(activity_log, "qtkit.activity", QtInfoMsg)
+
+// android/qtkit_activity.java, in the package by qtkit.pri.
+constexpr char java_class[] = "org/qtproject/qt/android/qtkit_activity";
+
+// A screen's scale as a number of its own, set on Qt's thread alone. Qt works
+// it out from the density each time it needs it, and that is a plain variable
+// Android's thread writes as a display changes. Qt needs it several times in
+// one paint, and at a monitor's scale, often just 1, it paints without a
+// scaled surface: changed in between, it painted into nothing and crashed in
+// QBackingStore::endPaint, one trip to a monitor in three (beerssh,
+// 2026-12-11). A factor set for the screen goes before the density.
+void pin_scale(QScreen *screen)
+{
+	const QPlatformScreen *handle = screen->handle();
+	if (!handle)
+		return;
+	const qreal scale = handle->logicalDpi().first / handle->logicalBaseDpi().first;
+	// Factors are not looked at until one that is not 1 has been set, which a
+	// program started on a monitor would never do.
+	static bool looked_at = false;
+	if (!looked_at && qFuzzyCompare(scale, qreal(1)))
+		QHighDpiScaling::setScreenFactor(screen, 2);
+	looked_at = true;
+	QHighDpiScaling::setScreenFactor(screen, scale);
+}
+
+void read_scale()
+{
+	QJniObject::callStaticMethod<void>(java_class, "read_scale", "()V");
+	QJniEnvironment env;
+	if (env.checkAndClearExceptions()) {
+		qCWarning(activity_log, "the display's new scale could not be read; the old one is kept");
+		return;
+	}
+	for (QScreen *screen : QGuiApplication::screens()) {
+		const QPlatformScreen *handle = screen->handle();
+		if (!handle)
+			continue;
+		pin_scale(screen);
+		const QDpi dpi = handle->logicalDpi();
+		qCInfo(activity_log, "the display's scale changed: %s is drawn at %g dots to the inch",
+		       qPrintable(screen->name()), dpi.first);
+		QWindowSystemInterface::handleScreenLogicalDotsPerInchChange(screen, dpi.first, dpi.second);
+	}
+	QWindowSystemInterface::flushWindowSystemEvents();
+	// As many pixels as before, which is another size in the new scale.
+	for (QWindow *window : QGuiApplication::topLevelWindows())
+		if (window->handle())
+			QWindowSystemInterface::handleGeometryChange(window, window->handle()->geometry());
+}
+
+// On Android's thread.
+void scale_changed(JNIEnv *, jclass)
+{
+	if (qApp)
+		QMetaObject::invokeMethod(qApp, read_scale, Qt::QueuedConnection);
+}
+
+bool java_says(const char *what)
+{
+	QJniEnvironment env;
+	const bool done = env.findClass(java_class) && QJniObject::callStaticMethod<jboolean>(java_class, what, "()Z");
+	if (env.checkAndClearExceptions() || !done) {
+		qCWarning(activity_log, "%s.%s() did nothing: not in the package, which is made without `make install` "
+		          "into it, or no activity", java_class, what);
+		return false;
+	}
+	return true;
+}
+
+}
+
+void qtkit_follow_display_size(QApplication &application)
+{
+	const JNINativeMethod methods[] = { { "scale_changed", "()V", reinterpret_cast<void *>(scale_changed) } };
+	QJniEnvironment env;
+	if (!env.registerNativeMethods(java_class, methods, int(std::size(methods))) || !java_says("watch_scale"))
+		return;
+	for (QScreen *screen : QGuiApplication::screens())
+		pin_scale(screen);
+	QObject::connect(&application, &QGuiApplication::screenAdded, &application, pin_scale);
+}
+
+void qtkit_go_on_behind(QApplication &application)
+{
+	// Qt's own reading of the manifest. Its loop stands still behind then, by
+	// design, and its silence says nothing.
+	if (qEnvironmentVariableIntValue("QT_BLOCK_EVENT_LOOPS_WHEN_SUSPENDED")) {
+		qCInfo(activity_log, "the manifest does not ask for android.app.background_running: nothing to keep going");
+		return;
+	}
+	if (!java_says("watch_stops"))
+		return;
+	// Heard only while it is behind: where it stands still before it has heard
+	// that it is, there is no beat either.
+	QTimer *beat = new QTimer(&application);
+	beat->setInterval(1000);
+	const auto say = [] { QJniObject::callStaticMethod<void>(java_class, "beat", "()V"); };
+	QObject::connect(beat, &QTimer::timeout, beat, say);
+	QObject::connect(&application, &QGuiApplication::applicationStateChanged, beat, [beat, say](Qt::ApplicationState state) {
+		say();
+		if (state == Qt::ApplicationActive)
+			beat->stop();
+		else if (!beat->isActive())
+			beat->start();
+	});
+}
+
+QString qtkit_name_filter(const QString &)
+{
+	return QString();
+}
+
+#else
+
+QString qtkit_name_filter(const QString &filter)
+{
+	return filter;
+}
+
+void qtkit_follow_display_size(QApplication &) {}
+void qtkit_go_on_behind(QApplication &) {}
+
+#endif
