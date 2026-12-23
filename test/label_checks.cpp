@@ -98,6 +98,26 @@ void test_long_word()
 	own.setText(label.text());
 	check(label.heightForWidth(200) == own.heightForWidth(200), "and so is rich text");
 
+	// What it keeps of one layout is not said of another.
+	bool same = true;
+	const auto as_new = [&](int width) {
+		qtkit_wrapping_label fresh(label.text());
+		fresh.setFont(label.font());
+		same = same && fresh.heightForWidth(width) == label.heightForWidth(width) &&
+		       fresh.minimumSizeHint().width() == label.minimumSizeHint().width();
+	};
+	for (const QString &text : { key, sentence, key + key, sentence + key }) {
+		label.setText(text);
+		for (const int width : { 200, 90, 300, 40, 120, 200 })
+			as_new(width);
+		QFont larger = label.font();
+		larger.setPointSizeF(larger.pointSizeF() + 5);
+		label.setFont(larger);
+		as_new(200);
+	}
+	check(same, "asked again, of another width, text or font, it answers as a new one does");
+	label.setFont(QFont());
+
 	label.setText(key);
 	label.offer_copy();
 	label.offer_copy();

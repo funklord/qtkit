@@ -192,13 +192,13 @@ void attach_in_column(QBoxLayout *column)
 
 }
 
-qtkit_wrapping_label::qtkit_wrapping_label(QWidget *parent) : QLabel(parent)
+qtkit_wrapping_label::qtkit_wrapping_label(QWidget *parent) : QLabel(parent), m_known_font(font())
 {
 	wrap();
 }
 
 qtkit_wrapping_label::qtkit_wrapping_label(const QString &text, QWidget *parent)
-    : QLabel(text, parent)
+    : QLabel(text, parent), m_known_font(font())
 {
 	wrap();
 }
@@ -263,10 +263,28 @@ bool qtkit_wrapping_label::breaks_words(int width) const
 	    (textFormat() != Qt::PlainText &&
 	     (textFormat() != Qt::AutoText || Qt::mightBeRichText(said))))
 		return false;
-	QTextLayout layout(in_lines(said), font());
+	return at_width(text_rect(QSize(width, 0)).width()).overflows;
+}
+
+qtkit_wrapping_label::laid_out &qtkit_wrapping_label::at_width(int width) const
+{
+	// The metrics of a font given anew, or for another screen, are others.
+	if (const QFontMetrics now(font()); m_known_text != text() || m_known_font != now) {
+		m_known.clear();
+		m_known_text = text();
+		m_known_font = now;
+	}
+	for (laid_out &known : m_known)
+		if (known.width == width)
+			return known;
+	// The width it has, a word's, and those a layout tries on the way.
+	if (m_known.size() >= 4)
+		m_known.removeFirst();
 	bool overflows = false;
-	lay_out(layout, text_rect(QSize(width, 0)).width(), QTextOption::WordWrap, Qt::AlignLeft, &overflows);
-	return overflows;
+	QTextLayout layout(in_lines(text()), font());
+	lay_out(layout, width, QTextOption::WordWrap, Qt::AlignLeft, &overflows);
+	m_known.append({ width, overflows, -1 });
+	return m_known.last();
 }
 
 bool qtkit_wrapping_label::silent() const
@@ -286,10 +304,13 @@ int qtkit_wrapping_label::heightForWidth(int width) const
 	if (!breaks_words(width))
 		return QLabel::heightForWidth(width);
 	const QRect within = text_rect(QSize(width, 0));
-	QTextLayout layout(in_lines(text()), font());
+	laid_out &known = at_width(within.width());
+	if (known.height < 0) {
+		QTextLayout layout(in_lines(text()), font());
+		known.height = qCeil(lay_out(layout, within.width(), QTextOption::WrapAtWordBoundaryOrAnywhere, Qt::AlignLeft));
+	}
 	// What is round the text, which an empty rectangle's height is less.
-	return qCeil(lay_out(layout, within.width(), QTextOption::WrapAtWordBoundaryOrAnywhere, Qt::AlignLeft)) -
-	       within.height();
+	return known.height - within.height();
 }
 
 QSize qtkit_wrapping_label::minimumSizeHint() const

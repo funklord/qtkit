@@ -17,7 +17,9 @@
 #ifndef QTKIT_WRAPPING_LABEL_H
 #define QTKIT_WRAPPING_LABEL_H
 
+#include <QFontMetrics>
 #include <QLabel>
+#include <QList>
 #include <QString>
 
 class QLayout;
@@ -50,6 +52,19 @@ private:
 	bool breaks_words(int width) const;
 	// The text's own place in a label this size.
 	QRect text_rect(const QSize &size) const;
+
+	// One width the text was laid out in: whether a word was wider, and how
+	// tall it is broken anywhere, where that was asked. Pages ask again and
+	// again.
+	struct laid_out {
+		int width;
+		bool overflows;
+		int height;
+	};
+	laid_out &at_width(int width) const;
+	mutable QList<laid_out> m_known;
+	mutable QString m_known_text;
+	mutable QFontMetrics m_known_font;
 
 	bool m_laid_out = false;
 	bool m_copies = false;

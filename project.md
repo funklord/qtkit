@@ -233,6 +233,12 @@ fault, see the candidates).
 Text that is selectable, rich, or has a buddy breaks between words only, as
 `QLabel` does.
 
+What it lays out to know whether a word is too long is kept for as long as
+text, font and width are the same: a stack of pages asks every label of every
+page, hidden ones too, at each turn, four layouts of the text each time
+(netcfgd, 2026-12-23, 5 to 7 % of changing a tab there). Qt's own layout of
+the rest is not kept, as what it goes by is Qt's to know.
+
 ## Words as written {#plain}
 
 Status: settled 2026-12-17
