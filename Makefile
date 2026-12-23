@@ -46,8 +46,14 @@ $(TEST_BUILD_DIR)/Makefile: test/test.pro qtkit.pri
 	mkdir -p $(TEST_BUILD_DIR)
 	cd $(TEST_BUILD_DIR) && $(QMAKE) ../test/test.pro
 
-tests-build: $(TEST_BUILD_DIR)/Makefile FORCE
+# Two builds that need nothing of each other, side by side under -j.
+tests-build: suite-build consumer-build
+
+suite-build: $(TEST_BUILD_DIR)/Makefile FORCE
 	$(MAKE) -C $(TEST_BUILD_DIR)
+
+consumer-build: FORCE
+	mkdir -p $(TEST_BUILD_DIR)
 	python3 test/sibling.py . $(CONSUMER_DIR)
 	cd $(CONSUMER_DIR) && { [ Makefile -nt consumer.pro ] || $(QMAKE) consumer.pro; }
 	$(MAKE) -C $(CONSUMER_DIR)
@@ -109,5 +115,5 @@ veryclean: clean
 		echo "rm -rf $$dir"; rm -rf "$$dir"; \
 	done
 
-.PHONY: all test tests-build test-sanitize test-phone style hooks clean veryclean FORCE
+.PHONY: all test tests-build suite-build consumer-build test-sanitize test-phone style hooks clean veryclean FORCE
 FORCE:
