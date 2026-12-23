@@ -367,6 +367,16 @@ Decides: fit-the-room
   and 480 where it does not, since many a desktop dialog is narrower than
   600 and stacking doubles its height, which is the holder's complaint
   about our windows (*The style*).
+- **A form that scrolls only where it must** (diskcfgd `src/settings_dialog.cpp`
+  and netcfgd's network and interface dialogs, each by hand, 2026-12-23):
+  `QScrollArea` asks for 36 letters by 24 at the most, so netcfgd's address
+  fields read "192....". diskcfgd's, which knows a form whose height goes by its
+  width, as a class; netcfgd resized the dialog once, in its constructor.
+- **A window kept on the screen** (beerssh's `bssh_fit_on_screen` for a tab torn
+  out, snurra's `keep_on_screen` for one that grew and `show_at_pointer`; each
+  met on Xvfb as a window mostly out of sight). The frame counts, as in snurra's
+  alone, and one that fills the screen is let be. A size and place remembered
+  from before are `restoreGeometry()`'s, which sees to it itself.
 - **A part of a page that opens under a heading** (beerssh `bssh_foldable`
   in `src/ui/form_wrap.cpp`; the holder, 2026-11-02): what one host in many
   sets squeezed what every host has into a strip.

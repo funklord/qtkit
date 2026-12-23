@@ -5,11 +5,14 @@
 #include <QCalendarWidget>
 #include <QCoreApplication>
 #include <QFormLayout>
+#include <QGuiApplication>
 #include <QHeaderView>
 #include <QHelpEvent>
 #include <QPainter>
 #include <QPointer>
 #include <QPushButton>
+#include <QScreen>
+#include <QScrollBar>
 #include <QStyle>
 #include <QTableView>
 #include <QToolButton>
@@ -87,6 +90,70 @@ int qtkit_page_stack::heightForWidth(int width) const
 {
 	const int edge = 2 * frameWidth();
 	return hasHeightForWidth() ? currentWidget()->heightForWidth(width - edge) + edge : -1;
+}
+
+namespace {
+
+void place_within(QWidget *window, const QPoint &at, const QScreen *screen)
+{
+	if (!screen)
+		return;
+	const QRect room = screen->availableGeometry();
+	// Its frame is known once it has been shown, and none before that.
+	const QSize size = window->frameGeometry().size();
+	const QPoint placed(qMax(room.left(), qMin(at.x(), room.right() + 1 - size.width())),
+	                    qMax(room.top(), qMin(at.y(), room.bottom() + 1 - size.height())));
+	if (placed != window->pos())
+		window->move(placed);
+}
+
+}
+
+void qtkit_place_window(QWidget *window, const QPoint &at)
+{
+	// One not shown yet has no size of its own unless it was given one.
+	if (!window->testAttribute(Qt::WA_Resized) && !window->isVisible())
+		window->adjustSize();
+	const QScreen *there = QGuiApplication::screenAt(at);
+	place_within(window, at, there ? there : QGuiApplication::primaryScreen());
+}
+
+void qtkit_keep_on_screen(QWidget *window)
+{
+	// One that fills the screen is where it should be.
+	if (window->isVisible() && !(window->windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen)))
+		place_within(window, window->pos(), window->screen());
+}
+
+qtkit_form_area::qtkit_form_area(QWidget *form, QWidget *parent) : QScrollArea(parent)
+{
+	setWidgetResizable(true);
+	setFrameShape(QFrame::NoFrame);
+	if (form)
+		setWidget(form);
+}
+
+QSize qtkit_form_area::sizeHint() const
+{
+	const QWidget *form = widget();
+	if (!form)
+		return QScrollArea::sizeHint();
+	const QSize wanted = form->sizeHint().expandedTo(form->minimumSizeHint());
+	const int frame = 2 * frameWidth();
+	// Room for the bar down the side, there or not: where it comes it would
+	// take the form's own, and bring the one along the bottom with it.
+	QSize size(wanted.width() + verticalScrollBar()->sizeHint().width() + frame,
+	           (form->hasHeightForWidth() ? form->heightForWidth(wanted.width()) : wanted.height()) + frame);
+	if (const QScreen *on = screen())
+		size = size.boundedTo(on->availableGeometry().size() * 9 / 10);
+	return size;
+}
+
+bool qtkit_form_area::eventFilter(QObject *watched, QEvent *event)
+{
+	if (watched == widget() && event->type() == QEvent::LayoutRequest)
+		updateGeometry();
+	return QScrollArea::eventFilter(watched, event);
 }
 
 qtkit_elided_label::qtkit_elided_label(QWidget *parent) : qtkit_elided_label(QString(), parent) {}

@@ -6,13 +6,18 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QDialog>
 #include <QFormLayout>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QHelpEvent>
 #include <QImage>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QTableWidget>
 #include <QToolButton>
 #include <QToolTip>
@@ -38,6 +43,62 @@ void test_stack()
 	      "ours for the one it shows");
 	stack.setCurrentIndex(1);
 	check(stack.minimumSizeHint().height() == 900, "and the next when it is turned");
+}
+
+void test_form_area()
+{
+	// Taller than Qt's area asks for, and still within the two thirds of the
+	// screen that Qt opens a window at by itself.
+	const auto fill = [](QWidget *form) {
+		const int most = QScrollArea().fontMetrics().height() * 24;
+		QFormLayout *rows = new QFormLayout(form);
+		while (form->sizeHint().height() <= most)
+			rows->addRow(QStringLiteral("field"), new QLineEdit);
+		return form;
+	};
+	QScrollArea own;
+	own.setWidgetResizable(true);
+	own.setWidget(fill(new QWidget));
+	const int tall = own.widget()->sizeHint().height();
+	check(own.sizeHint().height() < tall, "Qt's area asks for less than its form");
+	QDialog dialog;
+	QVBoxLayout column(&dialog);
+	qtkit_form_area area(fill(new QWidget));
+	column.addWidget(&area);
+	dialog.show();
+	QApplication::processEvents();
+	check(!area.horizontalScrollBar()->isVisible() && !area.verticalScrollBar()->isVisible() &&
+	          area.widget()->height() >= tall,
+	      "a dialog round ours opens with all of it to see");
+	const int before = area.sizeHint().height();
+	static_cast<QFormLayout *>(area.widget()->layout())->addRow(QStringLiteral("one more"), new QLineEdit);
+	QApplication::processEvents();
+	check(column.sizeHint().height() > before + 10, "a row added is asked for as well");
+	area.widget()->setMinimumHeight(20000);
+	check(area.sizeHint().height() <= area.screen()->availableGeometry().height() * 9 / 10,
+	      "and never more than the screen has");
+}
+
+void test_placing()
+{
+	const QRect room = QGuiApplication::primaryScreen()->availableGeometry();
+	QWidget window;
+	window.resize(300, 200);
+	qtkit_place_window(&window, room.bottomRight() - QPoint(20, 20));
+	check(room.contains(window.frameGeometry()) && window.frameGeometry().bottomRight() == room.bottomRight(),
+	      "a window put at the corner lies against it and not over it");
+	qtkit_place_window(&window, room.topLeft() + QPoint(40, 50));
+	check(window.pos() == room.topLeft() + QPoint(40, 50), "where there is room it is where it was put");
+	window.show();
+	window.move(room.right() - 300, 50);
+	window.resize(500, 200);
+	QApplication::processEvents();
+	qtkit_keep_on_screen(&window);
+	check(room.contains(window.frameGeometry()), "one that grew over the edge comes back");
+	window.resize(room.width() + 200, 200);
+	QApplication::processEvents();
+	qtkit_keep_on_screen(&window);
+	check(window.pos().x() == room.left(), "and one wider than the screen shows its left");
 }
 
 void test_elided()
@@ -153,6 +214,8 @@ void test_fit()
 	test_fold();
 	test_crowding();
 	test_stack();
+	test_form_area();
+	test_placing();
 	test_elided();
 	test_form();
 	test_fonts();

@@ -49,8 +49,9 @@ again.
 
 **Widgets that fit their room**: a stack of pages as large as the one it
 shows rather than its largest, a label cut with an ellipsis that still
-knows its whole text, and a form that puts its labels over its fields in a
-narrow window.
+knows its whole text, a form that puts its labels over its fields in a
+narrow window, and one that scrolls where the screen is too small and opens
+as large as it is elsewhere.
 
 **What a finger does** on a page, a list or a button: it drags to scroll
 and then clicks nothing it was put down on, which Qt does, holds for the

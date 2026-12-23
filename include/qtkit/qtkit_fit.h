@@ -6,11 +6,13 @@
 #define QTKIT_FIT_H
 
 #include <QLabel>
+#include <QScrollArea>
 #include <QStackedWidget>
 #include <QStringList>
 #include <QWidget>
 
 class QFormLayout;
+class QPoint;
 class QToolButton;
 class QVBoxLayout;
 
@@ -25,6 +27,29 @@ public:
 	QSize minimumSizeHint() const override;
 	bool hasHeightForWidth() const override;
 	int heightForWidth(int width) const override;
+};
+
+// `window` with its top left corner at `at`, the pointer say, or as near as
+// has all of it, frame and all, on the screen there; larger than the screen,
+// its top left corner is what shows. Qt does this for a menu and for nothing
+// else.
+void qtkit_place_window(QWidget *window, const QPoint &at);
+// The same for one that has grown where it stands, on the screen it is on.
+void qtkit_keep_on_screen(QWidget *window);
+
+// A form that scrolls where the screen is too small for it, and nowhere else.
+// QScrollArea asks for 36 letters by 24 at the most, whatever is in it, so a
+// dialog round a form opened with its fields cut off and two scroll bars.
+// This asks for all of it, up to nine tenths of the screen; Qt opens a window
+// by itself at two thirds of it at the most, and one resized to its sizeHint()
+// before it is shown gets the rest. Resizable from the start, and no frame.
+class qtkit_form_area : public QScrollArea {
+public:
+	explicit qtkit_form_area(QWidget *form = nullptr, QWidget *parent = nullptr);
+	QSize sizeHint() const override;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override;
 };
 
 // One line of plain text, cut with an ellipsis where it has no room, so it
