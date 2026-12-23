@@ -97,6 +97,10 @@ Wayland and, for the screen, Android.
 spreadsheet, where Qt copies one cell and offers nothing. **A find bar** for whatever a
 program shows.
 
+**A wait bar** for whatever takes time: counted where something can be
+counted, moving where not, filling by an estimate where there is one, and
+gone when nothing is coming.
+
 **A start at the login**, kept where the desktop keeps it, so that its own dialog
 and the program's tick box never say different things.
 

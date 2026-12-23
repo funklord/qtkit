@@ -6,6 +6,7 @@
 #include "qtkit/qtkit_navigation.h"
 #include "qtkit/qtkit_notice.h"
 #include "qtkit/qtkit_style.h"
+#include "qtkit/qtkit_wait_bar.h"
 
 #include <QApplication>
 #include <QLineEdit>
@@ -212,6 +213,40 @@ void test_find_by_finger()
 	      "and under a mouse it is as low as it was");
 }
 
+void test_wait()
+{
+	QWidget host;
+	QVBoxLayout column(&host);
+	qtkit_wait_bar *bar = new qtkit_wait_bar;
+	column.addWidget(bar);
+	column.addStretch();
+	host.show();
+	const auto moves = [&] { return bar->isVisible() && bar->minimum() == 0 && bar->maximum() == 0; };
+	check(bar->isHidden(), "a wait bar is hidden while nothing is waited for");
+	bar->busy();
+	QApplication::processEvents();
+	check(moves() && bar->height() == bar->fontMetrics().height(), "moving, a line high, with nothing to count");
+	bar->counted(3, 12);
+	check(bar->isVisible() && bar->maximum() == 12 && bar->value() == 3, "counted where something can be");
+	bar->counted(qint64(3) << 32, qint64(4) << 32);
+	check(bar->value() * 4 == bar->maximum() * 3, "and past what a bar can hold");
+	bar->counted(20, 12);
+	check(bar->value() == 12, "more than all is all");
+	bar->counted(5, 0);
+	check(moves(), "of no known number it moves");
+	bar->timed(600);
+	check(QTest::qWaitFor([&] { return bar->maximum() == 600 && bar->value() > 0; }, 500), "by the time expected it fills");
+	check(QTest::qWaitFor(moves, 3000), "and past that it moves");
+	bar->timed(600);
+	bar->done();
+	QTest::qWait(900);
+	check(bar->isHidden(), "done, it stays hidden");
+	bar->follow(QStringLiteral("Asking..."));
+	const bool asked = moves();
+	bar->follow(QStringLiteral("Asked"));
+	check(asked && bar->isHidden(), "it follows a status that says it waits");
+}
+
 void test_strip()
 {
 	QWidget host;
@@ -354,6 +389,7 @@ void test_page()
 	test_notice();
 	test_find();
 	test_find_by_finger();
+	test_wait();
 	test_strip();
 	test_bottom();
 	test_buttons();

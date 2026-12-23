@@ -753,6 +753,26 @@ Decides: find-bar
 | Return kept from the window | new | a dialog's default button had it as well |
 | A finger's height by the bar itself, where `qtkit_set_touch()` is on | beerssh | the style does it, and beerssh has its own: they stood 23 to 28 pixels. 40 wide and not 48, or four of them leave a phone no room for the words |
 
+## Waiting {#waiting}
+
+Status: settled 2026-12-23
+Decides: wait-bar
+
+`include/qtkit/qtkit_wait_bar.h`, from hydra's `src/wait_bar` (the holder,
+2026-12-23: "Make progress bar in this now, and later in everything that may
+take time"). qtview has the same by hand three times (`duplicates_window`,
+`search_window`, `maintenance_dialog`) and fuzzypickles once.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| Hidden, moving or counted by one call each | hydra | qtview sets a range, a value and shows, at each place |
+| Timed against an estimate, and moving once past it | hydra | |
+| Following a status that ends in an ellipsis | hydra | |
+| Moving where the total is not known | new | a range of nothing to nothing is that by accident, and 0 of 0 was full in hydra's |
+| Bytes, past what an `int` holds | new | a file of 3 GB would count backwards |
+| The range given only where it is another | new | |
+| A line high whatever the font | hydra | there as the font was when it was made, and it was cut or thin after the text's size changed |
+
 ## Starting at the login {#login-start}
 
 Status: settled 2026-12-20
