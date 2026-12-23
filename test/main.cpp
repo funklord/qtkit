@@ -248,6 +248,18 @@ void test_flow_layout()
 	check(wide->geometry().width() == 60, "but not below its own minimum");
 	delete wide;
 
+	QWidget outer;
+	auto *rows = new qtkit_flow_layout(&outer, 0, 10, 10);
+	QWidget *nested = new QWidget;
+	auto *within = new qtkit_flow_layout(nested, 0, 10, 10);
+	for (int i = 0; i < 5; ++i)
+		within->addWidget(box(nested, 80, 20));
+	rows->addWidget(nested);
+	check(rows->sizeHint() == QSize(440, 20) && rows->heightForWidth(440) == 20, "a flow in a flow is one row with room");
+	check(rows->heightForWidth(170) == 80, "and as tall as all its rows without");
+	rows->setGeometry(QRect(0, 0, 170, 80));
+	check(nested->geometry() == QRect(0, 0, 170, 80), "which it is given");
+
 	host.setLayoutDirection(Qt::RightToLeft);
 	flow->setGeometry(QRect(0, 0, 200, 60));
 	check(a->geometry() == QRect(120, 0, 80, 20), "right to left mirrors");

@@ -146,6 +146,10 @@ int qtkit_flow_layout::place(const QRect &rect, bool apply) const
 		// item's own minimum.
 		if (size.width() > area.width())
 			size.setWidth(qMax(area.width(), item->minimumSize().width()));
+		// Its hint is the height at its hint's width: a row of these within a
+		// row of these was cut to its first line.
+		if (item->hasHeightForWidth())
+			size.setHeight(qMax(item->heightForWidth(size.width()), item->minimumSize().height()));
 		if (apply)
 			item->setGeometry(QStyle::visualRect(
 			    parentWidget() ? parentWidget()->layoutDirection() : Qt::LeftToRight,

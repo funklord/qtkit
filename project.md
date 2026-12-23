@@ -873,8 +873,9 @@ full with hydra's test; qtkit's is written fresh, not taken from either.
 | Hidden widgets take no room | new | neither skipped `isEmpty()` items, so hiding a button left its gap; every Qt layout skips them |
 | A lone over-wide item given the line, not below its minimum | new | both placed its full hint past the right edge, the "pen Folde" shape one level down |
 | Right to left mirrored | new | QBoxLayout mirrors; neither copy did |
+| An item asked for its height at the width it gets | new | netcfgd's check boxes, a flow within a flow, were cut to their first line: 15 of 20 out of sight at 412 px (2026-12-23) |
 
-The three new parts were each removed in turn and the suite failed on
+The first three new parts were each removed in turn and the suite failed on
 every one.
 
 ## The icon theme {#icon-theme}
