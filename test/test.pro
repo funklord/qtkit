@@ -13,8 +13,9 @@ CONFIG -= app_bundle
 QT += dbus testlib
 
 # A keyboard with a word on it is made up by Qt's private headers, where the
-# machine has them; the suite says so where it does not.
-qtHaveModule(gui_private) {
+# machine has them; the suite says so where it does not. Qt names the module
+# without them too, as Debian has them in a package of their own.
+exists($$[QT_INSTALL_HEADERS]/QtGui/$$QT_VERSION/QtGui/private/qinputmethod_p.h) {
 	QT += gui-private
 	DEFINES += HAVE_QT_PRIVATE
 }
