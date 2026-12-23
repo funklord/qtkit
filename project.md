@@ -964,7 +964,8 @@ Decides: fields
   that a slot giving it back to the field is obeyed. Not by the button's focus
   policy: the page a button is on takes what the button does not, and the
   keyboard went all the same. The button stands in for the field, as its focus
-  proxy, while Qt gives the focus by the press. A screen reader's
+  proxy, while Qt gives the focus by the press. A combo box, which opens as
+  the finger lifts, the same. A screen reader's
   double tap is no press and is not covered: a program that sends by a button
   still calls `QInputMethod::commit()` there.
 

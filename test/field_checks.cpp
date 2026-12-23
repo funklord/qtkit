@@ -2,11 +2,13 @@
 
 #include "check.h"
 #include "qtkit/qtkit_field.h"
+#include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_style.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QCompleter>
 #include <QImage>
 #include <QInputMethodQueryEvent>
@@ -172,6 +174,12 @@ void test_enter_key()
 	check(asked(Qt::ImSurroundingText).toString() == QLatin1String("words"), "and the field answers the rest itself");
 }
 
+QPointingDevice *touch_screen()
+{
+	static QPointingDevice *made = QTest::createTouchDevice();
+	return made;
+}
+
 // Pressed by a finger beside a field: whether the field has the focus while it
 // is down, and after. The slot may give it back.
 struct focus_kept {
@@ -182,7 +190,6 @@ struct focus_kept {
 
 focus_kept tapped_beside_field(bool give_back, Qt::FocusPolicy policy = Qt::StrongFocus)
 {
-	static QPointingDevice *screen = QTest::createTouchDevice();
 	focus_kept found;
 	// In a page that scrolls, which takes the focus a button does not.
 	QScrollArea window;
@@ -205,13 +212,45 @@ focus_kept tapped_beside_field(bool give_back, Qt::FocusPolicy policy = Qt::Stro
 	line.setFocus();
 	const QPoint at = send.rect().center();
 	QTest::qWait(QApplication::doubleClickInterval() + 100);
-	QTest::touchEvent(&send, screen).press(1, at, &send);
+	QTest::touchEvent(&send, touch_screen()).press(1, at, &send);
 	QTest::qWait(20);
 	found.down = window.focusWidget() == &line;
-	QTest::touchEvent(&send, screen).release(1, at, &send);
+	QTest::touchEvent(&send, touch_screen()).release(1, at, &send);
 	QTest::qWait(20);
 	found.after = window.focusWidget() == &line;
 	check(send.focusPolicy() == policy && !send.focusProxy(), "the button is as it was");
+	return found;
+}
+
+// A combo box in the same place: the focus while the finger is down, and
+// whether it opens.
+focus_kept tapped_combo()
+{
+	focus_kept found;
+	QScrollArea window;
+	QWidget *page = new QWidget;
+	QVBoxLayout column(page);
+	QLineEdit line;
+	QComboBox combo;
+	combo.addItems({ QStringLiteral("one"), QStringLiteral("two") });
+	window.setWidget(page);
+	window.setWidgetResizable(true);
+	qtkit_scroll_by_finger(&window);
+	column.addWidget(&line);
+	column.addWidget(&combo);
+	window.show();
+	window.activateWindow();
+	line.setFocus();
+	const QPoint at = combo.rect().center();
+	QTest::qWait(QApplication::doubleClickInterval() + 100);
+	QTest::touchEvent(&combo, touch_screen()).press(1, at, &combo);
+	QTest::qWait(20);
+	found.down = window.focusWidget() == &line;
+	QTest::touchEvent(&combo, touch_screen()).release(1, at, &combo);
+	QTest::qWait(50);
+	found.clicked = combo.view()->isVisible();
+	found.after = window.focusWidget() == &line;
+	combo.hidePopup();
 	return found;
 }
 
@@ -267,6 +306,7 @@ void test_commit_by_buttons()
 	qtkit_set_finger(1);
 	const focus_kept own = tapped_beside_field(false);
 	check(own.clicked == 1 && !own.down, "Qt's button takes the focus as the finger lands");
+	check(!tapped_combo().down, "and a combo box");
 	check(!tapped_beside_field(false, Qt::NoFocus).down, "or the page it is on, where it takes none");
 #ifdef HAVE_QT_PRIVATE
 	check(read_by_a_button() == QLatin1String("Hello from "),
@@ -279,6 +319,8 @@ void test_commit_by_buttons()
 	check(later.clicked == 1 && later.down && !later.after, "with the call it is as the finger lifts");
 	const focus_kept back = tapped_beside_field(true);
 	check(back.clicked == 1 && back.down && back.after, "and the field keeps it where the slot gives it back");
+	const focus_kept combo = tapped_combo();
+	check(combo.clicked == 1 && combo.down && !combo.after, "a combo box opens with the focus moved as the finger lifts");
 	const focus_kept none = tapped_beside_field(false, Qt::NoFocus);
 	check(none.clicked == 1 && none.down && none.after, "one that takes no focus leaves it where it is");
 #ifdef HAVE_QT_PRIVATE

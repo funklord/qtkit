@@ -277,20 +277,19 @@ protected:
 		const QEvent::Type type = event->type();
 		if (type != QEvent::MouseButtonPress && type != QEvent::TouchBegin && type != QEvent::MouseButtonRelease)
 			return false;
-		// The window has the press before Qt gives the focus by it, and the
-		// button after.
-		if (type == QEvent::MouseButtonPress && watched->isWindowType())
-			stand_in(static_cast<QWindow *>(watched), static_cast<QMouseEvent *>(event));
-		QAbstractButton *button = qobject_cast<QAbstractButton *>(watched);
-		if (!button)
-			return false;
-		if (type == QEvent::MouseButtonRelease) {
-			focus_now(button, static_cast<QMouseEvent *>(event));
+		// The window has the press before Qt gives the focus by it, and what
+		// is pressed after; and the release before the click it makes.
+		if (watched->isWindowType()) {
+			if (type == QEvent::MouseButtonPress)
+				stand_in(static_cast<QWindow *>(watched), static_cast<QMouseEvent *>(event));
+			else if (type == QEvent::MouseButtonRelease)
+				focus_now(static_cast<QMouseEvent *>(event));
 			return false;
 		}
-		if (type == QEvent::MouseButtonPress)
+		if (type == QEvent::MouseButtonPress && watched == m_standing)
 			stand_down();
-		QGuiApplication::inputMethod()->commit();
+		if (type != QEvent::MouseButtonRelease && qobject_cast<QAbstractButton *>(watched))
+			QGuiApplication::inputMethod()->commit();
 		return false;
 	}
 
@@ -299,7 +298,8 @@ private:
 	// keyboard away: the form moves down into its room under the finger, and
 	// the release is beside the button. One that takes none leaves it to the
 	// page it is on, and the keyboard goes as well. So for as long as Qt gives
-	// the focus by this press, the button is the field.
+	// the focus by this press, the button is the field. And so with a combo
+	// box, which opens as the finger lifts.
 	void stand_in(const QWindow *window, const QMouseEvent *press)
 	{
 		stand_down();
@@ -307,14 +307,18 @@ private:
 		QWidget *field = QApplication::focusWidget();
 		if (!qtkit_finger() || !field || !field->testAttribute(Qt::WA_InputMethodEnabled))
 			return;
-		QAbstractButton *button = qobject_cast<QAbstractButton *>(QApplication::widgetAt(press->globalPosition().toPoint()));
-		if (!button || !button->isEnabled() || button->focusProxy() || button->window() != field->window() ||
+		QWidget *button = QApplication::widgetAt(press->globalPosition().toPoint());
+		const QComboBox *combo = qobject_cast<QComboBox *>(button);
+		if (!qobject_cast<QAbstractButton *>(button) && (!combo || combo->isEditable()))
+			return;
+		if (!button->isEnabled() || button->focusProxy() || button->window() != field->window() ||
 		    button->window()->windowHandle() != window || !(field->focusPolicy() & Qt::ClickFocus))
 			return;
 		m_standing = button;
 		m_policy = button->focusPolicy();
 		if (m_policy & Qt::ClickFocus)
 			m_pressed = button;
+		m_from = press->globalPosition();
 		button->setFocusPolicy(Qt::StrongFocus);
 		button->setFocusProxy(field);
 		// Where the press is somebody's who lets it go no further.
@@ -322,22 +326,28 @@ private:
 	}
 	void stand_down()
 	{
-		if (QAbstractButton *button = std::exchange(m_standing, nullptr)) {
+		if (QWidget *button = std::exchange(m_standing, nullptr)) {
 			button->setFocusProxy(nullptr);
 			button->setFocusPolicy(m_policy);
 		}
 	}
 
-	// Before the click, so that what its slot does with the focus stands.
-	void focus_now(QAbstractButton *button, const QMouseEvent *release)
+	// Before the click, so that what its slot does with the focus stands. A
+	// finger that has scrolled the page has let go of the button.
+	void focus_now(const QMouseEvent *release)
 	{
-		if (std::exchange(m_pressed, nullptr) == button && button->isDown() &&
-		    button->rect().contains(release->position().toPoint()))
-			button->setFocus(Qt::MouseFocusReason);
+		QWidget *pressed = std::exchange(m_pressed, nullptr);
+		if (!pressed || !pressed->rect().contains(pressed->mapFromGlobal(release->globalPosition()).toPoint()))
+			return;
+		const QAbstractButton *button = qobject_cast<QAbstractButton *>(pressed);
+		if (button ? button->isDown()
+		           : (release->globalPosition() - m_from).manhattanLength() < QApplication::startDragDistance())
+			pressed->setFocus(Qt::MouseFocusReason);
 	}
 
-	QPointer<QAbstractButton> m_standing;
-	QPointer<QAbstractButton> m_pressed;
+	QPointer<QWidget> m_standing;
+	QPointer<QWidget> m_pressed;
+	QPointF m_from;
 	Qt::FocusPolicy m_policy = Qt::NoFocus;
 };
 
