@@ -6,7 +6,8 @@
 #ifndef QTKIT_FIELD_H
 #define QTKIT_FIELD_H
 
-#include <QComboBox>
+#include "qtkit/qtkit_sheet.h"
+
 #include <QPlainTextEdit>
 #include <QString>
 #include <QStringList>
@@ -19,8 +20,9 @@ class QMimeData;
 
 // A value typed, or chosen from the names there are -- an interface, a
 // stored secret -- where a bare line asks for their spelling to be known.
-// Anything else typed stands: a pattern, a name not made yet.
-class qtkit_choice_edit : public QComboBox {
+// Anything else typed stands: a pattern, a name not made yet. On a phone the
+// names are a sheet in the window (qtkit_sheet.h).
+class qtkit_choice_edit : public qtkit_combo_box {
 	Q_OBJECT
 
 public:

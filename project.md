@@ -809,7 +809,10 @@ Decides: fields
   2026-12-13: text fields where there should be drop-down lists). New: the
   names can be offered anew with what is typed staying, and completion is a
   list rather than in the line, where `eth` typed was read as `eth0`
-  (measured: the suite shows Qt's own doing it). netcfgd's list of
+  (measured: the suite shows Qt's own doing it). On a phone its names are the
+  sheet of *In the window* (netcfgd, 2026-12-23): with Qt's own list a program
+  that took it lost what its own `qtkit_combo_box` had. The row ticked there is
+  the one whose words stand in the field, and the blank is read out as "None". netcfgd's list of
   countries is about regulatory domains and stays there.
 - **A line that grows with its text** (fuzznet `gui/line_box.h`). New:
   signals in place of functions; what goes past the most allowed is cut

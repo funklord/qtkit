@@ -556,7 +556,8 @@ void qtkit_combo_box::showPopup()
 
 bool qtkit_combo_sheet(QComboBox *combo)
 {
-	if (!in_window)
+	// With nothing to list Qt opens nothing either.
+	if (!in_window || combo->count() <= 0)
 		return false;
 	sheet *made = new_sheet(combo);
 	const QPointer<QComboBox> still(combo);
@@ -575,19 +576,28 @@ bool qtkit_combo_sheet(QComboBox *combo)
 			emit still->textActivated(still->itemText(chosen));
 	});
 	const QAbstractItemModel *model = combo->model();
+	// What stands in one that is typed in may be none of them, and Qt's current
+	// row is then the last chosen.
+	const int current = combo->isEditable()
+	                        ? combo->findText(combo->currentText(), Qt::MatchExactly | Qt::MatchCaseSensitive)
+	                        : combo->currentIndex();
 	for (int at = 0; at < combo->count(); ++at) {
 		QListWidgetItem *row = (*list)->add(combo->itemIcon(at), combo->itemText(at));
-		row->setCheckState(at == combo->currentIndex() ? Qt::Checked : Qt::Unchecked);
+		// A blank to choose, for no value, has to be told of as something.
+		if (combo->itemText(at).isEmpty())
+			row->setData(Qt::AccessibleTextRole, QCoreApplication::translate("qtkit_sheet", "None"));
+		row->setCheckState(at == current ? Qt::Checked : Qt::Unchecked);
 		const bool can = model->flags(model->index(at, combo->modelColumn(), combo->rootModelIndex()))
 		                     .testFlag(Qt::ItemIsEnabled);
 		row->setFlags(can ? Qt::ItemIsEnabled | Qt::ItemIsSelectable : Qt::ItemIsSelectable);
 	}
 	// Current and not selected: the one selected row of a list cannot be
 	// selected again, which is how a screen reader would choose it.
-	(*list)->setCurrentRow(combo->currentIndex(), QItemSelectionModel::NoUpdate);
+	(*list)->setCurrentRow(current, QItemSelectionModel::NoUpdate);
 	made->open();
 	(*list)->setFocus();
-	(*list)->scrollToItem((*list)->currentItem());
+	if (QListWidgetItem *row = (*list)->currentItem())
+		(*list)->scrollToItem(row);
 	return true;
 }
 

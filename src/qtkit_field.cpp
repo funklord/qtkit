@@ -24,7 +24,7 @@ Q_LOGGING_CATEGORY(field_log, "qtkit.field", QtInfoMsg)
 
 }
 
-qtkit_choice_edit::qtkit_choice_edit(const QStringList &choices, QWidget *parent) : QComboBox(parent)
+qtkit_choice_edit::qtkit_choice_edit(const QStringList &choices, QWidget *parent) : qtkit_combo_box(parent)
 {
 	setEditable(true);
 	// What is typed is the value, and not one more to offer.

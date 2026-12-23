@@ -2,6 +2,7 @@
 
 #include "check.h"
 #include "qtkit/qtkit_back_key.h"
+#include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_wrapping_label.h"
@@ -132,6 +133,50 @@ void test_reader_among_many()
 	}
 }
 
+// A field to type in or choose from: its names in the window as well.
+void test_choice_edit()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	qtkit_choice_edit *choice = new qtkit_choice_edit({ QStringLiteral("eth0"), QStringLiteral("wlan0") });
+	qtkit_combo_box *none = new qtkit_combo_box;
+	column.addWidget(choice);
+	column.addWidget(none);
+	column.addStretch();
+	window.resize(360, 640);
+	window.show();
+	QApplication::processEvents();
+	const auto ticked = [&] {
+		QStringList said;
+		QListWidget *list = list_in(&window);
+		for (int at = 0; list && at < list->count(); ++at)
+			if (list->item(at)->checkState() == Qt::Checked)
+				said << list->item(at)->text();
+		return said;
+	};
+	choice->setText(QStringLiteral("eth*"));
+	choice->showPopup();
+	QApplication::processEvents();
+	check(list_in(&window) && list_in(&window)->count() == 3 && ticked().isEmpty(),
+	      "a field's names are in the window, none ticked where another is typed");
+	QAccessibleInterface *table = QAccessible::queryAccessibleInterface(list_in(&window));
+	check(!table->tableInterface()->cellAt(0, 0)->text(QAccessible::Name).isEmpty(), "a blank one is read out as something");
+	click(list_in(&window), QStringLiteral("wlan0"));
+	check(choice->text() == QLatin1String("wlan0") && !qtkit_open_sheet(), "one chosen is the value");
+	choice->setText(QStringLiteral("typed"));
+	choice->showPopup();
+	QApplication::processEvents();
+	click(list_in(&window), QStringLiteral("wlan0"));
+	check(choice->text() == QLatin1String("wlan0"), "and the last one chosen again, over what was typed since");
+	choice->showPopup();
+	QApplication::processEvents();
+	check(ticked() == QStringList{ QStringLiteral("wlan0") }, "which is ticked then");
+	qtkit_open_sheet()->close();
+	none->showPopup();
+	QApplication::processEvents();
+	check(!qtkit_open_sheet(), "with nothing to choose from nothing opens");
+}
+
 int windows()
 {
 	int shown = 0;
@@ -172,6 +217,7 @@ void test_sheet(QApplication &application)
 	QTest::qWait(50);
 
 	qtkit_set_in_window(true);
+	test_choice_edit();
 	int activated = -1;
 	QObject::connect(&combo, &QComboBox::activated, [&](int at) { activated = at; });
 	qobject_cast<QStandardItemModel *>(combo.model())->item(2)->setEnabled(false);
