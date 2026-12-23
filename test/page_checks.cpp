@@ -180,6 +180,38 @@ void test_find()
 	check(count->text().isEmpty(), "with nothing typed nothing is said");
 }
 
+// Under whatever style the program has, its own as well.
+void test_find_by_finger()
+{
+	QWidget host;
+	QVBoxLayout column(&host);
+	qtkit_find_bar bar;
+	column.addWidget(&bar);
+	column.addStretch();
+	bar.setStyleSheet(QStringLiteral("QToolButton { padding: 0px }"));
+	bar.offer_case();
+	host.resize(360, 200);
+	host.show();
+	bar.begin();
+	QApplication::processEvents();
+	const auto lowest = [&] {
+		int least = 1000;
+		for (const QWidget *each : bar.findChildren<QToolButton *>(Qt::FindDirectChildrenOnly))
+			least = qMin(least, each->height());
+		return qMin(least, bar.findChild<QLineEdit *>(QStringLiteral("find_field"))->height());
+	};
+	const int by_mouse = lowest();
+	qtkit_set_finger(1);
+	qtkit_set_touch(true);
+	check(QTest::qWaitFor([&] { return lowest() >= qtkit_style::k_target; }, 3000), "a finger finds each part of a find bar");
+	check(bar.findChild<QLineEdit *>(QStringLiteral("find_field"))->width() >= 80 && host.width() == 360,
+	      "with room for the words on a phone");
+	qtkit_set_touch(false);
+	qtkit_set_finger(-1);
+	check(by_mouse < qtkit_style::k_target && QTest::qWaitFor([&] { return lowest() == by_mouse; }, 3000),
+	      "and under a mouse it is as low as it was");
+}
+
 void test_strip()
 {
 	QWidget host;
@@ -321,6 +353,7 @@ void test_page()
 {
 	test_notice();
 	test_find();
+	test_find_by_finger();
 	test_strip();
 	test_bottom();
 	test_buttons();

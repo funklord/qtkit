@@ -3,6 +3,7 @@
 #include "qtkit/qtkit_find_bar.h"
 
 #include "qtkit/qtkit_field.h"
+#include "qtkit/qtkit_style.h"
 
 #include <QHBoxLayout>
 #include <QKeyEvent>
@@ -66,7 +67,32 @@ qtkit_find_bar::qtkit_find_bar(QWidget *parent)
 	connect(on, &QToolButton::clicked, this, [this] { go(true); });
 	connect(close, &QToolButton::clicked, this, &qtkit_find_bar::dismiss);
 	// Return too comes to keyPressEvent(), after the field has had it.
+	fit_finger();
 	hide();
+}
+
+// By the bar itself and not by the style alone, which a program may not have
+// on (beerssh, 2026-12-20: they stood 23 to 28 pixels). As wide as they are
+// tall would leave the words no room on a phone.
+void qtkit_find_bar::fit_finger()
+{
+	constexpr int wide = 40;
+	const bool touch = qtkit_touch();
+	for (QWidget *each : findChildren<QWidget *>(Qt::FindDirectChildrenOnly)) {
+		if (each == m_count)
+			continue;
+		const QSize least(touch && each != m_field ? wide : 0, touch ? qtkit_style::k_target : 0);
+		if (each->minimumSize() != least)
+			each->setMinimumSize(least);
+	}
+}
+
+void qtkit_find_bar::changeEvent(QEvent *event)
+{
+	QWidget::changeEvent(event);
+	// qtkit_set_touch() says so by this one.
+	if (event->type() == QEvent::StyleChange)
+		fit_finger();
 }
 
 void qtkit_find_bar::begin()

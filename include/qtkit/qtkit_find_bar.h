@@ -44,8 +44,10 @@ signals:
 
 protected:
 	void keyPressEvent(QKeyEvent *event) override;
+	void changeEvent(QEvent *event) override;
 
 private:
+	void fit_finger();
 	void go(bool forward);
 	void dismiss();
 
