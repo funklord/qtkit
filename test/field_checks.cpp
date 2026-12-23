@@ -14,6 +14,7 @@
 #include <QLineEdit>
 #include <QMimeData>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QTest>
 #include <QVBoxLayout>
 
@@ -179,14 +180,19 @@ struct focus_kept {
 	bool after = false;
 };
 
-focus_kept tapped_beside_field(bool give_back)
+focus_kept tapped_beside_field(bool give_back, Qt::FocusPolicy policy = Qt::StrongFocus)
 {
 	static QPointingDevice *screen = QTest::createTouchDevice();
 	focus_kept found;
-	QWidget window;
-	QVBoxLayout column(&window);
+	// In a page that scrolls, which takes the focus a button does not.
+	QScrollArea window;
+	QWidget *page = new QWidget;
+	QVBoxLayout column(page);
 	QLineEdit line;
 	QPushButton send(QStringLiteral("Send"));
+	send.setFocusPolicy(policy);
+	window.setWidget(page);
+	window.setWidgetResizable(true);
 	column.addWidget(&line);
 	column.addWidget(&send);
 	QObject::connect(&send, &QPushButton::clicked, [&] {
@@ -205,6 +211,7 @@ focus_kept tapped_beside_field(bool give_back)
 	QTest::touchEvent(&send, screen).release(1, at, &send);
 	QTest::qWait(20);
 	found.after = window.focusWidget() == &line;
+	check(send.focusPolicy() == policy && !send.focusProxy(), "the button is as it was");
 	return found;
 }
 
@@ -260,6 +267,7 @@ void test_commit_by_buttons()
 	qtkit_set_finger(1);
 	const focus_kept own = tapped_beside_field(false);
 	check(own.clicked == 1 && !own.down, "Qt's button takes the focus as the finger lands");
+	check(!tapped_beside_field(false, Qt::NoFocus).down, "or the page it is on, where it takes none");
 #ifdef HAVE_QT_PRIVATE
 	check(read_by_a_button() == QLatin1String("Hello from "),
 	      "Qt has a button read a field without the word still being written");
@@ -271,6 +279,8 @@ void test_commit_by_buttons()
 	check(later.clicked == 1 && later.down && !later.after, "with the call it is as the finger lifts");
 	const focus_kept back = tapped_beside_field(true);
 	check(back.clicked == 1 && back.down && back.after, "and the field keeps it where the slot gives it back");
+	const focus_kept none = tapped_beside_field(false, Qt::NoFocus);
+	check(none.clicked == 1 && none.down && none.after, "one that takes no focus leaves it where it is");
 #ifdef HAVE_QT_PRIVATE
 	check(read_by_a_button() == QLatin1String("Hello from ana"), "and what is still being written is read");
 #endif
