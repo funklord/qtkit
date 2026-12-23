@@ -17,8 +17,6 @@
 
 namespace {
 
-Q_LOGGING_CATEGORY(value_log, "qtkit.value", QtInfoMsg)
-
 bool told = true;
 
 // A control with no value of its own to ask for: it is in words, and among
@@ -75,6 +73,8 @@ QAccessibleInterface *tell(const QString &name, QObject *object)
 }
 
 #ifdef Q_OS_ANDROID
+Q_LOGGING_CATEGORY(value_log, "qtkit.value", QtInfoMsg)
+
 // Installed after Qt's own, which is asked first otherwise and is there once
 // there is a widget; as qtkit_sheet.cpp does for its own.
 class value_teller : public QObject {
