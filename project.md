@@ -704,6 +704,7 @@ beerssh's `src/ui/interface_scale`.
 | Part | Taken from | Why, and what the other did |
 |---|---|---|
 | Read again as the program comes to the front | both | Android tells a Qt program nothing of it |
+| And heard from Android whenever it changes | new | the program was in front 0.7 s before Android had told it, on a busy phone, and stayed large (`make test-phone`, 2026-12-23); and the quick settings change it with the program in front all along |
 | From the size each font began at | both | Android's are in whole pixels, and one carried on from the last drifts |
 | The fonts of classes as well | fuzzypickles | Android's theme gives buttons and lists their own, and beerssh's set the application's alone |
 | Every widget given a font of its own | beerssh | fuzzypickles' titles each had to say so, and what forgot stayed small |
@@ -723,7 +724,9 @@ the size Android's theme has written, which knows no scale, so nothing is kept
 and no clock is asked; and the font is said to be the program's, or Qt reads
 it anew from another file, with another scale, as the phone turns dark. From
 Android 14 large text grows by less than small, so a control whose text is not
-the plain text's size may be a few per cent off after such an install.
+the plain text's size may be a few per cent off after such an install. Where
+that file is missing or half written Qt falls back on a font of its own, a
+third larger than the phone's, and gets Android's size here.
 `make test-phone`, `text-fresh`.
 
 ## One copy of a program {#single-instance}

@@ -113,7 +113,16 @@ qreal scale_in_fonts()
 {
 	const qreal usual = usual_size();
 	const int size = QFontDatabase::systemFont(QFontDatabase::GeneralFont).pixelSize();
-	if (usual <= 0 || size <= 0) {
+	if (usual > 0 && size <= 0) {
+		// The file Qt keeps them in was not there or not whole, and what it
+		// takes instead is a third larger than the rest of the phone.
+		qCWarning(text_size_log, "Qt has none of Android's fonts; its own is made Android's usual %g pixels", usual);
+		QFont font = QGuiApplication::font();
+		font.setPixelSize(qRound(usual));
+		QGuiApplication::setFont(font);
+		return 1;
+	}
+	if (usual <= 0) {
 		qCWarning(text_size_log, "Android's text is %g and Qt's %d pixels; Qt's is taken to be the usual size", usual, size);
 		return 1;
 	}
@@ -122,6 +131,32 @@ qreal scale_in_fonts()
 	qCInfo(text_size_log, "Qt's text is %d pixels where Android's usual is %g: %g times its size from the start", size,
 	       usual, has);
 	return has;
+}
+#endif
+
+#ifdef Q_OS_ANDROID
+// On Android's own thread.
+void text_changed(JNIEnv *, jclass, jfloat scale)
+{
+	const auto take = [scale] {
+		if (following)
+			qtkit_set_text_scale(scale);
+	};
+	if (qApp)
+		QMetaObject::invokeMethod(qApp, take, Qt::QueuedConnection);
+}
+
+// android/qtkit_activity.java, in the package by qtkit.pri.
+void hear_changes()
+{
+	const char *const java_class = "org/qtproject/qt/android/qtkit_activity";
+	const JNINativeMethod methods[] = { { "text_changed", "(F)V", reinterpret_cast<void *>(text_changed) } };
+	QJniEnvironment env;
+	const bool heard = env.registerNativeMethods(java_class, methods, 1) &&
+	                   QJniObject::callStaticMethod<jboolean>(java_class, "watch_text", "()Z");
+	if (env.checkAndClearExceptions() || !heard)
+		qCWarning(text_size_log, "%s does not say when the text's size changes, being in no package made without "
+		          "`make install` into it; it is read as the program comes to the front", java_class);
 }
 #endif
 
@@ -247,6 +282,9 @@ void qtkit_follow_text_size(QApplication &application, bool follow)
 	if (connected)
 		return;
 	connected = true;
+#ifdef Q_OS_ANDROID
+	hear_changes();
+#endif
 	QObject::connect(&application, &QGuiApplication::applicationStateChanged, &application,
 	                 [](Qt::ApplicationState state) {
 		if (following && state == Qt::ApplicationActive)
