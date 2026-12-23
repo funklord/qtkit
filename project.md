@@ -563,6 +563,7 @@ beerssh's and snurra's (`app/back_key`) grown from it, and netcfgd's
 | The program's step back, asked by a function | new | snurra's filter knew its own library |
 | The keyboard put away first | beerssh | Qt did, until Android gave the key to us |
 | Android's thread not waited on | all four | Qt waits, and froze where a drop-down was opening: netcfgd, 5 of 24 cold starts |
+| The Menu key too | beerssh | the one other key Qt waits for an answer to: a menu opened by its press was being given its surface as the release came, and Android ended the program. It goes on to the program as any key |
 
 **Tried on an emulator on 2026-12-17**, Android 16 and Qt 6.12.0, and kept as
 `make test-phone` (`test/phone/`): a menu, a sheet, a drop-down, a dialog, a

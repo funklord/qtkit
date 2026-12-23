@@ -26,7 +26,8 @@ class QApplication;
 // On Android it has Back from Android itself, ahead of Qt, which keeps
 // Android's thread waiting for the answer and stops for good where a
 // drop-down is being opened: more often than not, where Back came within
-// 0.2 s of the tap. The Java for that comes with qtkit.pri, and the manifest
+// 0.2 s of the tap. The Menu key too, which goes on to the program as
+// Qt::Key_Menu. The Java for that comes with qtkit.pri, and the manifest
 // may say what it likes of enableOnBackInvokedCallback.
 class qtkit_back_key : public QObject {
 	Q_OBJECT

@@ -26,6 +26,10 @@ import java.lang.reflect.Proxy;
  * swipe is then the callback alone, and the key is both. The window's own
  * callback is wrapped for the first, rather than an activity made of our
  * own, because a home-screen icon names its activity.
+ *
+ * And the Menu key, the one other Qt waits for an answer to: a menu opened by
+ * its press was being given its surface as the release came, and Android ended
+ * the program (beerssh, 2026-12-17).
  */
 public final class qtkit_back {
 	private qtkit_back() {
@@ -33,6 +37,7 @@ public final class qtkit_back {
 
 	/* Must not wait for Qt's thread. */
 	private static native void pressed();
+	private static native void menu(boolean down, boolean repeat);
 
 	/* All of these on Android's own thread. */
 	private static OnBackInvokedCallback invoked;
@@ -91,6 +96,10 @@ public final class qtkit_back {
 	/* One Back is one call, as the key is let go of; a press held is nothing
 	 * more, a cancelled one is nothing, and one the callback has had is done. */
 	private static boolean key(KeyEvent event) {
+		if (event.getKeyCode() == KeyEvent.KEYCODE_MENU) {
+			menu(event.getAction() == KeyEvent.ACTION_DOWN, event.getRepeatCount() > 0);
+			return true;
+		}
 		if (event.getKeyCode() != KeyEvent.KEYCODE_BACK) {
 			return false;
 		}

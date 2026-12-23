@@ -13,6 +13,8 @@
 #include <QWidget>
 #include <QWindow>
 
+#include <iterator>
+
 #ifdef Q_OS_ANDROID
 #include <QInputMethod>
 #include <QJniEnvironment>
@@ -278,15 +280,24 @@ static void back_pressed(JNIEnv *, jclass)
 		    nullptr, type, Qt::Key_Back, Qt::NoModifier);
 }
 
+// The Menu key, among Qt's events like any other: what the program does with
+// it is its own.
+static void menu_key(JNIEnv *, jclass, jboolean down, jboolean repeat)
+{
+	QWindowSystemInterface::handleKeyEvent<QWindowSystemInterface::AsynchronousDelivery>(
+	    nullptr, down ? QEvent::KeyPress : QEvent::KeyRelease, Qt::Key_Menu, Qt::NoModifier, QString(), repeat);
+}
+
 // android/qtkit_back.java, in the package by qtkit.pri.
 bool qtkit_back_key::take_from_android()
 {
 	const char *const java_class = "se/vibes/qtkit/qtkit_back";
 	const JNINativeMethod methods[] = {
 		{ "pressed", "()V", reinterpret_cast<void *>(back_pressed) },
+		{ "menu", "(ZZ)V", reinterpret_cast<void *>(menu_key) },
 	};
 	QJniEnvironment env;
-	if (!env.registerNativeMethods(java_class, methods, 1)) {
+	if (!env.registerNativeMethods(java_class, methods, int(std::size(methods)))) {
 		qCWarning(back_log, "%s is not in the package, which is made without `make install` into it; Back is "
 		          "left to Qt, which can stop the program for good as a drop-down opens", java_class);
 		return false;
