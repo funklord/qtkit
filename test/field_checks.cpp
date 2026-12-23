@@ -13,7 +13,13 @@
 #include <QLineEdit>
 #include <QMimeData>
 #include <QPushButton>
+#include <QTest>
 #include <QVBoxLayout>
+
+#ifdef HAVE_QT_PRIVATE
+#include <QtGui/private/qinputmethod_p.h>
+#include <qpa/qplatforminputcontext.h>
+#endif
 
 #include <cstdio>
 
@@ -164,10 +170,62 @@ void test_enter_key()
 	check(asked(Qt::ImSurroundingText).toString() == QLatin1String("words"), "and the field answers the rest itself");
 }
 
+#ifdef HAVE_QT_PRIVATE
+// A phone's keyboard, as far as a word it still holds.
+class held_word : public QPlatformInputContext {
+public:
+	QString word;
+	QWidget *field = nullptr;
+	bool isValid() const override { return true; }
+	void hold(const QString &text)
+	{
+		word = text;
+		QInputMethodEvent composing(word, {});
+		QApplication::sendEvent(field, &composing);
+	}
+	void commit() override
+	{
+		QInputMethodEvent done;
+		done.setCommitString(std::exchange(word, QString()));
+		if (!done.commitString().isEmpty())
+			QApplication::sendEvent(field, &done);
+	}
+};
+
+// Before the call and after it: what a button's slot reads of the field.
+void test_word_held()
+{
+	held_word keyboard;
+	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = &keyboard;
+	QWidget window;
+	QVBoxLayout column(&window);
+	QLineEdit line;
+	QPushButton send(QStringLiteral("Send"));
+	send.setFocusPolicy(Qt::NoFocus);
+	column.addWidget(&line);
+	column.addWidget(&send);
+	window.show();
+	keyboard.field = &line;
+	QString read;
+	QObject::connect(&send, &QPushButton::clicked, [&] { read = line.text(); });
+	line.setText(QStringLiteral("Hello from "));
+	keyboard.hold(QStringLiteral("ana"));
+	QTest::mouseClick(&send, Qt::LeftButton);
+	check(read == QLatin1String("Hello from "), "Qt has a button read a field without the word still being written");
+	qtkit_commit_by_buttons(*qApp);
+	QTest::mouseClick(&send, Qt::LeftButton);
+	check(read == QLatin1String("Hello from ana"), "with the call it is read whole");
+	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = nullptr;
+}
+#else
+void test_word_held() { std::printf("note: no private headers of Qt here; a word still being written is not checked\n"); }
+#endif
+
 }
 
 void test_field()
 {
+	test_word_held();
 	test_enter_key();
 	test_words();
 	test_choice();

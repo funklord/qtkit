@@ -15,6 +15,7 @@
 
 #include <functional>
 
+class QApplication;
 class QCheckBox;
 class QMimeData;
 
@@ -40,6 +41,12 @@ public:
 // Search, say, as a Return. Qt answers Next wherever another widget is below
 // the field, so that Enter went to the button beside it and sent nothing.
 void qtkit_enter_key(QWidget *field, Qt::EnterKeyType key);
+
+// A button pressed takes the word still being written with it: a phone's
+// keyboard has it as a suggestion until a space comes, outside the field's
+// text(), and a message was sent without its last word. Called once, in main().
+// Not by a screen reader, whose double tap is no press.
+void qtkit_commit_by_buttons(QApplication &application);
 
 // Words over as many lines as they take, up to `rows`, and scrolling past
 // that. Return sends and Shift+Return is a new line, as messengers have it;

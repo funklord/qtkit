@@ -4,9 +4,12 @@
 
 #include "qtkit/qtkit_flow_layout.h"
 
+#include <QAbstractButton>
+#include <QApplication>
 #include <QCheckBox>
 #include <QCompleter>
 #include <QCoreApplication>
+#include <QInputMethod>
 #include <QInputMethodQueryEvent>
 #include <QKeyEvent>
 #include <QLineEdit>
@@ -253,4 +256,29 @@ private:
 void qtkit_enter_key(QWidget *field, Qt::EnterKeyType key)
 {
 	new enter_key_filter(field, key);
+}
+
+namespace {
+
+// By the press, which comes before any button says that it was clicked. Qt
+// does it as the focus moves, and a button on a phone does not take that.
+class word_committer : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if ((event->type() == QEvent::MouseButtonPress || event->type() == QEvent::TouchBegin) &&
+		    qobject_cast<QAbstractButton *>(watched))
+			QGuiApplication::inputMethod()->commit();
+		return false;
+	}
+};
+
+}
+
+void qtkit_commit_by_buttons(QApplication &application)
+{
+	application.installEventFilter(new word_committer(&application));
 }

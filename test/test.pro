@@ -12,6 +12,13 @@ CONFIG -= app_bundle
 # testlib for its touches alone; without QTEST_MAIN no crash handler comes.
 QT += dbus testlib
 
+# A keyboard with a word on it is made up by Qt's private headers, where the
+# machine has them; the suite says so where it does not.
+qtHaveModule(gui_private) {
+	QT += gui-private
+	DEFINES += HAVE_QT_PRIVATE
+}
+
 include(../qtkit.pri)
 
 QMAKE_CXXFLAGS += -Wall -Wextra

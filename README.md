@@ -118,7 +118,8 @@ and there is nothing to call.
 
 **Two fields**: one that offers the names there are to choose from and
 takes anything else typed, as typed; and one that grows line by line with
-what is written, for a message.
+what is written, for a message. And **a button that reads a field** gets the word a
+phone's keyboard is still holding as a suggestion.
 
 **Its flow layout** puts a row of buttons on as many lines as the window
 needs. A plain horizontal row can only squeeze its buttons until their

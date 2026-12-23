@@ -875,6 +875,14 @@ Decides: fields
   answers Next wherever another widget is below it, so Enter under a line
   with a Send button went to the button and sent nothing.
 
+- **The word still being written, taken as a button is pressed**
+  (`qtkit_commit_by_buttons`, fuzzypickles `gui/src/main.cpp`; hydra and
+  netcfgd do it by hand where each had met it): a phone's keyboard has the
+  last word as a suggestion, outside the field's text, and "Hello from ana"
+  was sent as "Hello from". One call for every button. A screen reader's
+  double tap is no press and is not covered: a program that sends by a button
+  still calls `QInputMethod::commit()` there.
+
 Their text goes by `text()` and `setText()`, `QLineEdit`'s names and not
 ours, so that a form changes the type and nothing else.
 
