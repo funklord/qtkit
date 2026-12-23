@@ -862,8 +862,10 @@ Samsung's ignores the type, so a Samsung phone does not show it.
 `make test-phone` has both. `display` fails with the mend left out: drawn at 420
 dots where Android had 560. **`behind` passes without it too**, 60 times put
 away and brought back on Android 16 in hull (2026-12-23), so it shows that the
-mend does no harm and not that it mends: the endless wait itself was measured
-by hydra and beerssh alone, on Qt 6.11 and other phones.
+mend does no harm and not that it mends. The endless wait was seen by hydra and
+beerssh, on Qt 6.12 and an Android 16 emulator, about one time in twelve and
+otherwise than here: the screen turned off, the display resized meanwhile, and
+something repainting all along (their `tool/check-surface-wait.sh`).
 
 The Java is in Qt's own package, since what it calls is private to it, and
 qtkit.pri brings it as it does Back's. hydra, snurra, netcfgd and

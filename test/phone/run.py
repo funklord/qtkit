@@ -475,13 +475,35 @@ def behind(device, words):
 
 # Three letters on the keyboard itself, which keeps them as a word it may yet
 # change; `input text` comes as keys and never is one.
-def word(device, _):
-	to_the_field(device)
-	time.sleep(2)
+def top_of_keyboard(device):
 	keys = re.search(r"type=ime frame=\[\d+,(\d+)\]", device.shell("dumpsys window"))
 	if not keys:
 		raise NotSetUp("Android knows of no keyboard")
-	top = int(keys.group(1))
+	return int(keys.group(1))
+
+
+# Whether it can be tapped with the keyboard up. The package whose window is
+# made smaller moves it over the keyboard, a while later on a busy machine. In
+# the other Android moves the whole window, and Qt does not say how far.
+def over_keyboard(device, name):
+	end = time.time() + 15
+	while True:
+		_, y, _, height = device.place(name)
+		if y + height <= top_of_keyboard(device):
+			return True
+		if time.time() > end:
+			break
+		time.sleep(0.5)
+	if device.package.endswith("key"):
+		raise NotSetUp(f"{name} stayed under the keyboard")
+	print(f"note: {name} is under the keyboard as Qt has it, and is not tapped", flush=True)
+	return False
+
+
+def word(device, _):
+	to_the_field(device)
+	time.sleep(2)
+	top = top_of_keyboard(device)
 	x, y = device.width // 2, top + int((device.height - top) * 0.45)
 	device.forget()
 	for _ in range(3):
@@ -490,14 +512,25 @@ def word(device, _):
 	# The keyboard of Android 16's image does; the desktop suite holds a word.
 	if any(line.startswith("field told 3") for line in device.said()):
 		print("note: this keyboard gives each letter at once, so no word was held", flush=True)
-	_, y, _, height = device.place("read")
-	if y + height > top:
-		# Android has moved the whole window up, and Qt does not say how far.
-		print("note: the button is under the keyboard as Qt has it, and is not tapped", flush=True)
+	if over_keyboard(device, "read"):
+		device.tap("read")
+		time.sleep(1.5)
+		said_once(device, "field has 3")
+
+
+# What the finger is on must not move as it lands, as in word(). With words the
+# program is started again, and leaves out what sees to it.
+def pick(device, words):
+	if words:
+		device.start(device.package, words)
+	to_the_field(device)
+	time.sleep(2)
+	if not over_keyboard(device, "pick"):
 		return
-	device.tap("read")
+	device.forget()
+	device.tap("pick")
 	time.sleep(1.5)
-	said_once(device, "field has 3")
+	expect(device.state()["popup"] == 1, f"no list opened: {device.said()}")
 
 
 # Qt does this itself since 6.12: the status bar and the gesture bar are
@@ -741,7 +774,7 @@ for name, case in (
 for name, case in (
 	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
-	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret), ("word", word),
+	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret), ("word", word), ("pick", pick),
 	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("choice", choice), ("awake", awake), ("reader-return", reader_return), ("old-reader", old_reader),
 ):
 	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "awake", "reader-return", "old-reader") else "finger/" + name] = (case, "")
@@ -882,6 +915,8 @@ def main():
 				# Those an older Android alone can fail are asked for by name.
 				chosen = options.cases or [name for name in CASES if name != "old-reader"]
 				failed += run(device, package, chosen)
+				# It goes on behind, and its beats would be taken for the next's.
+				device.shell(f"am force-stop {package}")
 				ran += len(chosen)
 		finally:
 			device.close()

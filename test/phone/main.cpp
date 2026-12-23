@@ -178,12 +178,17 @@ int main(int argc, char **argv)
 	line->addWidget(field, 1);
 	l->addLayout(line);
 	QObject::connect(button("read", line), &QPushButton::clicked, [field] { SAY("field has %d", int(field->text().size())); });
+	QComboBox *pick = new QComboBox;
+	pick->addItems({ "a", "b" });
+	pick->setObjectName("pick");
+	line->addWidget(pick);
 	QObject::connect(field, &QLineEdit::textChanged, [](const QString &t) { SAY("field told %d", int(t.size())); });
 	qtkit_scroll_by_finger(area);
 	qtkit_scroll_lists_by_finger(app);
 	qtkit_keep_caret_in_sight(area);
 	qtkit_still_lists(app);
-	qtkit_commit_by_buttons(app);
+	if (!app.arguments().contains("--focus-as-qt"))
+		qtkit_commit_by_buttons(app);
 
 	QObject::connect(area->verticalScrollBar(), &QScrollBar::valueChanged, [](int v) { SAY("page %d", v); });
 	QObject::connect(list->verticalScrollBar(), &QScrollBar::valueChanged, [](int v) { SAY("rows %d", v); });
@@ -235,7 +240,7 @@ int main(int argc, char **argv)
 		last = now;
 		for (QWidget *w : all) {
 			static const QStringList told = { "qmenu", "sheet", "dialog", "deeper", "left", "right", "p1", "p2", "p3",
-				                          "sheetcombo", "plaincombo", "choice", "list", "field", "read", "qtkit_sheet_list" };
+				                          "sheetcombo", "plaincombo", "choice", "list", "field", "read", "pick", "qtkit_sheet_list" };
 			if (told.contains(w->objectName()))
 				where(w);
 		}
