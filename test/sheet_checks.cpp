@@ -11,21 +11,26 @@
 #include <QAccessible>
 #include <QAction>
 #include <QApplication>
+#include <QClipboard>
 #include <QContextMenuEvent>
-#include <QKeyEvent>
 #include <QDial>
 #include <QDialog>
+#include <QFormLayout>
+#include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
+#include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QStandardItemModel>
 #include <QTest>
+#include <QTextCursor>
 #include <QTimer>
 #include <QToolButton>
 #include <QTreeWidget>
@@ -226,6 +231,108 @@ void test_values()
 	check(told(&after), "and that can be ended");
 }
 
+void ask_menu(QWidget *on)
+{
+	const QPoint at = on->rect().center();
+	QContextMenuEvent event(QContextMenuEvent::Mouse, at, on->mapToGlobal(at));
+	QApplication::sendEvent(on, &event);
+	QApplication::processEvents();
+}
+
+void close_open()
+{
+	if (QWidget *open = qtkit_open_sheet())
+		open->close();
+	QApplication::processEvents();
+}
+
+void test_described()
+{
+	QWidget window;
+	QFormLayout form(&window);
+	qtkit_combo_box band, told;
+	band.addItem(QStringLiteral("80 MHz"));
+	told.setAccessibleDescription(QStringLiteral("its own"));
+	form.addRow(QStringLiteral("Channel &width:"), &band);
+	form.addRow(QStringLiteral("Other:"), &told);
+	window.show();
+	check(band.accessibleDescription() == QLatin1String("Channel width"), "a combo box is described by its label");
+	check(told.accessibleDescription() == QLatin1String("its own"), "unless the program has said it");
+}
+
+// The menus nobody asked Qt for by name.
+void test_own_menus()
+{
+	QWidget window;
+	window.resize(400, 600);
+	QVBoxLayout column(&window);
+	QLineEdit line(QStringLiteral("some words"));
+	QPlainTextEdit text(QStringLiteral("more words"));
+	QSpinBox number;
+	qtkit_choice_edit choice({ QStringLiteral("eth0") });
+	QLabel label(QStringLiteral("<b>bold</b> words")), still(QStringLiteral("not to select"));
+	label.setTextInteractionFlags(Qt::TextSelectableByMouse);
+	QPushButton acting(QStringLiteral("acting"));
+	QAction act(QStringLiteral("Act"));
+	acting.addAction(&act);
+	acting.setContextMenuPolicy(Qt::ActionsContextMenu);
+	QLineEdit signalling;
+	signalling.setContextMenuPolicy(Qt::CustomContextMenu);
+	int asked = 0;
+	QObject::connect(&signalling, &QWidget::customContextMenuRequested, [&] { ++asked; });
+	for (QWidget *each : std::initializer_list<QWidget *>{ &line, &text, &number, &choice, &label, &still, &acting, &signalling })
+		column.addWidget(each);
+	window.show();
+	window.activateWindow();
+	line.setFocus();
+	QApplication::processEvents();
+
+	ask_menu(&line);
+	check(QApplication::activePopupWidget() && !qtkit_open_sheet(), "a field's own menu is a window");
+	while (QWidget *popup = QApplication::activePopupWidget())
+		popup->close();
+
+	qtkit_menus_in_window(*qApp);
+	QClipboard *board = QApplication::clipboard();
+	board->setText(QStringLiteral("before"));
+	line.setSelection(5, 5);
+	ask_menu(&line);
+	check(!QApplication::activePopupWidget() && list_in(&window), "with the call it is a sheet");
+	const auto choose = [&](const QString &starting) {
+		QListWidget *list = list_in(&window);
+		QString whole;
+		for (const QString &row : rows(list))
+			if (row.startsWith(starting))
+				whole = row;
+		if (list && !whole.isEmpty())
+			click(list, whole);
+		return !whole.isEmpty();
+	};
+	check(choose(QStringLiteral("Copy")) && board->text() == QLatin1String("words"), "and copies what was selected");
+	check(line.hasFocus() && line.selectedText() == QLatin1String("words"), "which is as it was, the field written in again");
+	ask_menu(text.viewport());
+	check(choose(QStringLiteral("Select All")) && text.textCursor().selectedText() == QLatin1String("more words"),
+	      "a text's too");
+	ask_menu(&number);
+	check(list_in(&window) != nullptr, "a number's");
+	close_open();
+	ask_menu(&choice);
+	check(rows(list_in(&window)).filter(QStringLiteral("Paste")).size() == 1, "one that is typed in and chosen from");
+	close_open();
+	ask_menu(&label);
+	check(choose(QStringLiteral("Copy")) && board->text() == QLatin1String("bold words"),
+	      "a label's words are copied, without their marks");
+	ask_menu(&still);
+	check(!qtkit_open_sheet() && !QApplication::activePopupWidget(), "one that cannot be selected offers nothing");
+	int acted = 0;
+	QObject::connect(&act, &QAction::triggered, [&] { ++acted; });
+	ask_menu(&acting);
+	check(choose(QStringLiteral("Act")) && acted == 1, "a widget's actions");
+	ask_menu(&signalling);
+	check(asked == 1 && !qtkit_open_sheet(), "one with a menu by its signal keeps it");
+	check(!QApplication::activePopupWidget(), "and none of them was a window");
+}
+
 int windows()
 {
 	int shown = 0;
@@ -268,6 +375,8 @@ void test_sheet(QApplication &application)
 	qtkit_set_in_window(true);
 	test_choice_edit();
 	test_values();
+	test_described();
+	test_own_menus();
 	int activated = -1;
 	QObject::connect(&combo, &QComboBox::activated, [&](int at) { activated = at; });
 	qobject_cast<QStandardItemModel *>(combo.model())->item(2)->setEnabled(false);

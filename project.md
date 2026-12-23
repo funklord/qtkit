@@ -508,6 +508,7 @@ fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
 | A label's Copy by it | new | `Qt::ActionsContextMenu` always makes a window |
 | With a sheet open, the window has no other child for a screen reader | snurra's `in_window`, 2026-12-17 | Qt finds what a finger explores by the first child that has the place, and the sheet is the last: a row touched read out the list behind it, and a double tap worked that. snurra's is for a window that is a plain `QWidget`; here a `QMainWindow` and a `QDialog` too |
 | The row a double tap turned on, and it alone left selected | new, for snurra's report | the first selected was taken, so in a list of which many can be selected nothing came of the second row on |
+| A combo box described by its label | bbq-predictor `src/ui/main_window.cpp` | Qt's bridge to TalkBack tells no relation, and a combo box's name is its value: "80 MHz", and never of what. By hand there, for each |
 | On a desktop a message is a `QMessageBox` | new | fuzzypickles' is a sheet there too |
 
 The suite counts the windows, chooses as TalkBack does, by the cell's
@@ -526,9 +527,19 @@ fuzznet's `press_again.h` (the same button twice within ten seconds) and
 its `fzn_select_rows_through_cells`, for a tree under a screen reader,
 stay there: no second tree has wanted either.
 
+**The menus Qt opens by itself** (`qtkit_menus_in_window`, 2026-12-23): a
+field's, a text's, `Qt::ActionsContextMenu`, and no tooltips. snurra
+(`src/in_window.cpp`) and netcfgd (`gui/src/in_window.cpp`) had each written
+it, and fuzzypickles calls snurra's. snurra's knew the line edit alone and
+netcfgd's the texts too. New: a spin box's and an editable combo box's, whose
+line leaves the menu to them; a selectable label's Copy, which netcfgd
+swallowed; a widget that asked for its menu by a signal keeps it; and **what is
+selected stays so**: a field lets go of it as the focus goes to the sheet, so
+Copy copied nothing. The list takes the focus as a popup does now, in every
+sheet of a menu.
+
 **A program's own `QMenu::exec`, `setMenu` and `QDialog` still make
-windows**, as do a line edit's own menu, `Qt::ActionsContextMenu` and
-tooltips. Nothing here finds them: the guard below makes them safe.
+windows**. Nothing here finds them: the guard below makes them safe.
 
 **One thing is left**: in a list of which many can be selected, a double tap
 on the row already chosen takes it out of the selection and does nothing

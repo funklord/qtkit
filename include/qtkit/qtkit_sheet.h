@@ -21,6 +21,7 @@
 
 class QAbstractItemView;
 class QAction;
+class QApplication;
 class QLineEdit;
 class QMenu;
 class QMenuBar;
@@ -36,6 +37,12 @@ void qtkit_set_in_window(bool on);
 void qtkit_popup_menu(QMenu *menu, QWidget *context, const QPoint &global);
 // As QMenu::exec(): the action chosen, which has been triggered, or null.
 QAction *qtkit_exec_menu(QMenu *menu, QWidget *context, const QPoint &global);
+// The menus Qt opens by itself, in the window too: a field's Cut, Copy and
+// Paste, a text's, a label's Copy, and Qt::ActionsContextMenu. And no
+// tooltips. Called once, in main(). A widget with a menu of its own by its
+// event handler, of a class that has one of Qt's, sets another policy than
+// Qt::DefaultContextMenu or is passed over; on a desktop nothing changes.
+void qtkit_menus_in_window(QApplication &application);
 // In place of QToolButton::setMenu().
 void qtkit_attach_menu(QToolButton *button, QMenu *menu);
 // A menu bar's menus, on an unfolded phone with a desktop's layout.
@@ -46,13 +53,21 @@ void qtkit_show_message(QWidget *context, const QString &title, const QString &t
                         Qt::TextFormat format = Qt::PlainText);
 
 // A combo box that opens as a sheet. A class, and not an event filter over
-// Qt's: a screen reader opens one by its showPopup().
+// Qt's: a screen reader opens one by its showPopup(). There it is described
+// by the label it is the buddy of, as a form's rows are, unless the program
+// has described it: Android is told its value alone.
 class qtkit_combo_box : public QComboBox {
 	Q_OBJECT
 
 public:
 	using QComboBox::QComboBox;
 	void showPopup() override;
+
+protected:
+	void showEvent(QShowEvent *event) override;
+
+private:
+	QString m_described;
 };
 // The same for a combo box of somebody else's, from its own showPopup() or a
 // hook there: false where it is to show its own list.

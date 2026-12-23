@@ -71,7 +71,8 @@ finger that has no tooltips.
 alone: Qt there ends a program that opens one as a window of its own while
 a screen reader is running, which is for the people who need it read out.
 A row in them can be chosen by the screen reader, which in Qt's own lists
-only marks it.
+only marks it. The menus Qt opens by itself come there too, a field's Cut, Copy
+and Paste among them, after one call, `qtkit_menus_in_window(app)`.
 
 **A dialog under a screen reader** on Android no longer ends the program
 either, nor any other window of its own: one call in `main()`,

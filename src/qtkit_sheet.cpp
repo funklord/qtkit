@@ -6,11 +6,14 @@
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_wrapping_label.h"
 
+#include <QAbstractSpinBox>
 #include <QAccessible>
 #include <QAccessibleWidget>
 #include <QAction>
 #include <QApplication>
+#include <QClipboard>
 #include <QCloseEvent>
+#include <QContextMenuEvent>
 #include <QEventLoop>
 #include <QFrame>
 #include <QGuiApplication>
@@ -27,8 +30,12 @@
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPersistentModelIndex>
+#include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
+#include <QScrollBar>
+#include <QTextDocument>
+#include <QTextEdit>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWindow>
@@ -340,8 +347,104 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 	});
 	show();
 	made->open();
-	(*list)->setFocus();
+	// As a menu takes it: for any other reason a field lets go of what is
+	// selected in it, and its Copy had nothing to copy.
+	(*list)->setFocus(Qt::PopupFocusReason);
 }
+
+// The menus Qt makes by itself, for the widgets it makes them for.
+class menu_keeper : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (!in_window || !watched->isWidgetType())
+			return false;
+		// A tooltip is a window as well, and nothing rests over a phone.
+		if (event->type() == QEvent::ToolTip)
+			return true;
+		if (event->type() != QEvent::ContextMenu)
+			return false;
+		// "Scroll here" and the like, which no finger needs.
+		if (qobject_cast<QScrollBar *>(watched))
+			return true;
+		QWidget *on = static_cast<QWidget *>(watched);
+		const QPoint at = static_cast<QContextMenuEvent *>(event)->globalPos();
+		// What a viewport shows is its area's.
+		if (QAbstractScrollArea *area = qobject_cast<QAbstractScrollArea *>(on->parentWidget());
+		    area && area->viewport() == on && on->contextMenuPolicy() == Qt::DefaultContextMenu)
+			on = area;
+		QMenu *menu = menu_of(on, at);
+		if (!menu)
+			return false;
+		event->accept();
+		if (menu->isEmpty()) {
+			delete menu;
+			return true;
+		}
+		menu->setAttribute(Qt::WA_DeleteOnClose);
+		if (const QPointer<QWidget> writing = QApplication::focusWidget())
+			connect(menu, &QMenu::aboutToHide, writing, [writing] { writing->setFocus(Qt::PopupFocusReason); });
+		qtkit_popup_menu(menu, on, at);
+		return true;
+	}
+
+private:
+	static QMenu *menu_of(QWidget *on, const QPoint &at)
+	{
+		if (on->contextMenuPolicy() == Qt::ActionsContextMenu) {
+			QMenu *menu = new QMenu(on);
+			menu->addActions(on->actions());
+			return menu;
+		}
+		if (on->contextMenuPolicy() != Qt::DefaultContextMenu)
+			return nullptr;
+		if (QLineEdit *line = qobject_cast<QLineEdit *>(on))
+			return line->createStandardContextMenu();
+		// The line in these leaves the menu to them.
+		if (QComboBox *combo = qobject_cast<QComboBox *>(on))
+			return combo->isEditable() ? combo->lineEdit()->createStandardContextMenu() : nullptr;
+		if (qobject_cast<QAbstractSpinBox *>(on)) {
+			QLineEdit *line = on->findChild<QLineEdit *>();
+			return line ? line->createStandardContextMenu() : nullptr;
+		}
+		if (QPlainTextEdit *text = qobject_cast<QPlainTextEdit *>(on))
+			return text->createStandardContextMenu(text->viewport()->mapFromGlobal(at));
+		if (QTextEdit *text = qobject_cast<QTextEdit *>(on))
+			return text->createStandardContextMenu(text->viewport()->mapFromGlobal(at));
+		// Qt makes one of its own for text that can be selected, and hands it
+		// to nobody. qtkit's label has a Copy of its own already.
+		if (QLabel *label = qobject_cast<QLabel *>(on);
+		    label && !qobject_cast<qtkit_wrapping_label *>(on) &&
+		    (label->textInteractionFlags() & Qt::TextSelectableByMouse)) {
+			QMenu *menu = new QMenu(label);
+			QAction *copy = menu->addAction(QCoreApplication::translate("qtkit_sheet", "Copy"));
+			QObject::connect(copy, &QAction::triggered, label, [words = words_of(label)] {
+				QGuiApplication::clipboard()->setText(words);
+			});
+			return menu;
+		}
+		return nullptr;
+	}
+
+	static QString words_of(const QLabel *label)
+	{
+		if (label->hasSelectedText())
+			return label->selectedText();
+		const bool rich = label->textFormat() == Qt::RichText || label->textFormat() == Qt::MarkdownText ||
+		                  (label->textFormat() == Qt::AutoText && Qt::mightBeRichText(label->text()));
+		if (!rich)
+			return label->text();
+		QTextDocument document;
+		if (label->textFormat() == Qt::MarkdownText)
+			document.setMarkdown(label->text());
+		else
+			document.setHtml(label->text());
+		return document.toPlainText();
+	}
+};
 
 // A window as a screen reader is told of it: with a sheet open over it, that
 // and nothing else. Qt finds what is under a finger by the first child that
@@ -497,6 +600,11 @@ QAction *qtkit_exec_menu(QMenu *menu, QWidget *context, const QPoint &global)
 	return result;
 }
 
+void qtkit_menus_in_window(QApplication &application)
+{
+	application.installEventFilter(new menu_keeper(&application));
+}
+
 void qtkit_attach_menu(QToolButton *button, QMenu *menu)
 {
 	if (!in_window) {
@@ -552,6 +660,24 @@ void qtkit_combo_box::showPopup()
 {
 	if (!qtkit_combo_sheet(this))
 		QComboBox::showPopup();
+}
+
+void qtkit_combo_box::showEvent(QShowEvent *event)
+{
+	QComboBox::showEvent(event);
+	// What the program has said is left as it is.
+	if (!in_window || !parentWidget() || accessibleDescription() != m_described)
+		return;
+	for (const QLabel *label : parentWidget()->findChildren<QLabel *>()) {
+		if (label->buddy() != this)
+			continue;
+		QString said = without_marks(label->text()).trimmed();
+		while (said.endsWith(QLatin1Char(':')))
+			said.chop(1);
+		m_described = said;
+		setAccessibleDescription(said);
+		return;
+	}
 }
 
 bool qtkit_combo_sheet(QComboBox *combo)
