@@ -773,6 +773,30 @@ take time"). qtview has the same by hand three times (`duplicates_window`,
 | The range given only where it is another | new | |
 | A line high whatever the font | hydra | there as the font was when it was made, and it was cut or thin after the text's size changed |
 
+## Values and old phones {#value-guard}
+
+Status: settled 2026-12-23
+Decides: value-guard
+
+`include/qtkit/qtkit_value_guard.h`, from bbq-predictor's
+`src/ui/accessibility`, its one copy, and with nothing for a program to do.
+Before Android 11 (API 30) a program of Qt 6.12 ends at a touch while a screen
+reader, or any other accessibility service, runs: Qt tells of a value with a
+constructor those have not, and leaves the refusal standing. bbq-predictor met
+it on a Note 9 with a button remapper. A scroll bar has a value, so it is
+every program with a list; hydra, netcfgd, fuzzypickles, snurra and beerssh
+had nothing against it.
+
+| Part | Taken from | Why, and what bbq-predictor did |
+|---|---|---|
+| No value of a slider, scroll bar, dial or progress bar | bbq-predictor | Qt then asks for nothing |
+| Nor of a spin box | new | it has one as well |
+| The value among the words instead | new | there a slider is read out without it |
+| On an Android before 11 alone | new | there on every phone, and a newer one was told of no value either |
+
+`make test-phone PHONE_CASES=old-reader` with `ANDROID_SERIAL` naming a phone
+of API 29, which hull has (`android:29/google_apis`).
+
 ## Starting at the login {#login-start}
 
 Status: settled 2026-12-20

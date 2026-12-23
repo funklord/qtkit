@@ -5,6 +5,7 @@
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
+#include "qtkit/qtkit_value_guard.h"
 #include "qtkit/qtkit_wrapping_label.h"
 
 #include <QAccessible>
@@ -12,13 +13,17 @@
 #include <QApplication>
 #include <QContextMenuEvent>
 #include <QKeyEvent>
+#include <QDial>
 #include <QDialog>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
+#include <QProgressBar>
 #include <QPushButton>
+#include <QScrollBar>
+#include <QSpinBox>
 #include <QStandardItemModel>
 #include <QTest>
 #include <QTimer>
@@ -177,6 +182,50 @@ void test_choice_edit()
 	check(!qtkit_open_sheet(), "with nothing to choose from nothing opens");
 }
 
+// On an old phone Qt cannot tell a value without ending the program.
+void test_values()
+{
+	const auto told = [](QWidget *control) {
+		return QAccessible::queryAccessibleInterface(control)->valueInterface() != nullptr;
+	};
+	QSlider before;
+	check(qtkit_values_told() && told(&before), "Qt tells a control's value");
+	qtkit_set_values_told(false);
+	QSlider slider;
+	QScrollBar bar;
+	QDial dial;
+	QSpinBox box;
+	QDoubleSpinBox fine;
+	QProgressBar far;
+	slider.setValue(7);
+	box.setSuffix(QStringLiteral(" km"));
+	box.setValue(12);
+	far.setValue(40);
+	int silent = 0;
+	for (QWidget *each : QWidgetList{ &slider, &bar, &dial, &box, &fine, &far })
+		silent += !told(each);
+	check(silent == 6, "and none where that ends the program");
+	const auto words = [](QWidget *control) {
+		return QAccessible::queryAccessibleInterface(control)->text(QAccessible::Value);
+	};
+	check(words(&slider) == QLatin1String("7") && words(&box) == QLatin1String("12 km") &&
+	          words(&far) == QLatin1String("40%") &&
+	          QAccessible::queryAccessibleInterface(&bar)->role() == QAccessible::ScrollBar,
+	      "there it is in words, and the control is what it was");
+	slider.setAccessibleName(QStringLiteral("Volume"));
+	check(QAccessible::queryAccessibleInterface(&slider)->text(QAccessible::Description) == QLatin1String("7"),
+	      "which describe one that has a name");
+	bar.setAccessibleName(QStringLiteral("Page"));
+	bar.setToolTip(QStringLiteral("where it is"));
+	check(QAccessible::queryAccessibleInterface(&bar)->text(QAccessible::Description) == QLatin1String("where it is"),
+	      "but how far a list is scrolled is no words");
+	QTreeWidget list;
+	check(QAccessible::queryAccessibleInterface(&list)->tableInterface(), "nothing else is told of otherwise");
+	qtkit_set_values_told(true);
+	QSlider after;
+	check(told(&after), "and that can be ended");
+}
+
 int windows()
 {
 	int shown = 0;
@@ -218,6 +267,7 @@ void test_sheet(QApplication &application)
 
 	qtkit_set_in_window(true);
 	test_choice_edit();
+	test_values();
 	int activated = -1;
 	QObject::connect(&combo, &QComboBox::activated, [&](int at) { activated = at; });
 	qobject_cast<QStandardItemModel *>(combo.model())->item(2)->setEnabled(false);

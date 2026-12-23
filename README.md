@@ -111,6 +111,10 @@ Back came as a drop-down was opening. One object made in `main()`,
 `qtkit_back_key back(app)`; the Java it needs comes into the package by
 itself.
 
+**On a phone before Android 11** Qt ends a program that has a scroll bar as
+soon as a screen reader asks about it. With qtkit in the program it does not,
+and there is nothing to call.
+
 **Two fields**: one that offers the names there are to choose from and
 takes anything else typed, as typed; and one that grows line by line with
 what is written, for a message.
