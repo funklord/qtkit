@@ -20,11 +20,12 @@ qreal qtkit_system_text_scale();
 // where a person comes from who has changed it. Called in main() before the
 // first window, and after whatever else sets the application's font. With
 // `follow` false, for a program that lets its user choose, the text goes back
-// to the size it had.
+// to its usual size.
 void qtkit_follow_text_size(QApplication &application, bool follow = true);
 
-// Every font the program has, `scale` times the size it began at -- of the
-// beginning and not of now, so that scales do not multiply: the
+// Every font the program has, `scale` times its usual size -- of that and not
+// of now, so that scales do not multiply, nor with the one that is in Qt's
+// fonts already where the program was first started at a large size: the
 // application's, each class's own, and that of each widget given one, so a
 // title stays larger than what it heads. What a list's item or a document
 // was given is its own, and stays.

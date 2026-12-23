@@ -13,8 +13,12 @@
 #include <QVariant>
 #include <QWidget>
 
+#include <utility>
+
 #ifdef Q_OS_ANDROID
 #include <QCoreApplication>
+#include <QFontDatabase>
+#include <QJniEnvironment>
 #include <QJniObject>
 #endif
 
@@ -25,6 +29,7 @@ Q_LOGGING_CATEGORY(text_size_log, "qtkit.text_size", QtInfoMsg)
 constexpr char keep_property[] = "qtkit_keep_font_size";
 constexpr char basis_property[] = "qtkit_font_basis";
 
+// What the fonts are now of their usual size. begin() finds it out.
 qreal applied = 1;
 bool following = false;
 
@@ -64,6 +69,77 @@ basis basis_of(const QFont &font)
 	return { font, applied, font };
 }
 
+#ifdef Q_OS_ANDROID
+// The size of Android's plain text at the usual scale, in the pixels Qt counts
+// in, or 0 where it does not say: what the theme has written, and not what
+// comes of it, which has the owner's scale in it.
+qreal usual_size()
+{
+	const QJniObject context = QNativeInterface::QAndroidApplication::context();
+	const QJniObject theme = context.isValid()
+	    ? context.callObjectMethod("getTheme", "()Landroid/content/res/Resources$Theme;") : QJniObject();
+	if (!theme.isValid())
+		return 0;
+	const jint style = QJniObject::getStaticField<jint>("android/R$attr", "textAppearance");
+	const jint size = QJniObject::getStaticField<jint>("android/R$attr", "textSize");
+	QJniEnvironment env;
+	const jintArray wanted = env->NewIntArray(1);
+	env->SetIntArrayRegion(wanted, 0, 1, &size);
+	// As Qt's ExtractStyle.java asks for the font it calls the default.
+	const QJniObject found = theme.callObjectMethod(
+	    "obtainStyledAttributes", "(Landroid/util/AttributeSet;[III)Landroid/content/res/TypedArray;",
+	    jobject(nullptr), wanted, style, jint(0));
+	env->DeleteLocalRef(wanted);
+	const QJniObject value("android/util/TypedValue");
+	const bool said = found.isValid() && value.isValid() &&
+	                  found.callMethod<jboolean>("getValue", "(ILandroid/util/TypedValue;)Z", jint(0), value.object());
+	if (found.isValid())
+		found.callMethod<void>("recycle");
+	if (env.checkAndClearExceptions() || !said)
+		return 0;
+	constexpr jint dimension = 5, scaled = 2; // TypedValue's TYPE_DIMENSION and COMPLEX_UNIT_SP
+	const jint data = value.getField<jint>("data");
+	if (value.getField<jint>("type") != dimension || (data & 0xf) != scaled)
+		return 0;
+	return QJniObject::callStaticMethod<jfloat>("android/util/TypedValue", "complexToFloat", "(I)F", data);
+}
+
+// What the fonts Qt began with have of the owner's scale in them already. Qt
+// reads Android's at the program's first start on a phone, as large as they
+// are then, and keeps them in a file that does not say how large that was: an
+// install at twice the size had it four times over (bbq-predictor,
+// 2026-12-21). So its own font is held against what the theme has written.
+qreal scale_in_fonts()
+{
+	const qreal usual = usual_size();
+	const int size = QFontDatabase::systemFont(QFontDatabase::GeneralFont).pixelSize();
+	if (usual <= 0 || size <= 0) {
+		qCWarning(text_size_log, "Android's text is %g and Qt's %d pixels; Qt's is taken to be the usual size", usual, size);
+		return 1;
+	}
+	// Qt drops what is over a whole pixel, so within one is the usual size.
+	const qreal has = qAbs(size - usual) <= 1 ? 1 : size / usual;
+	qCInfo(text_size_log, "Qt's text is %d pixels where Android's usual is %g: %g times its size from the start", size,
+	       usual, has);
+	return has;
+}
+#endif
+
+// Before the fonts are first looked at.
+void begin()
+{
+	static bool begun = false;
+	if (std::exchange(begun, true))
+		return;
+#ifdef Q_OS_ANDROID
+	applied = scale_in_fonts();
+	// Said to be the program's, or Qt reads it anew as the phone turns dark,
+	// from the other file, with whatever scale that one has.
+	// Not QApplication's, which forgets the classes' fonts.
+	QGuiApplication::setFont(QGuiApplication::font());
+#endif
+}
+
 struct carried {
 	QPointer<QWidget> widget;
 	QFont font;
@@ -95,6 +171,7 @@ qreal qtkit_system_text_scale()
 
 qreal qtkit_text_scale()
 {
+	begin();
 	return applied;
 }
 
@@ -105,6 +182,7 @@ void qtkit_keep_font_size(QWidget *widget, bool keep)
 
 void qtkit_set_text_scale(qreal scale)
 {
+	begin();
 	static basis all = basis_of(QApplication::font());
 	static QHash<QByteArray, basis> own;
 

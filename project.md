@@ -660,6 +660,18 @@ beerssh's `src/ui/interface_scale`.
 
 `make test-phone`, `text-size`, changes it in Android with the program behind.
 
+**Installed at a large size** (bbq-predictor, 2026-12-21): Qt reads Android's
+fonts at a program's first start on a phone, as large as they are then, and
+keeps them in a file that does not say so. Scaled again, an install at 2.0 had
+its text at four times the size. bbq-predictor wrote the scale down beside
+Qt's file, telling a new file by its age. Here Qt's own font is held against
+the size Android's theme has written, which knows no scale, so nothing is kept
+and no clock is asked; and the font is said to be the program's, or Qt reads
+it anew from another file, with another scale, as the phone turns dark. From
+Android 14 large text grows by less than small, so a control whose text is not
+the plain text's size may be a few per cent off after such an install.
+`make test-phone`, `text-fresh`.
+
 ## One copy of a program {#single-instance}
 
 Status: settled 2026-12-20
