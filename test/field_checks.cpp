@@ -2,6 +2,7 @@
 
 #include "check.h"
 #include "qtkit/qtkit_field.h"
+#include "qtkit/qtkit_style.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -170,6 +171,43 @@ void test_enter_key()
 	check(asked(Qt::ImSurroundingText).toString() == QLatin1String("words"), "and the field answers the rest itself");
 }
 
+// Pressed by a finger beside a field: whether the field has the focus while it
+// is down, and after. The slot may give it back.
+struct focus_kept {
+	int clicked = 0;
+	bool down = false;
+	bool after = false;
+};
+
+focus_kept tapped_beside_field(bool give_back)
+{
+	static QPointingDevice *screen = QTest::createTouchDevice();
+	focus_kept found;
+	QWidget window;
+	QVBoxLayout column(&window);
+	QLineEdit line;
+	QPushButton send(QStringLiteral("Send"));
+	column.addWidget(&line);
+	column.addWidget(&send);
+	QObject::connect(&send, &QPushButton::clicked, [&] {
+		++found.clicked;
+		if (give_back)
+			line.setFocus();
+	});
+	window.show();
+	window.activateWindow();
+	line.setFocus();
+	const QPoint at = send.rect().center();
+	QTest::qWait(QApplication::doubleClickInterval() + 100);
+	QTest::touchEvent(&send, screen).press(1, at, &send);
+	QTest::qWait(20);
+	found.down = window.focusWidget() == &line;
+	QTest::touchEvent(&send, screen).release(1, at, &send);
+	QTest::qWait(20);
+	found.after = window.focusWidget() == &line;
+	return found;
+}
+
 #ifdef HAVE_QT_PRIVATE
 // A phone's keyboard, as far as a word it still holds.
 class held_word : public QPlatformInputContext {
@@ -192,8 +230,8 @@ public:
 	}
 };
 
-// Before the call and after it: what a button's slot reads of the field.
-void test_word_held()
+// What a button's slot reads of a field with a word still being written.
+QString read_by_a_button()
 {
 	held_word keyboard;
 	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = &keyboard;
@@ -211,21 +249,39 @@ void test_word_held()
 	line.setText(QStringLiteral("Hello from "));
 	keyboard.hold(QStringLiteral("ana"));
 	QTest::mouseClick(&send, Qt::LeftButton);
-	check(read == QLatin1String("Hello from "), "Qt has a button read a field without the word still being written");
-	qtkit_commit_by_buttons(*qApp);
-	QTest::mouseClick(&send, Qt::LeftButton);
-	check(read == QLatin1String("Hello from ana"), "with the call it is read whole");
 	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = nullptr;
+	return read;
 }
-#else
-void test_word_held() { std::printf("note: no private headers of Qt here; a word still being written is not checked\n"); }
 #endif
+
+// Before the call and after it.
+void test_commit_by_buttons()
+{
+	qtkit_set_finger(1);
+	const focus_kept own = tapped_beside_field(false);
+	check(own.clicked == 1 && !own.down, "Qt's button takes the focus as the finger lands");
+#ifdef HAVE_QT_PRIVATE
+	check(read_by_a_button() == QLatin1String("Hello from "),
+	      "Qt has a button read a field without the word still being written");
+#else
+	std::printf("note: no private headers of Qt here; a word still being written is not checked\n");
+#endif
+	qtkit_commit_by_buttons(*qApp);
+	const focus_kept later = tapped_beside_field(false);
+	check(later.clicked == 1 && later.down && !later.after, "with the call it is as the finger lifts");
+	const focus_kept back = tapped_beside_field(true);
+	check(back.clicked == 1 && back.down && back.after, "and the field keeps it where the slot gives it back");
+#ifdef HAVE_QT_PRIVATE
+	check(read_by_a_button() == QLatin1String("Hello from ana"), "and what is still being written is read");
+#endif
+	qtkit_set_finger(-1);
+}
 
 }
 
 void test_field()
 {
-	test_word_held();
+	test_commit_by_buttons();
 	test_enter_key();
 	test_words();
 	test_choice();

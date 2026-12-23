@@ -950,7 +950,12 @@ Decides: fields
   (`qtkit_commit_by_buttons`, fuzzypickles `gui/src/main.cpp`; hydra and
   netcfgd do it by hand where each had met it): a phone's keyboard has the
   last word as a suggestion, outside the field's text, and "Hello from ana"
-  was sent as "Hello from". One call for every button. A screen reader's
+  was sent as "Hello from". One call for every button. **And under a finger a
+  button takes the focus as it lifts**: taken as it landed, the keyboard went,
+  the page moved down by 312 pixels under the finger and nothing was clicked
+  (`make test-phone`, `finger/word`, with `adjustResize`; beerssh's password
+  prompt had it, and its buttons take no focus at all). Before the click, so
+  that a slot giving it back to the field is obeyed. A screen reader's
   double tap is no press and is not covered: a program that sends by a button
   still calls `QInputMethod::commit()` there.
 

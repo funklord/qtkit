@@ -3,6 +3,7 @@
 #include "qtkit/qtkit_field.h"
 
 #include "qtkit/qtkit_flow_layout.h"
+#include "qtkit/qtkit_style.h"
 
 #include <QAbstractButton>
 #include <QApplication>
@@ -15,6 +16,7 @@
 #include <QLineEdit>
 #include <QLoggingCategory>
 #include <QMimeData>
+#include <QMouseEvent>
 #include <QScrollBar>
 #include <QSignalBlocker>
 #include <QTextBlock>
@@ -269,10 +271,42 @@ public:
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
-		if ((event->type() == QEvent::MouseButtonPress || event->type() == QEvent::TouchBegin) &&
-		    qobject_cast<QAbstractButton *>(watched))
+		const QEvent::Type type = event->type();
+		if (type != QEvent::MouseButtonPress && type != QEvent::TouchBegin && type != QEvent::MouseButtonRelease &&
+		    type != QEvent::Polish)
+			return false;
+		QAbstractButton *button = qobject_cast<QAbstractButton *>(watched);
+		if (!button)
+			return false;
+		if (type == QEvent::Polish)
+			focus_later(button);
+		else if (type == QEvent::MouseButtonRelease)
+			focus_now(button, static_cast<QMouseEvent *>(event));
+		else
 			QGuiApplication::inputMethod()->commit();
 		return false;
+	}
+
+private:
+	static constexpr char k_later[] = "qtkit_focus_at_release";
+
+	// Not at the press, whose taking the focus from the field puts a phone's
+	// keyboard away: the form moves down into its room under the finger, and
+	// the release is beside the button.
+	static void focus_later(QAbstractButton *button)
+	{
+		if (!qtkit_finger() || !(button->focusPolicy() & Qt::ClickFocus))
+			return;
+		button->setFocusPolicy(Qt::FocusPolicy(button->focusPolicy() & ~Qt::ClickFocus));
+		button->setProperty(k_later, true);
+	}
+
+	// Before the click, so that what its slot does with the focus stands.
+	static void focus_now(QAbstractButton *button, const QMouseEvent *release)
+	{
+		if (button->isDown() && button->rect().contains(release->position().toPoint()) &&
+		    button->property(k_later).toBool())
+			button->setFocus(Qt::MouseFocusReason);
 	}
 };
 
