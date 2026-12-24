@@ -138,7 +138,7 @@ public final class qtkit_activity {
 				}
 				beat();
 				stopped = which;
-				watch.postDelayed(() -> look(which), LOOK_MS);
+				look_later(which);
 			}
 
 			@Override
@@ -167,15 +167,26 @@ public final class qtkit_activity {
 		return true;
 	}
 
-	private static void look(Activity activity) {
+	private static void look_later(Activity activity) {
+		final long due = SystemClock.uptimeMillis() + LOOK_MS;
+		watch.postDelayed(() -> look(activity, due), LOOK_MS);
+	}
+
+	private static void look(Activity activity, long due) {
 		watch.removeCallbacksAndMessages(null);
 		if (stopped != activity) {
 			return;
 		}
+		/* Late, it was stood still itself: Android freezes the whole process
+		 * after a minute or so behind, and Qt's thread has not had its turn
+		 * since. A thread that does wait is found by the looks after. */
+		if (SystemClock.uptimeMillis() - due > LOOK_MS) {
+			beat();
+		}
 		if (SystemClock.uptimeMillis() - beaten > SILENT_MS) {
 			activity.runOnUiThread(() -> release(activity));
 		}
-		watch.postDelayed(() -> look(activity), LOOK_MS);
+		look_later(activity);
 	}
 
 	/* A surface nobody sees, which ends the wait; the suspend queued behind

@@ -473,8 +473,25 @@ def behind(device, words):
 		device.shell("input keyevent 224; wm size reset; wm density reset; wm dismiss-keyguard")
 
 
-# Three letters on the keyboard itself, which keeps them as a word it may yet
-# change; `input text` comes as keys and never is one.
+# Android stops the whole process a minute or so after it went behind. Come back,
+# nothing of it is to say that Qt's thread alone had stood still.
+def frozen(device, _):
+	for cycle in range(3):
+		start = os.path.getsize(device.log_path)
+		device.shell("input keyevent 3")
+		time.sleep(4)
+		said = device.shell(f"am freeze {device.package}")
+		if "rror" in said or "nknown" in said:
+			raise NotSetUp(f"it is not frozen: {said[:200]}")
+		time.sleep(7)
+		device.shell(f"am start -W -n {device.package}/{ACTIVITY}")
+		expect(device.state(25), f"it stood still as it came back, cycle {cycle + 1}")
+		with open(device.log_path, "rb") as log:
+			log.seek(start)
+			hangs = re.findall(rb"(?m)^.*silent for over.*$", log.read())
+		expect(not hangs, f"taken for a hang, cycle {cycle + 1}: {hangs}")
+
+
 def top_of_keyboard(device):
 	keys = re.search(r"type=ime frame=\[\d+,(\d+)\]", device.shell("dumpsys window"))
 	if not keys:
@@ -500,6 +517,8 @@ def over_keyboard(device, name):
 	return False
 
 
+# Three letters on the keyboard itself, which keeps them as a word it may yet
+# change; `input text` comes as keys and never is one.
 def word(device, _):
 	to_the_field(device)
 	time.sleep(2)
@@ -775,9 +794,9 @@ for name, case in (
 	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret), ("word", word), ("pick", pick),
-	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("choice", choice), ("awake", awake), ("reader-return", reader_return), ("old-reader", old_reader),
+	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("choice", choice), ("awake", awake), ("reader-return", reader_return), ("old-reader", old_reader),
 ):
-	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "awake", "reader-return", "old-reader") else "finger/" + name] = (case, "")
+	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "frozen", "awake", "reader-return", "old-reader") else "finger/" + name] = (case, "")
 
 
 def run(device, package, chosen):

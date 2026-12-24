@@ -848,6 +848,7 @@ Decides: display-size, stopped-activity
 | Part | Taken from | Why, and what the other did |
 |---|---|---|
 | "Display size" drawn at once, each screen's scale pinned | beerssh `src/platform/platform_android.cpp`, by way of fuzzypickles' `gui/src/display_scale` | Qt reads the density before the activity has the new one, and Android's thread writes it while Qt paints. Both have the same mend; fuzzypickles' watcher needs nothing else of the program |
+| Not taken for a wait when Android froze the whole process | fuzzypickles, 2026-12-23 | the watch stood still too and looked before Qt's thread had its turn, at each return after some 70 s behind; a look that comes late counts as a beat (`make test-phone`, `frozen`) |
 | No endless wait for a surface while stopped | beerssh, its hang watchdog and `BsshSurfaceFeed.java` | hydra's needs an activity class of its own; by callbacks any program's activity does |
 | The watch only while the activity is stopped | hydra `HydraActivity.java` | beerssh's thread polls for as long as the program runs |
 | The beat only while it is behind | new | both beat each second for ever; a program that stops before it hears that it is behind does not beat either |
