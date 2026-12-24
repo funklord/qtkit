@@ -1,6 +1,7 @@
 // qtkit_sheet.cpp -- see include/qtkit/qtkit_sheet.h.
 
 #include "qtkit/qtkit_sheet.h"
+#include "qtkit_once.h"
 
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_style.h"
@@ -602,7 +603,8 @@ QAction *qtkit_exec_menu(QMenu *menu, QWidget *context, const QPoint &global)
 
 void qtkit_menus_in_window(QApplication &application)
 {
-	application.installEventFilter(new menu_keeper(&application));
+	if (qtkit_once(application, "qtkit_menus_in_window"))
+		application.installEventFilter(new menu_keeper(&application));
 }
 
 void qtkit_attach_menu(QToolButton *button, QMenu *menu)

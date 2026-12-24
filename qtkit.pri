@@ -64,6 +64,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_plain.cpp \
 	$$QTKIT_ROOT/src/qtkit_sheet.cpp \
 	$$QTKIT_ROOT/src/qtkit_single_instance.cpp \
+	$$QTKIT_ROOT/src/qtkit_start.cpp \
 	$$QTKIT_ROOT/src/qtkit_stop_signals.cpp \
 	$$QTKIT_ROOT/src/qtkit_style.cpp \
 	$$QTKIT_ROOT/src/qtkit_surface_guard.cpp \
@@ -76,6 +77,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_wrapping_label.cpp
 
 HEADERS += \
+	$$QTKIT_ROOT/src/qtkit_once.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_activity.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_awake.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_back_key.h \
@@ -95,6 +97,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_plain.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_sheet.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_single_instance.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_start.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_stop_signals.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_style.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_surface_guard.h \

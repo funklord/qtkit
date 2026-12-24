@@ -1,6 +1,7 @@
 // qtkit_field.cpp -- see include/qtkit/qtkit_field.h.
 
 #include "qtkit/qtkit_field.h"
+#include "qtkit_once.h"
 
 #include "qtkit/qtkit_flow_layout.h"
 #include "qtkit/qtkit_style.h"
@@ -371,5 +372,6 @@ private:
 
 void qtkit_commit_by_buttons(QApplication &application)
 {
-	application.installEventFilter(new word_committer(&application));
+	if (qtkit_once(application, "qtkit_commit_by_buttons"))
+		application.installEventFilter(new word_committer(&application));
 }

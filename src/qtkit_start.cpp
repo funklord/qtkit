@@ -1,0 +1,50 @@
+// qtkit_start.cpp -- see include/qtkit/qtkit_start.h.
+
+#include "qtkit/qtkit_start.h"
+
+#include "qtkit/qtkit_activity.h"
+#include "qtkit/qtkit_field.h"
+#include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_list.h"
+#include "qtkit/qtkit_plain.h"
+#include "qtkit/qtkit_sheet.h"
+#include "qtkit/qtkit_surface_guard.h"
+#include "qtkit/qtkit_text_size.h"
+
+#include <QApplication>
+#include <QLoggingCategory>
+
+namespace {
+
+Q_LOGGING_CATEGORY(start_log, "qtkit.start", QtInfoMsg)
+
+}
+
+// test/sibling.py refuses a function of the whole application that is neither
+// here nor among those that want something of the program.
+void qtkit_start(QApplication &application, qtkit_mends without)
+{
+	if (without)
+		qCDebug(start_log, "every mend of the whole program but those of 0x%x, which it leaves out",
+		        unsigned(without.toInt()));
+	if (!(without & qtkit_mend_guard_surfaces))
+		qtkit_guard_surfaces(application);
+	if (!(without & qtkit_mend_menus_in_window))
+		qtkit_menus_in_window(application);
+	if (!(without & qtkit_mend_follow_text_size))
+		qtkit_follow_text_size(application);
+	if (!(without & qtkit_mend_follow_display_size))
+		qtkit_follow_display_size(application);
+	if (!(without & qtkit_mend_go_on_behind))
+		qtkit_go_on_behind(application);
+	if (!(without & qtkit_mend_show_words_as_written))
+		qtkit_show_words_as_written(application);
+	if (!(without & qtkit_mend_copy_from_lists))
+		qtkit_copy_from_lists(application);
+	if (!(without & qtkit_mend_still_lists))
+		qtkit_still_lists(application);
+	if (!(without & qtkit_mend_scroll_lists_by_finger))
+		qtkit_scroll_lists_by_finger(application);
+	if (!(without & qtkit_mend_commit_by_buttons))
+		qtkit_commit_by_buttons(application);
+}

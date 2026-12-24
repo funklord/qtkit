@@ -1,6 +1,7 @@
 // qtkit_list.cpp -- see include/qtkit/qtkit_list.h.
 
 #include "qtkit/qtkit_list.h"
+#include "qtkit_once.h"
 
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
@@ -690,12 +691,14 @@ private:
 
 void qtkit_still_lists(QApplication &application)
 {
-	application.installEventFilter(new list_stiller(&application));
+	if (qtkit_once(application, "qtkit_still_lists"))
+		application.installEventFilter(new list_stiller(&application));
 }
 
 void qtkit_copy_from_lists(QApplication &application)
 {
-	application.installEventFilter(new list_copier(&application));
+	if (qtkit_once(application, "qtkit_copy_from_lists"))
+		application.installEventFilter(new list_copier(&application));
 }
 
 QString qtkit_chosen_text(const QAbstractItemView *view)

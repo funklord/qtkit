@@ -1,6 +1,7 @@
 // qtkit_surface_guard.cpp -- see include/qtkit/qtkit_surface_guard.h.
 
 #include "qtkit/qtkit_surface_guard.h"
+#include "qtkit_once.h"
 
 #include <QApplication>
 
@@ -299,7 +300,8 @@ private:
 
 void qtkit_guard_surfaces(QApplication &application)
 {
-	new surface_guard(&application);
+	if (qtkit_once(application, "qtkit_guard_surfaces"))
+		new surface_guard(&application);
 }
 
 #else

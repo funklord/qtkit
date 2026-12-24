@@ -165,9 +165,15 @@ As a submodule, and one line in the program's `.pro`:
 after the `.pro`'s own `SOURCES =` line; then, after the `QApplication`
 exists:
 
+    #include "qtkit/qtkit_start.h"
     #include "qtkit/qtkit_theme.h"
 
     qtkit_follow_desktop(application);
+    qtkit_start(application);
+
+The second puts on every mend of a whole program named above, and those that
+come later. One that a program does its own way is left out by name, as in
+`qtkit_start(application, qtkit_mend_scroll_lists_by_finger)`.
 
 ## Building
 

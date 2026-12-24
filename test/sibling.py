@@ -13,6 +13,9 @@ Also refuses a file listed in qtkit.pri whose name is not qtkit_*, which is
 what keeps a new file from bringing the fault back. --build-only skips that,
 to watch the build itself fail against a tree from before the prefix.
 
+And refuses a function that takes the QApplication and is not called by
+qtkit_start(): a mend that every program would have to hear of and add.
+
 Usage: sibling.py QTKIT_ROOT OUT_DIR [--build-only]
 """
 
@@ -20,6 +23,9 @@ import os
 import re
 import sys
 
+WHOLE = re.compile(r"^\w[\w *]*?\b(qtkit_\w+)\(QApplication &", re.M)
+# The theme takes the name of a program's own variable, and is kept by it.
+ASKS_MORE = {"qtkit_start", "qtkit_follow_desktop"}
 LISTED = re.compile(r"\$\$QTKIT_ROOT/((?:src|include/qtkit)/[\w.]+\.(?:cpp|h))")
 
 
@@ -37,6 +43,17 @@ def main():
 	unprefixed = [p for p in listed if not os.path.basename(p).startswith("qtkit_")]
 	if unprefixed and not build_only:
 		sys.exit("sibling.py: not named qtkit_*: " + ", ".join(unprefixed))
+	whole = set()
+	for path in listed:
+		if path.startswith("include/"):
+			with open(os.path.join(root, path)) as header:
+				whole.update(WHOLE.findall(header.read()))
+	if not build_only:
+		with open(os.path.join(root, "src", "qtkit_start.cpp")) as start:
+			called = set(re.findall(r"^\t\t(qtkit_\w+)\(application\);", start.read(), re.M))
+		missing = whole - called - ASKS_MORE
+		if missing or not called:
+			sys.exit("sibling.py: not called by qtkit_start(): " + ", ".join(sorted(missing)))
 
 	names = sorted({re.sub(r"^qtkit_", "", os.path.splitext(os.path.basename(p))[0])
 	                for p in listed})

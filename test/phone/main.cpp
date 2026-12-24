@@ -10,6 +10,7 @@
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_sheet.h"
+#include "qtkit/qtkit_start.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_surface_guard.h"
 #include "qtkit/qtkit_text_size.h"
@@ -60,14 +61,12 @@ int main(int argc, char **argv)
 	QApplication app(argc, argv);
 	qtkit_theme theme(app);
 	qtkit_set_touch(true);
-	qtkit_guard_surfaces(app);
 	// Left out where a case is to see what it is there for.
-	if (!app.arguments().contains("--display-as-qt"))
-		qtkit_follow_display_size(app);
-	if (!app.arguments().contains("--behind-as-qt"))
-		qtkit_go_on_behind(app);
-	qtkit_menus_in_window(app);
-	qtkit_follow_text_size(app);
+	qtkit_mends without;
+	without.setFlag(qtkit_mend_follow_display_size, app.arguments().contains("--display-as-qt"));
+	without.setFlag(qtkit_mend_go_on_behind, app.arguments().contains("--behind-as-qt"));
+	without.setFlag(qtkit_mend_commit_by_buttons, app.arguments().contains("--focus-as-qt"));
+	qtkit_start(app, without);
 	watcher watch;
 
 	QMainWindow window;
@@ -191,11 +190,7 @@ int main(int argc, char **argv)
 	line->addWidget(pick);
 	QObject::connect(field, &QLineEdit::textChanged, [](const QString &t) { SAY("field told %d", int(t.size())); });
 	qtkit_scroll_by_finger(area);
-	qtkit_scroll_lists_by_finger(app);
 	qtkit_keep_caret_in_sight(area);
-	qtkit_still_lists(app);
-	if (!app.arguments().contains("--focus-as-qt"))
-		qtkit_commit_by_buttons(app);
 
 	QObject::connect(area->verticalScrollBar(), &QScrollBar::valueChanged, [](int v) { SAY("page %d", v); });
 	QObject::connect(list->verticalScrollBar(), &QScrollBar::valueChanged, [](int v) { SAY("rows %d", v); });

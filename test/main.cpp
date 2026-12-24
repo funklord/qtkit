@@ -16,6 +16,7 @@
 #include "page_checks.h"
 #include "plain_checks.h"
 #include "sheet_checks.h"
+#include "start_checks.h"
 #include "style_checks.h"
 #include "text_checks.h"
 #include "wheel_checks.h"
@@ -802,6 +803,11 @@ int main(int argc, char **argv)
 	// desktop under test.
 	qputenv("QT_QPA_PLATFORMTHEME", "");
 	QApplication application(argc, argv);
+	if (application.arguments().contains(QLatin1String("--start"))) {
+		test_start(application);
+		std::printf("%d check(s) of one call, %d failure(s)\n", checks_made(), checks_failed());
+		return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
+	}
 	test_scheme_of();
 	test_files();
 	test_portal_gate();
@@ -827,6 +833,7 @@ int main(int argc, char **argv)
 	test_back(application);
 	test_sheet(application);
 	test_instance();
+	test_start_apart();
 	test_text(application);
 	test_plain(application);
 	std::printf("%d check(s), %d failure(s)\n", checks_made(), checks_failed());

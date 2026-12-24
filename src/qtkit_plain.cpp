@@ -1,6 +1,7 @@
 // qtkit_plain.cpp -- see include/qtkit/qtkit_plain.h.
 
 #include "qtkit/qtkit_plain.h"
+#include "qtkit_once.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
@@ -104,7 +105,8 @@ private:
 
 void qtkit_show_words_as_written(QApplication &application)
 {
-	application.installEventFilter(new plain_filter(&application));
+	if (qtkit_once(application, "qtkit_show_words_as_written"))
+		application.installEventFilter(new plain_filter(&application));
 }
 
 void qtkit_set_rich_tip(QWidget *widget, const QString &html)

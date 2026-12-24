@@ -82,6 +82,26 @@ updating its gitlink past it must include the `qtkit_` names. `CONFIG += object_
 workaround fuzzypickles and raidcfgd carry, fixes the objects but not
 moc's output.
 
+### One call for a whole program {#start}
+
+Status: settled 2026-12-24
+Decides: start
+
+`qtkit_start(app)` puts on every mend that is of the whole program. Until
+then a program had to know of ten calls and make each, and a new mend reached
+nobody until its tree added a line, against the aim above: on 2026-12-24 none
+of the twelve trees made all of them; fuzzypickles made all but one, hydra
+five, snurra one and fuzznet none.
+
+- **What is left out is named**, by a flag, and not what is put on: a list of
+  what a program wants would stop at the day it was written.
+- **A piece asked for twice is put on once**, so that a program may take the
+  call up without looking for its older ones.
+- **The theme, Back and a dragged page are not in it.** Each wants something
+  of the program: its variable's name, its steps, the page.
+- **`test/sibling.py` refuses a function of the whole application that is in
+  neither**, so that the next one is not forgotten.
+
 ## The theme {#theme}
 
 Status: settled 2026-11-20

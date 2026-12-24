@@ -1,6 +1,7 @@
 // qtkit_activity.cpp -- see include/qtkit/qtkit_activity.h.
 
 #include "qtkit/qtkit_activity.h"
+#include "qtkit_once.h"
 
 #include <QApplication>
 #include <QString>
@@ -98,6 +99,8 @@ bool java_says(const char *what)
 
 void qtkit_follow_display_size(QApplication &application)
 {
+	if (!qtkit_once(application, "qtkit_follow_display_size"))
+		return;
 	const JNINativeMethod methods[] = { { "scale_changed", "()V", reinterpret_cast<void *>(scale_changed) } };
 	QJniEnvironment env;
 	if (!env.registerNativeMethods(java_class, methods, int(std::size(methods))) || !java_says("watch_scale"))
@@ -109,6 +112,8 @@ void qtkit_follow_display_size(QApplication &application)
 
 void qtkit_go_on_behind(QApplication &application)
 {
+	if (!qtkit_once(application, "qtkit_go_on_behind"))
+		return;
 	// Qt's own reading of the manifest. Its loop stands still behind then, by
 	// design, and its silence says nothing.
 	if (qEnvironmentVariableIntValue("QT_BLOCK_EVENT_LOOPS_WHEN_SUSPENDED")) {
