@@ -372,6 +372,12 @@ Decides: fit-the-room
   `gui/src/shown_page_stack.h`): `QStackedWidget` asks for its largest,
   and a list on a phone was as tall as the conversation behind it. New: the
   page's height for a width is passed on, and its frame counted.
+- **Tabs as high as the page in front** (netcfgd's `ncfg_tab_group`,
+  2026-12-23): `QTabWidget` asks every hidden page for its height at a width,
+  and each wrapped label shapes its words again for each ask. netcfgd measured
+  a switch at 61 to 66 ms of processor time and 26 to 34 with it, drawn the same
+  to the pixel. The size hints are left Qt's, of the largest page: a window
+  that grew and shrank with each tab would be the worse fault.
 - **A label cut with an ellipsis** (fuzzypickles `gui/src/elided_text.h`).
   There the label's text was the cut one and the whole a property, with an
   event filter for the owner to pass events to. Here `text()` is the whole

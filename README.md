@@ -50,7 +50,7 @@ reader's place kept -- scrolled, chosen, opened -- when the list is filled
 again.
 
 **Widgets that fit their room**: a stack of pages as large as the one it
-shows rather than its largest, a label cut with an ellipsis that still
+shows rather than its largest, tabs that do not lay out the pages behind, a label cut with an ellipsis that still
 knows its whole text, a form that puts its labels over its fields in a
 narrow window, and one that scrolls where the screen is too small and opens
 as large as it is elsewhere.

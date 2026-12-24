@@ -21,6 +21,7 @@
 #include <QTableWidget>
 #include <QToolButton>
 #include <QToolTip>
+#include <QTest>
 #include <QVBoxLayout>
 
 #include <cstdio>
@@ -43,6 +44,65 @@ void test_stack()
 	      "ours for the one it shows");
 	stack.setCurrentIndex(1);
 	check(stack.minimumSizeHint().height() == 900, "and the next when it is turned");
+}
+
+// A page as high as its words want, that counts being asked.
+class counted_page : public QWidget {
+public:
+	explicit counted_page(int area) : m_area(area)
+	{
+		QSizePolicy policy(QSizePolicy::Preferred, QSizePolicy::Preferred);
+		policy.setHeightForWidth(true);
+		setSizePolicy(policy);
+	}
+	QSize sizeHint() const override { return QSize(200, m_area / 200); }
+	QSize minimumSizeHint() const override { return QSize(50, 10); }
+	bool hasHeightForWidth() const override { return true; }
+	int heightForWidth(int width) const override
+	{
+		++asked;
+		return m_area / qMax(1, width);
+	}
+	mutable int asked = 0;
+
+private:
+	int m_area;
+};
+
+// The height the tabs ask for with the first page in front, and how often the
+// hidden one was asked in it and in a window of theirs made narrower.
+template <class tabs_class>
+void ask_tabs(int &height, int &hidden, int &turned)
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	tabs_class *tabs = new tabs_class;
+	counted_page *front = new counted_page(20000), *behind = new counted_page(60000);
+	tabs->addTab(front, QStringLiteral("One"));
+	tabs->addTab(behind, QStringLiteral("Two"));
+	column.addWidget(tabs);
+	column.addStretch();
+	window.resize(300, 500);
+	window.show();
+	QTest::qWait(20);
+	behind->asked = 0;
+	window.resize(260, 500);
+	QTest::qWait(20);
+	height = tabs->heightForWidth(240);
+	hidden = behind->asked;
+	tabs->setCurrentIndex(1);
+	QTest::qWait(20);
+	turned = tabs->heightForWidth(240);
+}
+
+void test_tabs()
+{
+	int height = 0, hidden = 0, turned = 0, own_height = 0, own_hidden = 0, own_turned = 0;
+	ask_tabs<QTabWidget>(own_height, own_hidden, own_turned);
+	ask_tabs<qtkit_tabs>(height, hidden, turned);
+	check(own_hidden > 0 && own_height == own_turned, "Qt's tabs ask a hidden page, and are as high as it");
+	check(hidden == 0 && height < own_height, "ours ask the one in front");
+	check(qAbs(turned - own_turned) <= 2, "and are as high as Qt's once the larger is in front");
 }
 
 void test_form_area()
@@ -214,6 +274,7 @@ void test_fit()
 	test_fold();
 	test_crowding();
 	test_stack();
+	test_tabs();
 	test_form_area();
 	test_placing();
 	test_elided();

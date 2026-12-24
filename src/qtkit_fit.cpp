@@ -92,6 +92,31 @@ int qtkit_page_stack::heightForWidth(int width) const
 	return hasHeightForWidth() ? currentWidget()->heightForWidth(width - edge) + edge : -1;
 }
 
+qtkit_tabs::qtkit_tabs(QWidget *parent)
+    : QTabWidget(parent), m_stack(findChild<QStackedWidget *>(QString(), Qt::FindDirectChildrenOnly))
+{
+	connect(this, &QTabWidget::currentChanged, this, [this] { updateGeometry(); });
+}
+
+bool qtkit_tabs::hasHeightForWidth() const
+{
+	return currentWidget() && currentWidget()->hasHeightForWidth();
+}
+
+int qtkit_tabs::heightForWidth(int width) const
+{
+	if (!hasHeightForWidth())
+		return -1;
+	// The tabs and the frame are what is round the pages as they were last laid
+	// out; until they have been, Qt reckons it.
+	const QSize around = m_stack ? size() - m_stack->size() : QSize();
+	if (!m_stack || m_stack->size().isEmpty() || !testAttribute(Qt::WA_Resized) || around.width() < 0 ||
+	    around.height() < 0)
+		return QTabWidget::heightForWidth(width);
+	return qMax(currentWidget()->heightForWidth(width - around.width()), currentWidget()->minimumSizeHint().height()) +
+	       around.height();
+}
+
 namespace {
 
 void place_within(QWidget *window, const QPoint &at, const QScreen *screen)

@@ -9,6 +9,7 @@
 #include <QScrollArea>
 #include <QStackedWidget>
 #include <QStringList>
+#include <QTabWidget>
 #include <QWidget>
 
 class QFormLayout;
@@ -27,6 +28,20 @@ public:
 	QSize minimumSizeHint() const override;
 	bool hasHeightForWidth() const override;
 	int heightForWidth(int width) const override;
+};
+
+// QTabWidget asks every page for its height at each width, hidden ones too,
+// and each lays out its wrapped words again: half the time of a switch in a
+// window with tabs in tabs. This asks the page in front. Its size hints are
+// Qt's, of the largest page, so that a window does not jump as it is switched.
+class qtkit_tabs : public QTabWidget {
+public:
+	explicit qtkit_tabs(QWidget *parent = nullptr);
+	bool hasHeightForWidth() const override;
+	int heightForWidth(int width) const override;
+
+private:
+	const QStackedWidget *m_stack;
 };
 
 // `window` with its top left corner at `at`, the pointer say, or as near as
