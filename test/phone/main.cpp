@@ -16,6 +16,9 @@
 #include "qtkit/qtkit_theme.h"
 #include "qtkit/qtkit_value_guard.h"
 
+#include <algorithm>
+#include <cstring>
+
 #define SAY(...) qInfo("PROBE " __VA_ARGS__)
 
 static void where(QWidget *w)
@@ -49,7 +52,11 @@ struct watcher : QObject {
 
 int main(int argc, char **argv)
 {
-	qputenv("QT_LOGGING_RULES", "qtkit.*=true");
+	// The scroller's own account of a drag is long, and is asked for.
+	const bool scroller = argc > 1 && std::any_of(argv + 1, argv + argc, [](const char *word) {
+		return std::strcmp(word, "--scroller-told") == 0;
+	});
+	qputenv("QT_LOGGING_RULES", scroller ? "qtkit.*=true;qt.widgets.scroller=true" : "qtkit.*=true");
 	QApplication app(argc, argv);
 	qtkit_theme theme(app);
 	qtkit_set_touch(true);

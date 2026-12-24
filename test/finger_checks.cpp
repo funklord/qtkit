@@ -132,6 +132,50 @@ void test_scrolling()
 	check(some.pressed == 4, "and its first click after a finger taken away is not lost");
 }
 
+// A page dragged up slowly by 80 pixels from its middle, and let go of with the
+// last place a little back: how far it went on by itself.
+int ran_on(bool ours, int step, int turned = 0)
+{
+	page some;
+	QScrollArea &area = some.area;
+	if (ours)
+		qtkit_scroll_by_finger(&area);
+	else
+		QScroller::grabGesture(area.viewport(), QScroller::TouchGesture);
+	area.verticalScrollBar()->setValue(500);
+	QTest::qWait(QApplication::doubleClickInterval() + 100);
+	QWidget *on = &area;
+	QPoint at(100, 330);
+	QTest::touchEvent(on, screen()).press(1, at, on);
+	for (int gone = 0; gone < 80; gone += step) {
+		QTest::qWait(16);
+		at.ry() -= step;
+		QTest::touchEvent(on, screen()).move(1, at, on);
+	}
+	for (int i = 0; i < turned; ++i) {
+		QTest::qWait(16);
+		at.ry() += step;
+		QTest::touchEvent(on, screen()).move(1, at, on);
+	}
+	QTest::qWait(30);
+	const int held = area.verticalScrollBar()->value();
+	QTest::touchEvent(on, screen()).move(1, at, on);
+	QTest::qSleep(2);
+	QTest::touchEvent(on, screen()).release(1, at + QPoint(0, turned ? step : 3), on);
+	at_rest(&area);
+	return area.verticalScrollBar()->value() - held;
+}
+
+void test_let_go()
+{
+	const int by_qt = ran_on(false, 2);
+	const int by_us = ran_on(true, 2);
+	std::printf("note: a slow drag let go of ran on by %d in Qt, %d here\n", by_qt, by_us);
+	check(by_qt < -50, "Qt has a page dragged slowly fly back as it is let go of");
+	check(qAbs(by_us) <= 5, "here it stays");
+	check(ran_on(true, 8, 8) < -50, "and flicked back the other way it goes there");
+}
+
 void test_lists()
 {
 	qtkit_scroll_lists_by_finger(*qApp);
@@ -325,6 +369,7 @@ void test_caret()
 void test_finger()
 {
 	test_scrolling();
+	test_let_go();
 	test_lists();
 	test_combo();
 	test_hold();

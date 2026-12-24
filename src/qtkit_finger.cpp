@@ -30,6 +30,8 @@ Q_LOGGING_CATEGORY(finger_log, "qtkit.finger", QtInfoMsg)
 constexpr quint64 k_hold_ms = 500;
 // How far a finger held still may stray: a thumb is never quite still.
 constexpr int k_hold_slop = 12;
+// How long before the lift a movement still has to do with it.
+constexpr quint64 k_lately_ms = 100;
 
 // What was pressed let go of, far outside itself, which every button and
 // list takes as no click.
@@ -75,6 +77,17 @@ public:
 	}
 	void every_list() { m_every_list = true; }
 
+	// Whether what the finger let go of runs on as the finger went: `velocity`
+	// is of the content, which goes the other way.
+	bool went_so(const QPointF &velocity) const
+	{
+		const bool across = qAbs(velocity.x()) > qAbs(velocity.y());
+		const qreal content = across ? velocity.x() : velocity.y();
+		const qreal by = across ? m_lately.x() : m_lately.y();
+		return (content > 0 ? -by : by) >= 4;
+	}
+	QPointF lately() const { return m_lately; }
+
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
@@ -82,6 +95,13 @@ protected:
 		case QEvent::Polish:
 			if (m_every_list)
 				take_list(watched);
+			return false;
+		case QEvent::TouchBegin:
+		case QEvent::TouchUpdate:
+		case QEvent::TouchEnd:
+			// The window's: a widget has them no longer once a gesture began.
+			if (watched->isWindowType())
+				follow(static_cast<QTouchEvent *>(event));
 			return false;
 		case QEvent::TouchCancel:
 			m_taken = true;
@@ -147,6 +167,24 @@ protected:
 
 private:
 	using QObject::QObject;
+
+	struct place {
+		quint64 at;
+		QPointF where;
+	};
+
+	// Where the finger was, back to the last place before k_lately_ms: on a
+	// busy machine one may be all there is. The lift is no movement.
+	void follow(const QTouchEvent *touch)
+	{
+		if (touch->type() == QEvent::TouchBegin)
+			m_places.clear();
+		if (touch->type() != QEvent::TouchEnd)
+			m_places << place{ touch->timestamp(), touch->points().constFirst().globalPosition() };
+		while (m_places.size() > 1 && m_places.at(1).at + k_lately_ms <= touch->timestamp())
+			m_places.removeFirst();
+		m_lately = m_places.isEmpty() ? QPointF() : m_places.last().where - m_places.first().where;
+	}
 
 	void release(QWidget *widget, const QMouseEvent *mouse)
 	{
@@ -227,6 +265,8 @@ private:
 			qtkit_scroll_by_finger(area);
 	}
 
+	QList<place> m_places;
+	QPointF m_lately;
 	QPointF m_from;
 	QPointer<QComboBox> m_combo;
 	bool m_every_list = false;
@@ -433,6 +473,21 @@ void qtkit_scroll_by_finger(QAbstractScrollArea *area)
 	held.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy, never);
 	held.setScrollMetric(QScrollerProperties::AxisLockThreshold, 1.0);
 	scroller->setScrollerProperties(held);
+	// Qt takes the speed of the last pixels before the lift, and whole where
+	// they go back: Android has a moving finger ahead of where it is, so the
+	// lift is a pixel or two behind, a millisecond later, and a page dragged
+	// slowly flew back to its beginning.
+	QObject::connect(scroller, &QScroller::stateChanged, area,
+	                 [scroller, was = scroller->state()](QScroller::State now) mutable {
+		const bool let_go_of = was == QScroller::Dragging && now == QScroller::Scrolling;
+		was = now;
+		const finger_filter &finger = finger_filter::instance();
+		if (!let_go_of || finger.went_so(scroller->velocity()))
+			return;
+		qCDebug(finger_log, "a drag would run on at %g, %g m/s with the finger having gone %g, %g; stopped",
+		        scroller->velocity().x(), scroller->velocity().y(), finger.lately().x(), finger.lately().y());
+		scroller->stop();
+	});
 }
 
 void qtkit_scroll_lists_by_finger(QApplication &)

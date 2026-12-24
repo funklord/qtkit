@@ -464,6 +464,7 @@ calls; beerssh's `src/ui/long_press`, snurra's `hold_filter` and
 | The inner of two areas first | fuzzypickles | both took the finger and the page won |
 | A list by the pixel | all | a finger's 160 pixels were 160 rows |
 | No bounce past the ends; a swipe kept to its way | hydra, snurra | the holder on a Fold3, 2026-12-15: "the whole frame moves in all directions outside bounds" |
+| A slow drag stays where it is let go of | new | `QScroller` takes the speed of the last pixels before the lift whole where they go back, and Android has a moving finger a little ahead of where it is. A page dragged 173 pixels flew back to 0 on Android 16 (2026-12-24); in the suite three pixels back after 2 ms are 580. It is stopped where it would run on otherwise than the finger went in its last 100 ms |
 | Every list and read-only text, as it is shown | hydra | the others name each list, and forgot some |
 | A combo box opens as the finger lifts | hydra | its release shut the list it had opened. beerssh drops a release that had no press; hydra's also keeps a page dragged by the box from opening it, with the cancelling here |
 | A menu on lifting, after half a second | beerssh | one opened under the finger was shut by its release on beerssh's phone; snurra opens it at 600 ms, fuzznet by a timer too |
