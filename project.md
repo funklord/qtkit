@@ -331,6 +331,14 @@ tap too where the desktop opens by one click, and no row is marked until
 something has gone to it. New: any view and not a `QListWidget` alone, and a
 row that is off is not opened.
 
+**Searched by the keyboard** (`qtkit_find_by_keys`, 2026-12-24): snurra's
+library and hydra's history and settings each send Down from the search field
+into the list, by hand; a dozen search fields of hydra, beerssh, fuzznet and
+diskcfgd do not, and there only Tab leads to what was found. Kept of each: a
+row already chosen stays so (snurra), a heading is no row, and Return opens
+the first found and is kept from the dialog, where it was OK and closed it
+(hydra). New: a row the search has hidden is passed over.
+
 **Copied from** (`qtkit_copy_from_lists`, netcfgd `gui/src/item_copy`; the
 holder, 2026-12-13: "many fields can be selected but not modified or
 copied"): Qt's Ctrl+C copies the current cell alone, and nothing offers more.

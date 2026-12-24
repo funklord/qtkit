@@ -17,6 +17,7 @@
 class QAbstractItemView;
 class QAbstractScrollArea;
 class QApplication;
+class QLineEdit;
 class QPoint;
 class QTreeView;
 
@@ -65,6 +66,14 @@ void qtkit_click_by_name(QAbstractItemView *view,
 // as the list gets the keyboard.
 void qtkit_open_by_keys(QAbstractItemView *view, std::function<void(const QModelIndex &)> open,
                         std::function<void(const QModelIndex &, const QPoint &)> menu = {});
+
+// `find`, a field a list is searched by, for a keyboard: Down and Page Down go
+// into the list, to the row that is chosen or else the first that can be,
+// headings passed over. By Qt they do nothing in a field, and only Tab led to
+// what was found. With `open`, Return is that of the same row, and goes no
+// further: in a dialog it pressed OK. The field says no returnPressed() then.
+void qtkit_find_by_keys(QLineEdit *find, QAbstractItemView *view,
+                        std::function<void(const QModelIndex &)> open = {});
 
 // No list, tree or table of the program does by itself what a press on it did
 // not ask for: Qt scrolls to the row half a second later, and a tree sideways

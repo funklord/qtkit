@@ -47,7 +47,8 @@ the wheel when the pointer happens to be over it, focused or not.
 width and can still be dragged, text that wraps in its column with a row
 as tall as it needs, fewer columns where the view is narrow, and the
 reader's place kept -- scrolled, chosen, opened -- when the list is filled
-again.
+again. From the field it is searched by, Down goes into the list and Return
+opens the first found.
 
 **Widgets that fit their room**: a stack of pages as large as the one it
 shows rather than its largest, tabs that do not lay out the pages behind, a label cut with an ellipsis that still

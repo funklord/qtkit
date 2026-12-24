@@ -7,6 +7,8 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QContextMenuEvent>
+#include <QDialog>
+#include <QDialogButtonBox>
 #include <QHeaderView>
 #include <QInputMethodQueryEvent>
 #include <QKeyEvent>
@@ -15,6 +17,7 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
+#include <QPushButton>
 #include <QScrollBar>
 #include <QTableWidget>
 #include <QTest>
@@ -302,6 +305,60 @@ bool asks_keyboard(QWidget *of)
 }
 
 // Before anything has made the program's lists still, and after.
+// Tried by the keys alone, in a dialog whose OK Return would press.
+void test_find_by_keys()
+{
+	QDialog dialog;
+	QVBoxLayout column(&dialog);
+	QLineEdit find, other;
+	QTreeWidget tree;
+	QDialogButtonBox buttons(QDialogButtonBox::Ok);
+	int accepted = 0;
+	QObject::connect(&buttons, &QDialogButtonBox::accepted, [&] { ++accepted; });
+	for (QWidget *widget : std::initializer_list<QWidget *>{ &find, &other, &tree, &buttons })
+		column.addWidget(widget);
+	// A day, as a heading, and what was on it.
+	for (const char *day : { "today", "before" }) {
+		QTreeWidgetItem *heading = new QTreeWidgetItem(&tree, { QString::fromLatin1(day) });
+		heading->setFlags(Qt::ItemIsEnabled);
+		for (const char *row : { "one", "two" })
+			new QTreeWidgetItem(heading, { QString::fromLatin1(row) });
+		heading->setExpanded(true);
+	}
+	buttons.button(QDialogButtonBox::Ok)->setDefault(true);
+	dialog.show();
+	dialog.activateWindow();
+	QTreeWidgetItem *today = tree.topLevelItem(0), *before = tree.topLevelItem(1);
+
+	other.setFocus();
+	QTest::keyClick(&other, Qt::Key_Down);
+	check(dialog.focusWidget() == &other, "by Qt, Down in a field does nothing");
+	QTest::keyClick(&other, Qt::Key_Return);
+	check(accepted == 1, "and Return is the dialog's OK");
+
+	QStringList opened;
+	qtkit_find_by_keys(&find, &tree, [&](const QModelIndex &row) { opened << row.data().toString(); });
+	find.setFocus();
+	QTest::keyClick(&find, Qt::Key_Return);
+	check(accepted == 1 && opened == QStringList{ QStringLiteral("one") }, "Return opens the first found, and is no OK");
+	QTest::keyClick(&find, Qt::Key_Down);
+	check(dialog.focusWidget() == &tree && tree.currentItem() == today->child(0), "Down goes into it, past the heading");
+	QTest::keyClick(&tree, Qt::Key_Down);
+	find.setFocus();
+	QTest::keyClick(&find, Qt::Key_Down);
+	check(tree.currentItem() == today->child(1), "and to the row chosen, where one is");
+	// The search has left out the first day, with the row that was chosen.
+	today->setHidden(true);
+	find.setFocus();
+	QTest::keyClick(&find, Qt::Key_Down);
+	check(tree.currentItem() == before->child(0), "or the first there is, where that one is gone");
+	before->setHidden(true);
+	find.setFocus();
+	QTest::keyClick(&find, Qt::Key_Down);
+	QTest::keyClick(&find, Qt::Key_Return);
+	check(dialog.focusWidget() == &find && opened.size() == 1 && accepted == 1, "nothing found, nothing is done");
+}
+
 void test_stillness()
 {
 	QTreeWidget tree;
@@ -457,6 +514,7 @@ void test_list()
 	test_stillness();
 	test_copying();
 	test_keys();
+	test_find_by_keys();
 	test_clicks();
 	test_filling();
 	test_narrowing();

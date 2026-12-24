@@ -15,6 +15,7 @@
 #include <QInputMethodQueryEvent>
 #include <QItemSelectionModel>
 #include <QKeyEvent>
+#include <QLineEdit>
 #include <QLoggingCategory>
 #include <QMenu>
 #include <QMouseEvent>
@@ -292,6 +293,85 @@ private:
 	bool m_passing = false;
 };
 
+}
+
+namespace {
+
+class find_keys : public QObject {
+public:
+	find_keys(QLineEdit *find, QAbstractItemView *view, std::function<void(const QModelIndex &)> open)
+	    : QObject(find), m_view(view), m_open(std::move(open))
+	{
+		find->installEventFilter(this);
+	}
+
+protected:
+	bool eventFilter(QObject *, QEvent *event) override
+	{
+		if (event->type() != QEvent::KeyPress || !m_view)
+			return false;
+		const QKeyEvent *pressed = static_cast<QKeyEvent *>(event);
+		if (pressed->modifiers() & ~Qt::KeypadModifier)
+			return false;
+		switch (pressed->key()) {
+		case Qt::Key_Down:
+		case Qt::Key_PageDown: {
+			const QModelIndex row = found();
+			if (!row.isValid())
+				return false;
+			if (row != m_view->currentIndex())
+				m_view->setCurrentIndex(row);
+			m_view->setFocus(Qt::OtherFocusReason);
+			return true;
+		}
+		case Qt::Key_Return:
+		case Qt::Key_Enter: {
+			if (!m_open)
+				return false;
+			// Found nothing, it is no OK either.
+			const QModelIndex row = found();
+			if (row.isValid() && !pressed->isAutoRepeat())
+				m_open(row);
+			return true;
+		}
+		default:
+			return false;
+		}
+	}
+
+private:
+	bool can_be(const QModelIndex &row) const
+	{
+		// One of a folder that is shut, or left out by the search, has no place.
+		return row.isValid() && !m_view->visualRect(row).isEmpty() &&
+		       row.flags().testFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable);
+	}
+
+	QModelIndex found() const
+	{
+		if (!m_view->isVisible() || !m_view->model())
+			return QModelIndex();
+		const QModelIndex now = m_view->currentIndex();
+		if (can_be(now))
+			return now;
+		const QTreeView *tree = qobject_cast<const QTreeView *>(m_view.data());
+		const QAbstractItemModel *model = m_view->model();
+		const QModelIndex root = m_view->rootIndex();
+		QModelIndex row = model->index(0, 0, root);
+		while (row.isValid() && !can_be(row))
+			row = tree ? tree->indexBelow(row) : model->index(row.row() + 1, 0, root);
+		return row;
+	}
+
+	QPointer<QAbstractItemView> m_view;
+	std::function<void(const QModelIndex &)> m_open;
+};
+
+}
+
+void qtkit_find_by_keys(QLineEdit *find, QAbstractItemView *view, std::function<void(const QModelIndex &)> open)
+{
+	new find_keys(find, view, std::move(open));
 }
 
 void qtkit_open_by_keys(QAbstractItemView *view, std::function<void(const QModelIndex &)> open,
