@@ -520,20 +520,24 @@ def dialogs(device, _):
 
 # What Android hands its screen readers, read as one of them.
 def read_out(device, _):
-	listening = subprocess.Popen(device.adb_command + ["shell", "timeout 40 uiautomator events"],
-	                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+	told = "/data/local/tmp/qtkit_events"
+	listening = subprocess.Popen(device.adb_command + ["shell", f"timeout 60 uiautomator events > {told} 2>&1"])
 	time.sleep(6)
+	of_ours = lambda: [line for line in device.shell(f"cat {told}").splitlines() if device.package in line]
 	try:
 		device.tap_until("deeper", depth=1)
-		time.sleep(3)
+		said = comes_true(lambda: any("TYPE_ANNOUNCEMENT" in line and "depth 1" in line for line in of_ours()), 15)
+		heard = of_ours()
 	finally:
-		device.shell("pkill -f '[u]iautomator events'")
+		# By itself: it ends its own shell where that names the program too. One left
+		# listening keeps the next from hearing anything.
+		device.shell("pkill -f '[u]iautomator'")
+		device.shell(f"rm -f {told}")
 		listening.kill()
-	heard = [line for line in listening.communicate()[0].splitlines() if device.package in line]
+		listening.wait()
 	if not heard:
 		raise NotSetUp("Android told of nothing the program did")
-	expect(any("TYPE_ANNOUNCEMENT" in line and "depth 1" in line for line in heard),
-	       f"no screen reader was told what the line says: {heard[-4:]}")
+	expect(said, f"no screen reader was told what the line says: {heard[-4:]}")
 
 
 # The second save of one name, which Android calls "(1)" and Qt cannot open.
@@ -1036,7 +1040,12 @@ def put_notices(device):
 	time.sleep(1)
 	expect(device.in_front(), "the tap did not bring it forward")
 
-	device.tap("n_first")
+	# The shade takes what is touched while it goes up.
+	for _ in range(4):
+		device.tap("n_first")
+		time.sleep(2)
+		if "touch begin" in device.said():
+			break
 	wait_notices(device, one="First words", other="Other words")
 	device.forget()
 	open_shade(device)
