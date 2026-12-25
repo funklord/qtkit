@@ -29,6 +29,7 @@
 #include <qpa/qplatformintegration.h>
 
 #include <memory>
+#include <typeinfo>
 
 namespace {
 
@@ -181,11 +182,13 @@ private:
 
 	// The two that Qt has Android's thread wait for with the lock held: what
 	// a reader asks, which goes to a bare QObject under the application, and
-	// what the keyboard asks.
+	// what the keyboard asks. By the type itself: a filter of qtkit's or of a
+	// program's, with no Q_OBJECT, has the meta object of a bare one, and what it
+	// had put off until a menu was up was run while the menu came up.
 	static void answer_queries()
 	{
 		for (QObject *child : QCoreApplication::instance()->children())
-			if (child->metaObject() == &QObject::staticMetaObject)
+			if (typeid(*child) == typeid(QObject))
 				QCoreApplication::sendPostedEvents(child, QEvent::MetaCall);
 		const QPlatformIntegration *platform = QGuiApplicationPrivate::platformIntegration();
 		if (QPlatformInputContext *keyboard = platform ? platform->inputContext() : nullptr)
