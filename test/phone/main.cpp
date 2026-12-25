@@ -10,6 +10,7 @@
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_list.h"
+#include "qtkit/qtkit_notifier.h"
 #include "qtkit/qtkit_picked.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_start.h"
@@ -146,6 +147,46 @@ static QWidget *in_steps()
 	return page;
 }
 
+// Its own notifications, in place of most of the page: a button for each thing
+// done to them.
+static QWidget *notices(QApplication &app)
+{
+	qtkit_notifier *notifier = qtkit_notifier::of_platform("phone", QString(), &app);
+	notifier->name_kind(0, "Small things", "Of no hurry");
+	QObject::connect(notifier, &qtkit_notifier::permission_answered, [](bool allowed) { SAY("notices allowed %d", int(allowed)); });
+	QObject::connect(notifier, &qtkit_notifier::delivered, [](const QString &key) { SAY("notice up %s", qPrintable(key)); });
+	QObject::connect(notifier, &qtkit_notifier::refused, [](const QString &key) { SAY("notice refused %s", qPrintable(key)); });
+	QObject::connect(notifier, &qtkit_notifier::closed, [](const QString &key) { SAY("notice closed %s", qPrintable(key)); });
+	QObject::connect(notifier, &qtkit_notifier::acted, [](const QString &key, const QString &action) {
+		SAY("notice acted %s %s", qPrintable(key), qPrintable(action));
+	});
+	QWidget *page = new QWidget;
+	QVBoxLayout *column = new QVBoxLayout(page);
+	const auto add = [&](const char *name, std::function<void()> act) {
+		QPushButton *button = new QPushButton(name);
+		button->setObjectName(name);
+		QObject::connect(button, &QPushButton::clicked, button, std::move(act));
+		column->addWidget(button);
+	};
+	add("n_first", [notifier] { notifier->show("one", "First words", "the body", { "default", "Open", "later", "Put off" }); });
+	add("n_second", [notifier] { notifier->show("one", "Second words", "the body", { "default", "Open", "later", "Put off" }); });
+	add("n_other", [notifier] {
+		qtkit_notification low;
+		low.summary = "Other words";
+		low.category = "im.received";
+		low.urgency = 0;
+		notifier->show("other", low);
+	});
+	add("n_down", [notifier] { notifier->withdraw("one"); });
+	QTimer *tell = new QTimer(page);
+	QObject::connect(tell, &QTimer::timeout, page, [page] {
+		for (QPushButton *button : page->findChildren<QPushButton *>())
+			where(button);
+	});
+	tell->start(500);
+	return page;
+}
+
 int main(int argc, char **argv)
 {
 	// The scroller's own account of a drag is long, and is asked for.
@@ -245,6 +286,8 @@ int main(int argc, char **argv)
 
 	QScrollArea *area = new QScrollArea;
 	area->setWidgetResizable(true);
+	if (app.arguments().contains("--notices"))
+		column->addWidget(notices(app));
 	QWidget *page = new QWidget;
 	QVBoxLayout *l = new QVBoxLayout(page);
 	area->setWidget(page);

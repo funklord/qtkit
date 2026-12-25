@@ -1243,6 +1243,50 @@ raidcfgd withholds them there; nothing measured says a server refuses.
 The new part and the markup rule were each broken in turn and the suite
 failed on both.
 
+### The Android notifier {#android-notifier}
+
+Status: settled 2026-12-25
+Decides: android-notifier
+
+`include/qtkit/qtkit_android_notifier.h` with `android/qtkit_notifier.java`,
+asked for by diskcfgd. Four copies were read: beerssh's `BsshNotify.java` and
+`request_notification_permission()`, hydra's `PagePrompt.java` and
+`HydraDownloads.java`, fuzzypickles' `DaemonService.java` with
+`gui/src/notification_open`, and diskcfgd's `phone_notice.java` with
+`src/phone/phone_alerts`.
+
+**One call site for both systems**: `qtkit_notifier` holds what the desktop's
+and Android's have in common, `of_platform()` makes the one that fits, and
+`qtkit_desktop_notifier` is used as before.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| The permission asked for when there is something to show, the reason first | diskcfgd, beerssh | asked at the first start it is refused by reflex |
+| By itself once, kept in the program's preferences | hydra, diskcfgd | a refusal is an answer; a button of the program's may ask again |
+| Asked on Android's own thread | beerssh | from another the request was dropped |
+| The answer from Qt's private `requestPermission()` | new | diskcfgd took it from the program going behind and coming back, and after three seconds took it that no question was shown |
+| What waits for the answer is held, the newest of each key | diskcfgd | hydra and beerssh lost the first one |
+| A key as the tag, one number for all | hydra | an id made of a hash (diskcfgd) can be another's |
+| Three kinds by urgency, each made when first used | beerssh, diskcfgd; hydra's sorter | made ahead, Android's settings list kinds nothing uses |
+| A group of its own for each | hydra | Android puts two together by itself, and a tap on them took both away unopened |
+| Those gone with nothing said looked for as the program comes forward | beerssh | the same, on an Android that groups them all the same |
+| A tap read from the intent, and taken off it | fuzzypickles | else told again as the phone is turned |
+| Buttons by a broadcast, taking the notification down | beerssh | |
+| A kind the person has turned off is refused, and a manifest without the permission is said in the log | new | both looked like success |
+
+**A tap names the activity and is not a launcher's start.** fuzzypickles found
+a running program only brought forward by the launcher's intent, hearing of no
+tap, and it and beerssh each have an activity of their own in the manifest for
+that. Tried here on Android 10 and 16 the launcher's intent was heard as well,
+so this is care and not a finding. **The tap is listened for from the moment the
+program's library is loaded**, and that is one: where Android had ended the
+program and kept its place, the tap comes before there is a notifier, and
+listened for from the first notifier on it was lost.
+
+Left out: the notification a service has to have, which is the service's own;
+fuzzypickles' Reply field, one copy and on a service; and a button that works
+with the program ended, which needs a receiver in the manifest.
+
 ## Next
 
 Status: open

@@ -33,7 +33,8 @@ android: QT += core-private gui-private
 # compiles what is in java/ there. Not in src/: androiddeployqt takes away
 # from it what the program's own has not.
 android {
-	qtkit_java.files = $$QTKIT_ROOT/android/qtkit_back.java
+	qtkit_java.files = $$QTKIT_ROOT/android/qtkit_back.java \
+		$$QTKIT_ROOT/android/qtkit_notifier.java
 	qtkit_java.path = /java/se/vibes/qtkit
 	qtkit_qt_java.files = $$QTKIT_ROOT/android/qtkit_activity.java
 	qtkit_qt_java.path = /java/org/qtproject/qt/android
@@ -46,6 +47,7 @@ contains(QT, dbus) {
 
 SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_activity.cpp \
+	$$QTKIT_ROOT/src/qtkit_android_notifier.cpp \
 	$$QTKIT_ROOT/src/qtkit_announce.cpp \
 	$$QTKIT_ROOT/src/qtkit_awake.cpp \
 	$$QTKIT_ROOT/src/qtkit_back_key.cpp \
@@ -63,6 +65,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_login_start.cpp \
 	$$QTKIT_ROOT/src/qtkit_navigation.cpp \
 	$$QTKIT_ROOT/src/qtkit_notice.cpp \
+	$$QTKIT_ROOT/src/qtkit_notifier.cpp \
 	$$QTKIT_ROOT/src/qtkit_picked.cpp \
 	$$QTKIT_ROOT/src/qtkit_plain.cpp \
 	$$QTKIT_ROOT/src/qtkit_refill.cpp \
@@ -83,6 +86,7 @@ SOURCES += \
 HEADERS += \
 	$$QTKIT_ROOT/src/qtkit_once.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_activity.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_android_notifier.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_announce.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_awake.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_back_key.h \
@@ -100,6 +104,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_login_start.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_navigation.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_notice.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_notifier.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_picked.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_plain.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_refill.h \

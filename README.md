@@ -154,6 +154,13 @@ when the same thing happens again. It never waits on the notification
 server, so a server that has hung cannot freeze the window, and asks
 nothing where no session bus is named.
 
+**On Android the same call** shows it there: `qtkit_notifier::of_platform()`
+is the desktop's or Android's, whichever there is. Android asks the person
+whether it may, and is made to ask when there is something to show rather than
+at the first start. A tap brings the program forward and tells it which was
+tapped, also where Android had ended it. The program's manifest needs
+`android.permission.POST_NOTIFICATIONS`.
+
 How it differs from what programs do without it:
 
 - **Qt alone** follows the desktop only where a platform theme connects

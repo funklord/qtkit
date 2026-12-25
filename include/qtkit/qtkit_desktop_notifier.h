@@ -35,30 +35,15 @@
 #ifndef QTKIT_DESKTOP_NOTIFIER_H
 #define QTKIT_DESKTOP_NOTIFIER_H
 
+#include "qtkit_notifier.h"
+
 #include <QHash>
 #include <QList>
-#include <QObject>
 #include <QPair>
 #include <QString>
 #include <QStringList>
 
-struct qtkit_notification {
-	// Plain text, as the specification has the summary.
-	QString summary;
-	// Plain text; escaped here where the server says it reads markup.
-	QString body;
-	// Pairs of an action's key and its words. "default" is a click on the
-	// notification itself, and its words are not shown.
-	QStringList actions;
-	// Freedesktop's category, such as "im.received"; empty sends none.
-	QString category;
-	// 0 low, 1 normal, 2 critical; -1 sends none, leaving the server's.
-	int urgency = -1;
-	// Milliseconds on screen; -1 is the server's policy, 0 until dismissed.
-	int expire_ms = -1;
-};
-
-class qtkit_desktop_notifier : public QObject {
+class qtkit_desktop_notifier : public qtkit_notifier {
 	Q_OBJECT
 
 public:
@@ -73,19 +58,14 @@ public:
 	                       const QString &bus_address, QObject *parent = nullptr);
 	~qtkit_desktop_notifier() override;
 
-	// Put up, or replace, the notification for `key`.
-	void show(const QString &key, const qtkit_notification &notification);
-	void show(const QString &key, const QString &summary, const QString &body,
-	          const QStringList &actions = QStringList());
-
-	// Take down the notification for `key`, or every one, that this object
-	// put up and the server has not closed.
-	void withdraw(const QString &key);
-	void withdraw_all();
-
-	// An action taken on `key`'s notification: what the server's
-	// ActionInvoked arrives as, and what a suite calls directly.
-	void act(const QString &key, const QString &action);
+	using qtkit_notifier::show;
+	void show(const QString &key, const qtkit_notification &notification) override;
+	void withdraw(const QString &key) override;
+	void withdraw_all() override;
+	int live() const override { return int(m_ids.size()); }
+	// A desktop asks nobody: allowed where there is a bus, and else none.
+	permission may() const override;
+	void ask_permission() override;
 
 	// Whether a bus was there to ask. Decided once, at construction.
 	bool on_bus() const { return m_bus; }
@@ -93,18 +73,6 @@ public:
 	// Until then a show waits, so the body is escaped or not correctly.
 	bool capabilities_known() const { return m_capabilities_known; }
 	QStringList capabilities() const { return m_capabilities; }
-	// How many are up, as far as this object knows.
-	int live() const { return int(m_ids.size()); }
-
-signals:
-	// Every show, bus or not: what a suite observes in place of the popup.
-	void asked(const QString &key, const QString &summary, const QStringList &actions);
-	// An action taken on the notification for `key`.
-	void acted(const QString &key, const QString &action);
-	// The server put it up, with this id.
-	void delivered(const QString &key, uint id);
-	// The server, or the bus, refused it, and said this.
-	void refused(const QString &key, const QString &why);
 
 private slots:
 	void on_action_invoked(uint id, const QString &action);

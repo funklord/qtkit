@@ -13,6 +13,7 @@
 #include "instance_checks.h"
 #include "label_checks.h"
 #include "list_checks.h"
+#include "notifier_checks.h"
 #include "page_checks.h"
 #include "plain_checks.h"
 #include "sheet_checks.h"
@@ -744,9 +745,11 @@ void test_notifier_on_a_bus()
 		check(wait_until([&] { return !acted.isEmpty(); }) &&
 		          acted == QStringList{ QStringLiteral("anna=default") },
 		      "notifier: an action on our id acts, another's is ignored");
+		QStringList closed;
+		QObject::connect(&notifier, &qtkit_notifier::closed, [&](const QString &key) { closed << key; });
 		signal("NotificationClosed", { QVariant::fromValue<uint>(42), QVariant::fromValue<uint>(2) });
-		check(wait_until([&] { return notifier.live() == 1; }),
-		      "notifier: one the server closed is no longer up");
+		check(wait_until([&] { return notifier.live() == 1; }) && closed == QStringList{ QStringLiteral("bo") },
+		      "notifier: one the server closed is no longer up, and told");
 
 		notifier.withdraw(QStringLiteral("anna"));
 		check(wait_until([&] { return fake.count("CloseNotification") == 1; }) &&
@@ -820,6 +823,7 @@ int main(int argc, char **argv)
 	test_flow_matches_a_row();
 	test_notifier_without_bus();
 	test_notifier_on_a_bus();
+	test_android_notifier();
 	test_awake();
 	test_stop_signals();
 	test_style(application);

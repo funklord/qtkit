@@ -128,20 +128,20 @@ class Device:
 				lost = problem
 		raise lost
 
-	def start(self, package, words=""):
+	def start(self, package, words="", how=""):
 		for attempt in range(3):
 			try:
-				return self.start_once(package, words)
+				return self.start_once(package, words, how)
 			except NotSetUp as problem:
 				lost = problem
 		raise lost
 
-	def start_once(self, package, words=""):
+	def start_once(self, package, words="", how=""):
 		self.package = package
 		self.shell(f"am force-stop {package}")
 		time.sleep(0.5)
 		self.start_mark = os.path.getsize(self.log_path)
-		self.shell(f"am start -W -n {package}/{ACTIVITY}" + (f" -e applicationArguments '{words}'" if words else ""))
+		self.shell(f"am start -W {how} -n {package}/{ACTIVITY}" + (f" -e applicationArguments '{words}'" if words else ""))
 		if not self.state(60):
 			raise NotSetUp("it did not start")
 		end = time.time() + 30
@@ -160,10 +160,15 @@ class Device:
 		if "Not Responding" not in self.shell("dumpsys window | grep mCurrentFocus"):
 			return
 		there = re.search(r'text="Wait"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
-		                  self.shell("uiautomator dump /dev/tty"))
+		                  self.on_show())
 		if there:
 			left, top, right, bottom = map(int, there.groups())
 			self.shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+
+	# What is on the screen, Android's own included. By a file: asked to write
+	# to /dev/tty it says it did, and over adb nothing comes.
+	def on_show(self):
+		return self.shell("rm -f /sdcard/qtkit.xml; uiautomator dump /sdcard/qtkit.xml >/dev/null; cat /sdcard/qtkit.xml")
 
 	def in_front(self):
 		return self.package + "/" in self.shell("dumpsys window | grep mCurrentFocus")
@@ -824,6 +829,150 @@ def submenu(words):
 	return case
 
 
+# --- The program's own notifications ------------------------------------
+
+# What Android has of the program's: a title for each key.
+def shown_notices(device):
+	return dict(re.findall(r"NotificationRecord\([^\n]*pkg=" + re.escape(device.package) +
+	                       r" [^\n]*id=7435371 tag=(\S+) .*?android\.title=String \((.*?)\)\n",
+	                       device.shell("dumpsys notification --noredact").split("mArchive")[0], re.S))
+
+
+def wait_notices(device, **wanted):
+	end = time.time() + 15
+	while time.time() < end:
+		found = shown_notices(device)
+		if found == wanted:
+			return
+		time.sleep(0.5)
+	raise AssertionError(f"Android shows {found}, not {wanted}")
+
+
+def wait_said(device, line, limit=25):
+	end = time.time() + limit
+	while line not in device.said():
+		expect(time.time() < end, f"never \"{line}\" but {device.said()}")
+		time.sleep(0.5)
+
+
+# Something of Android's own, by what it says of itself.
+def on_screen(device, pattern, limit=30):
+	end = time.time() + limit
+	while time.time() < end:
+		device.wait_button()
+		there = re.search(r"<node[^>]*" + pattern + r'[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+		                  device.on_show())
+		if there:
+			left, top, right, bottom = map(int, there.groups()[-4:])
+			return (left + right) // 2, (top + bottom) // 2
+		time.sleep(1)
+	raise NotSetUp(f"nothing on the screen has {pattern}")
+
+
+def touch(device, pattern):
+	x, y = on_screen(device, pattern)
+	device.shell(f"input tap {x} {y}")
+
+
+def open_shade(device):
+	device.shell("input keyevent 3; sleep 1; cmd statusbar expand-notifications")
+	time.sleep(2)
+
+
+# As a person starts it: a later start by the same words only brings it
+# forward, where one by its name alone comes to it as something new.
+BY_LAUNCHER = "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000"
+
+
+# As newly installed: nobody asked yet.
+def notices_afresh(device):
+	device.shell(f"am force-stop {device.package}; pm clear {device.package}")
+	device.start(device.package, "--notices", BY_LAUNCHER)
+
+
+def notices(device, _):
+	try:
+		put_notices(device)
+	finally:
+		device.shell("cmd statusbar collapse")
+
+
+def put_notices(device):
+	asks = int(device.shell("getprop ro.build.version.sdk")) >= 33
+	notices_afresh(device)
+	if asks:
+		device.tap("n_first")
+		touch(device, r'resource-id="[^"]*permission_deny_button"')
+		wait_said(device, "notice refused one")
+		expect("notices allowed 0" in device.said(), "the refusal was not told")
+		device.forget()
+		device.tap("n_second")
+		wait_said(device, "notice refused one")
+		expect(device.in_front(), "the person was asked again by itself")
+		wait_notices(device)
+		notices_afresh(device)
+	device.tap("n_first")
+	if asks:
+		touch(device, r'resource-id="[^"]*permission_allow_button"')
+		wait_said(device, "notices allowed 1")
+	wait_notices(device, one="First words")
+	device.tap("n_second")
+	wait_notices(device, one="Second words")
+	device.tap("n_other")
+	wait_notices(device, one="Second words", other="Other words")
+	device.tap("n_down")
+	wait_notices(device, other="Other words")
+	expect(not any("closed" in line or "acted" in line for line in device.said()), f"told of more: {device.said()}")
+
+	device.tap("n_first")
+	wait_notices(device, one="First words", other="Other words")
+	device.forget()
+	open_shade(device)
+	touch(device, 'text="First words"')
+	wait_said(device, "notice acted one default")
+	wait_said(device, "notice closed one")
+	wait_notices(device, other="Other words")
+	time.sleep(1)
+	expect(device.in_front(), "the tap did not bring it forward")
+
+	device.tap("n_first")
+	wait_notices(device, one="First words", other="Other words")
+	device.forget()
+	open_shade(device)
+	touch(device, 'text="(?i:Put off)"')
+	wait_said(device, "notice acted one later")
+	wait_said(device, "notice closed one")
+	wait_notices(device, other="Other words")
+	expect(not device.in_front(), "the button brought it forward")
+
+	for _ in range(3):
+		x, y = on_screen(device, 'text="Other words"')
+		device.drag(x // 2, y, device.width - 5, y, 150)
+		time.sleep(3)
+		if not shown_notices(device):
+			break
+	wait_said(device, "notice closed other")
+	expect("notice acted other default" not in device.said(), "put away was told as a tap")
+	device.shell("cmd statusbar collapse")
+
+	# Ended by Android behind, as for its memory, with its place kept.
+	device.start(device.package, "--notices", BY_LAUNCHER)
+	device.tap("n_other")
+	wait_notices(device, other="Other words")
+	device.shell("input keyevent 3")
+	time.sleep(2)
+	pid = device.shell(f"pidof {device.package}").strip()
+	device.shell(f"am kill {device.package}")
+	time.sleep(2)
+	if device.shell(f"pidof {device.package}").strip() == pid:
+		raise NotSetUp("Android did not end it")
+	device.forget()
+	open_shade(device)
+	touch(device, 'text="Other words"')
+	wait_said(device, "notice acted other default", 60)
+	expect(device.said().count("notice acted other default") == 1, "the tap was told twice")
+
+
 # --- Under a screen reader ----------------------------------------------
 
 TALKBACK = "com.google.android.marvin.talkback"
@@ -931,15 +1080,20 @@ for name, case in (
 	CASES["key/" + name] = (case, "key")
 	CASES["swipe/" + name] = (case, "swipe")
 for name, case in (
-	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
+	("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret), ("word", word), ("pick", pick),
 	("text", text_to_read), ("short-list", short_list), ("step", step_to_list),
-	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("choice", choice), ("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("reader-return", reader_return), ("old-reader", old_reader),
+	("choice", choice),
 ):
-	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "frozen", "awake", "picked", "read-out", "dialogs", "reader-return", "old-reader") else "finger/" + name] = (case, "")
-
-
+	CASES["finger/" + name] = (case, "")
+for name, case in (
+	("race", race), ("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh),
+	("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen),
+	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("notices", notices),
+	("reader-return", reader_return), ("old-reader", old_reader),
+):
+	CASES[name] = (case, "")
 CASES["key/question"] = (question("--ask"), "key")
 CASES["swipe/question"] = (question("--ask"), "swipe")
 CASES["submenu"] = (submenu("--submenu"), "")

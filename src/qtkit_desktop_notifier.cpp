@@ -40,7 +40,7 @@ QDBusMessage method(const char *member)
 qtkit_desktop_notifier::qtkit_desktop_notifier(const QString &app_name,
                                                const QString &desktop_entry,
                                                QObject *parent)
-    : QObject(parent), m_app_name(app_name), m_desktop_entry(desktop_entry)
+    : qtkit_notifier(parent), m_app_name(app_name), m_desktop_entry(desktop_entry)
 {
 #ifdef QTKIT_HAVE_DBUS
 	// The address, not the connection, decides: asking for the session bus
@@ -55,7 +55,7 @@ qtkit_desktop_notifier::qtkit_desktop_notifier(const QString &app_name,
                                                const QString &desktop_entry,
                                                const QString &bus_address,
                                                QObject *parent)
-    : QObject(parent), m_app_name(app_name), m_desktop_entry(desktop_entry)
+    : qtkit_notifier(parent), m_app_name(app_name), m_desktop_entry(desktop_entry)
 {
 #ifdef QTKIT_HAVE_DBUS
 	// A name of this object's own, so two notifiers on one address do not
@@ -112,16 +112,6 @@ void qtkit_desktop_notifier::start(const QString &connection_name, bool connecte
 #else
 	(void)connected;
 #endif
-}
-
-void qtkit_desktop_notifier::show(const QString &key, const QString &summary,
-                                  const QString &body, const QStringList &actions)
-{
-	qtkit_notification notification;
-	notification.summary = summary;
-	notification.body = body;
-	notification.actions = actions;
-	show(key, notification);
 }
 
 void qtkit_desktop_notifier::show(const QString &key, const qtkit_notification &notification)
@@ -235,9 +225,14 @@ void qtkit_desktop_notifier::withdraw_all()
 		close(id);
 }
 
-void qtkit_desktop_notifier::act(const QString &key, const QString &action)
+qtkit_notifier::permission qtkit_desktop_notifier::may() const
 {
-	emit acted(key, action);
+	return m_bus ? permission::allowed : permission::none;
+}
+
+void qtkit_desktop_notifier::ask_permission()
+{
+	QMetaObject::invokeMethod(this, [this] { emit permission_answered(m_bus); }, Qt::QueuedConnection);
 }
 
 // Both signals are broadcast to every listener on the bus, with ids that
@@ -253,6 +248,8 @@ void qtkit_desktop_notifier::on_closed(uint id, uint reason)
 {
 	(void)reason;
 	const QString key = m_ids.key(id);
-	if (!key.isEmpty())
-		m_ids.remove(key);
+	if (key.isEmpty())
+		return;
+	m_ids.remove(key);
+	emit closed(key);
 }
