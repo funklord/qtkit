@@ -9,12 +9,13 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
+import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 
@@ -48,8 +49,10 @@ public final class qtkit_notifier {
 		return context.getSystemService(NotificationManager.class);
 	}
 
-	private static SharedPreferences kept(Context context) {
-		return context.getSharedPreferences("qtkit", Context.MODE_PRIVATE);
+	/* There once the person has been asked. Where no backup takes it: put back
+	 * on a new phone, whose Android has asked nobody, it had them never asked. */
+	private static File asked(Context context) {
+		return new File(context.getNoBackupFilesDir(), "qtkit_asked_to_notify");
 	}
 
 	/* 1 shown when posted, 0 not, and Android would ask the person, -1 not.
@@ -69,7 +72,7 @@ public final class qtkit_notifier {
 		/* True once somebody else in the program has asked and was refused. */
 		final boolean refused = context instanceof Activity
 		        && ((Activity) context).shouldShowRequestPermissionRationale(PERMISSION);
-		return refused || kept(context).getBoolean("asked_to_notify", false) ? -1 : 0;
+		return refused || asked(context).exists() ? -1 : 0;
 	}
 
 	private static boolean declared(Context context) {
@@ -83,7 +86,11 @@ public final class qtkit_notifier {
 	}
 
 	public static void asking(Context context) {
-		kept(context).edit().putBoolean("asked_to_notify", true).apply();
+		try {
+			asked(context).createNewFile();
+		} catch (IOException e) {
+			Log.w(TAG, "that the person was asked cannot be kept: " + e);
+		}
 	}
 
 	/* Buttons and dismissals, of those a run before this one left up too. */

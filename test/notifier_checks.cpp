@@ -91,6 +91,16 @@ void test_android_notifier()
 		android.told(QStringLiteral("a"), QStringLiteral("default"));
 		check(heard == QStringList({ QStringLiteral("a default"), QStringLiteral("a closed") }) && android.live() == 0,
 		      "a tap is told, and that it is gone");
+		show(android, "r", "failed");
+		heard.clear();
+		{
+			const auto again = QObject::connect(&android, &qtkit_notifier::acted, [&] { show(android, "r", "trying"); });
+			android.told(QStringLiteral("r"), QStringLiteral("retry"));
+			QObject::disconnect(again);
+		}
+		check(heard == QStringList{ QStringLiteral("r retry") } && android.live() == 1,
+		      "one put up again by its button is not told as gone");
+		android.withdraw(QStringLiteral("r"));
 		android.told(QStringLiteral("old"), QStringLiteral("default"));
 		check(heard.last() == QStringLiteral("old default"), "and one an earlier run left is told too");
 

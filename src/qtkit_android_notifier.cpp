@@ -296,7 +296,8 @@ void qtkit_android_notifier::told(const QString &key, const QString &action)
 	const bool ours = m_up.remove(key);
 	if (!action.isEmpty())
 		act(key, action);
-	if (ours)
+	// Not where what was done has shown one of that key again.
+	if (ours && !m_up.contains(key))
 		emit closed(key);
 }
 
