@@ -226,6 +226,38 @@ void test_palettes()
 	qtkit_style::mend_highlighted_text(palette);
 	check(palette.color(QPalette::HighlightedText) == kept, "and one that reads is left");
 
+	// As Qt's plugin hands over Android's: disabled words of the others' colour.
+	QPalette same;
+	for (QPalette::ColorGroup group : { QPalette::Active, QPalette::Inactive, QPalette::Disabled }) {
+		same.setColor(group, QPalette::Text, QColor(26, 27, 33));
+		same.setColor(group, QPalette::Base, Qt::white);
+		same.setColor(group, QPalette::ButtonText, QColor(26, 27, 33));
+		same.setColor(group, QPalette::Button, QColor(230, 230, 240));
+	}
+	const auto darkest = [&](bool enabled) {
+		QListWidget one;
+		one.setPalette(same);
+		one.setFrameShape(QFrame::NoFrame);
+		QListWidgetItem *row = new QListWidgetItem(QStringLiteral("Back up ay now"), &one);
+		row->setFlags(enabled ? Qt::ItemIsEnabled | Qt::ItemIsSelectable : Qt::ItemIsSelectable);
+		one.resize(200, 40);
+		const QImage drawn = one.grab().toImage();
+		int least = 255;
+		for (int y = 0; y < drawn.height(); ++y)
+			for (int x = 0; x < drawn.width(); ++x)
+				least = qMin(least, qGray(drawn.pixel(x, y)));
+		return least;
+	};
+	check(darkest(false) > darkest(true) + 60, "a disabled row looks it, where the platform has one colour for both");
+	qtkit_style::mend_disabled_text(same);
+	check(same.color(QPalette::Disabled, QPalette::ButtonText).lightness() > 100 &&
+	          same.color(QPalette::Active, QPalette::ButtonText) == QColor(26, 27, 33),
+	      "and so a palette's words");
+	QPalette apart = qtkit_dark_palette();
+	const QPalette before = apart;
+	qtkit_style::mend_disabled_text(apart);
+	check(apart == before, "one that tells them apart is left");
+
 	QPalette dark = qtkit_dark_palette();
 	const QColor ours = dark.color(QPalette::PlaceholderText);
 	qtkit_style::mend_placeholder(dark);

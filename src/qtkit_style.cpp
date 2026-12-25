@@ -14,6 +14,7 @@
 #include <QStyleOption>
 
 #include <cmath>
+#include <utility>
 
 namespace {
 
@@ -189,7 +190,6 @@ int qtkit_style::pixelMetric(PixelMetric metric, const QStyleOption *option,
 		if (qtkit_touch())
 			return qMax(k_target, QProxyStyle::pixelMetric(metric, option, widget));
 		break;
-	default:
 	case PM_ScrollBarSliderMin:
 		// The handle of a long list, or there is nothing to take hold of.
 		if (qtkit_touch())
@@ -199,6 +199,7 @@ int qtkit_style::pixelMetric(PixelMetric metric, const QStyleOption *option,
 		if (qtkit_touch())
 			return qMax(k_bar, QProxyStyle::pixelMetric(metric, option, widget));
 		break;
+	default:
 		break;
 	}
 	return QProxyStyle::pixelMetric(metric, option, widget);
@@ -292,6 +293,13 @@ void qtkit_style::drawControl(ControlElement element, const QStyleOption *option
 	                     element == CE_ToolButtonLabel || element == CE_CheckBox ||
 	                     element == CE_RadioButton;
 	const untouched as_it_was(option, qtkit_touch() && pressed);
+	if (const auto *item = qstyleoption_cast<const QStyleOptionViewItem *>(option);
+	    item && element == CE_ItemViewItem && !(item->state & State_Enabled)) {
+		QStyleOptionViewItem mended = *item;
+		mend_disabled_text(mended.palette);
+		QProxyStyle::drawControl(element, &mended, painter, widget);
+		return;
+	}
 	QProxyStyle::drawControl(element, option, painter, widget);
 }
 
@@ -300,6 +308,20 @@ void qtkit_style::drawComplexControl(ComplexControl control, const QStyleOptionC
 {
 	const untouched as_it_was(option, qtkit_touch() && control == CC_ToolButton);
 	QProxyStyle::drawComplexControl(control, option, painter, widget);
+}
+
+// A kind of widget may have a palette of its own from the platform, which
+// polish() is not given.
+void qtkit_style::drawItemText(QPainter *painter, const QRect &rect, int flags, const QPalette &palette,
+                               bool enabled, const QString &text, QPalette::ColorRole role) const
+{
+	if (enabled) {
+		QProxyStyle::drawItemText(painter, rect, flags, palette, enabled, text, role);
+		return;
+	}
+	QPalette mended = palette;
+	mend_disabled_text(mended);
+	QProxyStyle::drawItemText(painter, rect, flags, mended, enabled, text, role);
 }
 
 QSize qtkit_style::sizeFromContents(ContentsType type, const QStyleOption *option, const QSize &size,
@@ -412,6 +434,24 @@ void qtkit_style::mend_placeholder(QPalette &palette)
 	}
 }
 
+void qtkit_style::mend_disabled_text(QPalette &palette)
+{
+	constexpr std::pair<QPalette::ColorRole, QPalette::ColorRole> on[] = {
+		{ QPalette::WindowText, QPalette::Window },
+		{ QPalette::Text, QPalette::Base },
+		{ QPalette::ButtonText, QPalette::Button },
+	};
+	for (const auto &[words, ground] : on) {
+		const QColor lit = palette.color(QPalette::Active, words), under = palette.color(QPalette::Active, ground);
+		if (palette.color(QPalette::Disabled, words) != lit)
+			continue;
+		const auto mix = [](int a, int b) { return (a * 45 + b * 55) / 100; };
+		palette.setColor(QPalette::Disabled, words,
+		                 QColor(mix(lit.red(), under.red()), mix(lit.green(), under.green()),
+		                        mix(lit.blue(), under.blue())));
+	}
+}
+
 // Where a program takes the style's palette as its own, as qtkit_theme does,
 // polish() is not asked.
 QPalette qtkit_style::standardPalette() const
@@ -425,6 +465,7 @@ void qtkit_style::polish(QPalette &palette)
 {
 	QProxyStyle::polish(palette);
 	mend_placeholder(palette);
+	mend_disabled_text(palette);
 	darken_blue(palette);
 #ifdef Q_OS_ANDROID
 	mend_highlighted_text(palette);

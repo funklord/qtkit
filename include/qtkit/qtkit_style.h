@@ -77,6 +77,8 @@ public:
 	                  const QWidget *widget = nullptr) const override;
 	void drawPrimitive(PrimitiveElement element, const QStyleOption *option,
 	                   QPainter *painter, const QWidget *widget = nullptr) const override;
+	void drawItemText(QPainter *painter, const QRect &rect, int flags, const QPalette &palette, bool enabled,
+	                  const QString &text, QPalette::ColorRole role = QPalette::NoRole) const override;
 	void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
 	                 const QWidget *widget = nullptr) const override;
 	void drawComplexControl(ComplexControl control, const QStyleOptionComplex *option,
@@ -93,6 +95,8 @@ public:
 	// polish() does the first on Android alone.
 	static void mend_highlighted_text(QPalette &palette);
 	static void mend_placeholder(QPalette &palette);
+	// And disabled words of the enabled ones' colour, as Qt has Android's.
+	static void mend_disabled_text(QPalette &palette);
 
 	QPalette standardPalette() const override;
 	void polish(QPalette &palette) override;
