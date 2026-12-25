@@ -14,6 +14,7 @@
 #include <QHeaderView>
 #include <QHelpEvent>
 #include <QLoggingCategory>
+#include <QMessageBox>
 #include <QPainter>
 #include <QPointer>
 #include <QPushButton>
@@ -202,7 +203,9 @@ protected:
 		if (event->type() != QEvent::Show || event->spontaneous() || !qtkit_in_window())
 			return false;
 		QDialog *dialog = qobject_cast<QDialog *>(watched);
-		if (!dialog || !dialog->isWindow() || dialog->property("qtkit_own_size").toBool() ||
+		// A message box makes itself as wide as its screen allows, after this:
+		// what it asks for until then is its whole text in one line.
+		if (!dialog || !dialog->isWindow() || qobject_cast<QMessageBox *>(dialog) || dialog->property("qtkit_own_size").toBool() ||
 		    (dialog->windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen)))
 			return false;
 		const QSize room = dialog->screen()->availableGeometry().size() * 2 / 3;

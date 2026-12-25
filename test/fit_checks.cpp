@@ -16,6 +16,7 @@
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -336,6 +337,12 @@ void test_dialogs()
 	qtkit_set_in_window(true);
 	check(fills(wide) && fills(high), "on a phone one that asks for most of the screen gets it all");
 	check(!fills(small) && !fills(wide, "qtkit_own_size"), "but not a small one, nor one that keeps its size");
+	QMessageBox box(QMessageBox::Question, QString(), QStringLiteral("Forget the network \"%1\" and what was typed to join it?")
+	                .arg(QString(screen.width() / 10, QLatin1Char('n'))), QMessageBox::Yes | QMessageBox::No);
+	box.show();
+	QTest::qWait(10);
+	check(!box.isMaximized(), "nor a message box, which sees to that itself");
+	box.close();
 	qtkit_set_in_window(false);
 }
 
