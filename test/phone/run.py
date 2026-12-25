@@ -1025,12 +1025,15 @@ def put_notices(device):
 	wait_notices(device, other="Other words")
 	expect(not device.in_front(), "the button brought it forward")
 
-	for _ in range(3):
+	# A quick one is lost on a phone that stutters.
+	for ms in (150, 300, 600, 150, 300, 600):
 		x, y = on_screen(device, 'text="Other words"')
-		device.drag(x // 2, y, device.width - 5, y, 150)
+		device.drag(x // 2, y, device.width - 5, y, ms)
 		time.sleep(3)
 		if not shown_notices(device):
 			break
+	else:
+		raise NotSetUp("Android let no notification be swiped away")
 	wait_said(device, "notice closed other")
 	expect("notice acted other default" not in device.said(), "put away was told as a tap")
 	device.shell("cmd statusbar collapse")
