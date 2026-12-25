@@ -4,6 +4,7 @@
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_secret.h"
+#include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 
 #include <QAbstractItemView>
@@ -28,6 +29,7 @@
 
 #ifdef HAVE_QT_PRIVATE
 #include <QtGui/private/qinputmethod_p.h>
+#include <qpa/qwindowsysteminterface.h>
 #include <qpa/qplatforminputcontext.h>
 #endif
 
@@ -461,6 +463,22 @@ void test_secret()
 	board->setText(QStringLiteral("something else"));
 	QTest::qWait(150);
 	check(board->text() == QLatin1String("something else"), "but not what was copied since");
+#ifdef HAVE_QT_PRIVATE
+	const auto become = [](Qt::ApplicationState state) {
+		QWindowSystemInterface::handleApplicationStateChanged<QWindowSystemInterface::SynchronousDelivery>(state, true);
+	};
+	qtkit_set_in_window(true);
+	qtkit_copy_secret(QStringLiteral("hunter2"), 50);
+	become(Qt::ApplicationInactive);
+	QTest::qWait(150);
+	become(Qt::ApplicationSuspended);
+	QTest::qWait(700);
+	check(board->text() == QLatin1String("hunter2"), "on a phone it is not looked for from behind");
+	become(Qt::ApplicationActive);
+	QTest::qWait(700);
+	check(board->text().isEmpty(), "and goes once the program is in front");
+	qtkit_set_in_window(false);
+#endif
 
 	QWidget window;
 	QLineEdit *field = new QLineEdit(&window);

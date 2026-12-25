@@ -1,6 +1,7 @@
 // qtkit_secret.cpp -- see include/qtkit/qtkit_secret.h.
 
 #include "qtkit/qtkit_secret.h"
+#include "qtkit/qtkit_sheet.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -65,6 +66,26 @@ void take_back(const QByteArray &print)
 	board->clear();
 }
 
+// Android lets nobody read the clipboard from behind, nor before it has given
+// the window the focus, a while after the program is in front.
+void take_back_in_front(const QByteArray &print)
+{
+	constexpr int focus_ms = 500;
+	if (!qtkit_in_window() || QGuiApplication::applicationState() == Qt::ApplicationActive) {
+		take_back(print);
+		return;
+	}
+	qCDebug(secret_log, "a secret stays on the clipboard until the program is in front");
+	QObject *waiting = new QObject(qGuiApp);
+	QObject::connect(qGuiApp, &QGuiApplication::applicationStateChanged, waiting, [waiting, print](Qt::ApplicationState state) {
+		if (state != Qt::ApplicationActive)
+			return;
+		QObject::disconnect(qGuiApp, nullptr, waiting, nullptr);
+		waiting->deleteLater();
+		QTimer::singleShot(focus_ms, qGuiApp, [print] { take_back_in_front(print); });
+	});
+}
+
 }
 
 void qtkit_copy_secret(const QString &text, int ms)
@@ -76,18 +97,7 @@ void qtkit_copy_secret(const QString &text, int ms)
 #ifdef Q_OS_ANDROID
 	mark_for_android();
 #endif
-	QTimer::singleShot(ms, qGuiApp, [print = print_of(text)] {
-#ifdef Q_OS_ANDROID
-		if (QGuiApplication::applicationState() != Qt::ApplicationActive) {
-			// A while after it is in front, when Android has given it the focus.
-			QObject::connect(qGuiApp, &QGuiApplication::applicationStateChanged, qGuiApp,
-			                 [print] { QTimer::singleShot(500, qGuiApp, [print] { take_back(print); }); },
-			                 Qt::SingleShotConnection);
-			return;
-		}
-#endif
-		take_back(print);
-	});
+	QTimer::singleShot(ms, qGuiApp, [print = print_of(text)] { take_back_in_front(print); });
 }
 
 QToolButton *qtkit_show_button(QLineEdit *field)
