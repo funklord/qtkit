@@ -8,6 +8,7 @@
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QElapsedTimer>
+#include <QHeaderView>
 #include <QItemSelectionModel>
 #include <QLoggingCategory>
 #include <QMouseEvent>
@@ -18,11 +19,15 @@
 #include <QScrollBar>
 #include <QScroller>
 #include <QScrollerProperties>
+#include <QThread>
 #include <QStyle>
 #include <QTextEdit>
 #include <QTimer>
 #include <QToolButton>
 #include <QTouchEvent>
+
+
+#include <utility>
 
 namespace {
 
@@ -135,7 +140,7 @@ protected:
 		}
 		QWidget *widget = qobject_cast<QWidget *>(watched);
 		const QMouseEvent *mouse = static_cast<QMouseEvent *>(event);
-		if (!widget || m_letting_go)
+		if (!widget || own_event())
 			return false;
 		const QEvent::Type type = event->type();
 		// Taken away by the system, as for a phone's Back from the edge, Qt
@@ -222,10 +227,14 @@ private:
 
 	void release(QWidget *widget, const QMouseEvent *mouse)
 	{
-		m_letting_go = true;
+		const int before = std::exchange(m_sent_at, QThread::currentThread()->loopLevel());
 		let_go(widget, mouse->modifiers());
-		m_letting_go = false;
+		m_sent_at = before;
 	}
+
+	// One sent from here. What it opens may run a loop of its own, a dialog's,
+	// and the fingers in that are the person's.
+	bool own_event() const { return m_sent_at >= 0 && QThread::currentThread()->loopLevel() == m_sent_at; }
 
 	bool strayed(const QMouseEvent *mouse) const
 	{
@@ -315,9 +324,9 @@ private:
 		QMouseEvent made(type, m_press.position, m_press.on_screen, m_press.on_screen, Qt::LeftButton, buttons,
 		                 Qt::NoModifier, m_press.source);
 		made.setTimestamp(at);
-		m_letting_go = true;
+		const int before = std::exchange(m_sent_at, QThread::currentThread()->loopLevel());
 		QApplication::sendEvent(text, &made);
-		m_letting_go = false;
+		m_sent_at = before;
 	}
 
 	// What was chosen in a list before the press, which chooses the row it is
@@ -325,7 +334,7 @@ private:
 	void remember(const QWidget *viewport)
 	{
 		const QAbstractItemView *view = qobject_cast<const QAbstractItemView *>(viewport->parent());
-		m_rows = view && view->viewport() == viewport ? view->selectionModel() : nullptr;
+		m_rows = view && view->viewport() == viewport && !is_header(view) ? view->selectionModel() : nullptr;
 		m_chosen = m_rows ? m_rows->selection() : QItemSelection();
 		m_current = m_rows ? QPersistentModelIndex(m_rows->currentIndex()) : QPersistentModelIndex();
 	}
@@ -343,12 +352,15 @@ private:
 		view->setAutoScroll(scrolls);
 	}
 
+	// A finger along a header makes a column wider, or moves it.
+	static bool is_header(const QAbstractItemView *view) { return qobject_cast<const QHeaderView *>(view); }
+
 	// Too short to scroll, a list went on with the finger from row to row and
 	// left the last chosen. One whose rows are dragged keeps it.
 	static bool list_at_rest(const QWidget *viewport)
 	{
 		const QAbstractItemView *view = qobject_cast<const QAbstractItemView *>(viewport->parent());
-		return view && view->viewport() == viewport && !view->dragEnabled() &&
+		return view && view->viewport() == viewport && !view->dragEnabled() && !is_header(view) &&
 		       QScroller::hasScroller(const_cast<QWidget *>(viewport));
 	}
 
@@ -445,7 +457,7 @@ private:
 	bool m_one = false;
 	bool m_taken = false;
 	bool m_let_go = false;
-	bool m_letting_go = false;
+	int m_sent_at = -1; // the loop an event is being sent in
 };
 
 class hold_filter : public QObject {

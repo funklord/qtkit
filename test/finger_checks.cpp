@@ -6,6 +6,8 @@
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QComboBox>
+#include <QDialog>
+#include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -15,9 +17,11 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QScroller>
+#include <QTableWidget>
 #include <QTest>
 #include <QThread>
 #include <QTextBrowser>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace {
@@ -341,6 +345,54 @@ void test_short_list()
 	check(list.selectedItems().size() == 3, "a mouse drawn over it chooses them all");
 }
 
+void test_header()
+{
+	QTableWidget table(3, 2);
+	table.resize(400, 300);
+	table.setColumnWidth(0, 100);
+	table.show();
+	QTest::qWait(50);
+	QWidget *on = table.horizontalHeader()->viewport();
+	const QPoint edge(99, on->height() / 2);
+	finger(on, edge, edge + QPoint(80, 0), 10);
+	check(table.columnWidth(0) > 160, "a finger makes a column wider by its header");
+}
+
+// A link that asks something first, in a dialog with a combo box.
+void test_dialog_from_a_link()
+{
+	QTextBrowser text;
+	text.setOpenLinks(false);
+	text.setHtml(QStringLiteral("<a href='x'>abcdefghijklmnopqrstuvwxyz</a>"));
+	text.resize(300, 200);
+	text.show();
+	QTest::qWait(50);
+	bool asked = false, by_press = false, by_lift = false;
+	QObject::connect(&text, &QTextBrowser::anchorClicked, [&] {
+		QDialog dialog;
+		QVBoxLayout column(&dialog);
+		QComboBox combo;
+		combo.addItems({ QStringLiteral("one"), QStringLiteral("two") });
+		column.addWidget(&combo);
+		QTimer::singleShot(600, &dialog, [&] {
+			asked = true;
+			const QPoint at = combo.rect().center();
+			QTest::touchEvent(&combo, screen()).press(1, at, &combo);
+			QTest::qWait(50);
+			by_press = combo.view()->isVisible();
+			QTest::touchEvent(&combo, screen()).release(1, at, &combo);
+			QTest::qWait(50);
+			by_lift = combo.view()->isVisible();
+			combo.hidePopup();
+			dialog.reject();
+		});
+		dialog.exec();
+	});
+	const QPoint link(60, text.cursorRect().center().y());
+	tap(text.viewport(), link);
+	check(asked && !by_press && by_lift, "in a dialog a link opened, a combo box opens as the finger lifts");
+}
+
 void test_combo()
 {
 	QScrollArea area;
@@ -488,6 +540,8 @@ void test_finger()
 	test_text_to_read();
 	test_short_list();
 	test_combo();
+	test_header();
+	test_dialog_from_a_link();
 	test_hold();
 	test_two_fingers();
 	test_caret();
