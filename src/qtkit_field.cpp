@@ -97,6 +97,12 @@ void qtkit_line_box::setText(const QString &text)
 	m_setting = false;
 }
 
+void qtkit_line_box::setPlaceholderText(const QString &text)
+{
+	QPlainTextEdit::setPlaceholderText(text);
+	viewport()->update();
+}
+
 void qtkit_line_box::setMaxLength(int most)
 {
 	m_most = most;

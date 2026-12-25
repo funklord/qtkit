@@ -19,6 +19,7 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMimeData>
+#include <QPaintEvent>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSpinBox>
@@ -120,6 +121,25 @@ void test_line()
 	box->setText(QString());
 	QApplication::processEvents();
 	check(box->height() == one, "and back to one");
+
+	// Whole, as the cursor's blink is painted too.
+	struct whole_paints : QObject {
+		int seen = 0;
+		bool eventFilter(QObject *on, QEvent *event) override
+		{
+			if (event->type() == QEvent::Paint &&
+			    static_cast<QPaintEvent *>(event)->rect() == static_cast<QWidget *>(on)->rect())
+				++seen;
+			return false;
+		}
+	} painted;
+	box->setPlaceholderText(QStringLiteral("Recording, 0:00"));
+	QApplication::processEvents();
+	box->viewport()->installEventFilter(&painted);
+	box->setPlaceholderText(QStringLiteral("Recording, 0:01"));
+	QApplication::processEvents();
+	check(painted.seen == 1 && box->placeholderText().endsWith(QLatin1String("0:01")),
+	      "a hint that changes is painted anew");
 
 	box->setMaxLength(5);
 	box->setText(QStringLiteral("12345"));

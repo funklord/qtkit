@@ -81,6 +81,9 @@ public:
 	void setText(const QString &text);
 	// What goes past it is not taken, wherever it is typed or pasted.
 	void setMaxLength(int most);
+	// Painted as it changes: Qt's paints only as a hint appears or goes, so
+	// "Recording, 0:00" stood still while the seconds went on.
+	void setPlaceholderText(const QString &text);
 	// The most lines shown before it scrolls: five unless told.
 	void set_rows(int rows);
 

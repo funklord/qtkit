@@ -1227,7 +1227,8 @@ Decides: fields
 - **A line that grows with its text** (fuzznet `gui/line_box.h`). New:
   signals in place of functions; what goes past the most allowed is cut
   from what was just put in, not from the end of what was there; the rows
-  and the font can change.
+  and the font can change. A hint that changes is painted (fuzznet's, sec
+  2015): Qt 6.12's `QPlainTextEdit` paints only as one appears or goes.
 
 - **A few fixed words as boxes to tick** (netcfgd `gui/src/word_checks`),
   their order and a word it has no box for kept. New: `edited`, a person's
