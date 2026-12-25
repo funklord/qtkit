@@ -1084,6 +1084,21 @@ name with a "%" in it; they are undone only where it does not answer.
 What a program does with the file is its own: fuzznet's copy for a node that
 cannot open the name itself, and its Open and Share.
 
+## Secrets {#secrets}
+
+Status: settled 2026-12-25
+Decides: secrets
+
+`include/qtkit/qtkit_secret.h`, from hydra's `src/vault_window.cpp`, the one
+copy. Copied for half a minute and marked for the programs that keep what was
+copied; fuzznet copies a password and netcfgd what is given to log in, and
+both leave them there. New: Android is told as well, which else shows what is
+copied in a corner of the screen; it is taken away as the program is next in
+front, as Android shows the clipboard to nobody behind; and its print is kept to
+know it by, not the secret. The button that shows a password while it is typed
+is hydra's too; new is that a phone's keyboard goes on being told not to learn it,
+which Qt takes back with the dots.
+
 ## Starting at the login {#login-start}
 
 Status: settled 2026-12-20

@@ -93,6 +93,9 @@ either, nor any other window of its own: one call in `main()`,
 label or the tooltip that quotes it in Qt; after one call in `main()`,
 `qtkit_show_words_as_written(app)`, rich text is only what asked to be.
 
+**A password that is copied** is gone from the clipboard after half a minute, and
+marked as one for whatever keeps a history.
+
 **Text as large as a phone's owner set it**: Android's font size is for people
 who cannot read the usual one, and a Qt program ignores it. After
 `qtkit_follow_text_size(app)` every font follows, titles in proportion.

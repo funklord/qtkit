@@ -69,6 +69,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_picked.cpp \
 	$$QTKIT_ROOT/src/qtkit_plain.cpp \
 	$$QTKIT_ROOT/src/qtkit_refill.cpp \
+	$$QTKIT_ROOT/src/qtkit_secret.cpp \
 	$$QTKIT_ROOT/src/qtkit_sheet.cpp \
 	$$QTKIT_ROOT/src/qtkit_single_instance.cpp \
 	$$QTKIT_ROOT/src/qtkit_start.cpp \
@@ -108,6 +109,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_picked.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_plain.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_refill.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_secret.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_sheet.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_single_instance.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_start.h \
