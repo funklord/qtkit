@@ -2,6 +2,7 @@
 
 #include "check.h"
 #include "qtkit/qtkit_login_start.h"
+#include "qtkit/qtkit_picked.h"
 #include "qtkit/qtkit_single_instance.h"
 
 #include <QApplication>
@@ -83,6 +84,43 @@ void test_login_start()
 	check(qtkit_exec_argument(QStringLiteral("/usr/bin/a-program")) == QLatin1String("/usr/bin/a-program"),
 	      "a plain path stays plain");
 	check(qtkit_exec_argument(QString()) == QLatin1String("\"\""), "and none is still an argument");
+	// diskcfgd's, each a spelling freedesktop's checker took: a backslash
+	// is halved by the string rule and again by the quoting one, a control
+	// character cannot stand raw, and a per cent is no field code.
+	const std::pair<const char *, const char *> spellings[] = {
+		{ "/a b/x", "\"/a b/x\"" },
+		{ "/$H/\"q\"", "\"/\\\\$H/\\\\\"q\\\\\"\"" },
+		{ "/a\\b", "\"/a\\\\\\\\b\"" },
+		{ "/a\tb", "\"/a\\tb\"" },
+		{ "/a\nb", "\"/a\\nb\"" },
+		{ "/a\rb", "\"/a\\rb\"" },
+		{ "/a%f", "/a%%f" },
+		{ "/a b%c", "\"/a b%%c\"" },
+	};
+	for (const auto &[path, wanted] : spellings)
+		check(qtkit_exec_argument(QLatin1String(path)) == QLatin1String(wanted), wanted);
+	if (const QString validator = QStandardPaths::findExecutable(QStringLiteral("desktop-file-validate"));
+	    !validator.isEmpty()) {
+		const QTemporaryDir entries;
+		const auto put = [&](const QString &name, const QByteArray &exec) {
+			QFile file(entries.filePath(name + QStringLiteral(".desktop")));
+			if (file.open(QIODevice::WriteOnly))
+				file.write("[Desktop Entry]\nType=Application\nName=T\nExec=" + exec + "\nTerminal=false\n");
+			return file.fileName();
+		};
+		QStringList files;
+		for (char code = 1; code < 127; ++code)
+			if (code >= 32 || code == '\t' || code == '\n' || code == '\r')
+				files << put(QString::number(code), qtkit_exec_argument(QStringLiteral("/a%1b").arg(QLatin1Char(code))).toUtf8());
+		check(files.size() == 98 && QProcess::execute(validator, files) == 0, "every character written down is taken");
+		check(QProcess::execute(validator, { put(QStringLiteral("bad"), "\"/a\\\\\"") }) != 0,
+		      "and a backslash short of two is refused");
+	}
+	{
+		QFile plain(config.path() + QStringLiteral("/notes (1).txt")), none(QStringLiteral("content://nobody/document/1"));
+		check(qtkit_open_picked(plain, QIODevice::WriteOnly) && plain.write("x") == 1, "a picked path is opened as any other");
+		check(!qtkit_open_picked(none, QIODevice::ReadOnly) && !none.errorString().isEmpty(), "and what is not there is not");
+	}
 	if (config_was.isEmpty())
 		qunsetenv("XDG_CONFIG_HOME");
 	else

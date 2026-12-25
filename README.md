@@ -44,17 +44,18 @@ boxes, sliders and number fields without changing them. In Qt each takes
 the wheel when the pointer happens to be over it, focused or not.
 
 **Its lists** have what Qt leaves to each program: a column that fills the
-width and can still be dragged, text that wraps in its column with a row
-as tall as it needs, fewer columns where the view is narrow, and the
-reader's place kept -- scrolled, chosen, opened -- when the list is filled
-again. From the field it is searched by, Down goes into the list and Return
-opens the first found.
+width and can still be dragged, text that wraps in its column with a row as
+tall as it needs, fewer columns where the view is narrow, and the reader's
+place kept -- scrolled, chosen, opened -- when the list is filled again. It
+is not filled under somebody's finger or an open menu. From the field it is
+searched by, Down goes into the list and Return opens the first found.
 
 **Widgets that fit their room**: a stack of pages as large as the one it
-shows rather than its largest, tabs that do not lay out the pages behind, a label cut with an ellipsis that still
-knows its whole text, a form that puts its labels over its fields in a
-narrow window, and one that scrolls where the screen is too small and opens
-as large as it is elsewhere.
+shows rather than its largest, tabs that do not lay out the pages behind, a
+label cut with an ellipsis that still knows its whole text, a form that
+puts its labels over its fields in a narrow window, and one that scrolls
+where the screen is too small and opens as large as it is elsewhere, never
+so large that the buttons under it are off the screen.
 
 **What a finger does** on a page, a list or a button: it drags to scroll
 and then clicks nothing it was put down on, which Qt does, holds for the
@@ -67,6 +68,9 @@ than in a box over it, in one line where there is room for one, and fits a
 phone with three buttons. **A tab
 strip** keeps every tab's name whole and is dragged along where Qt cuts
 them short, and **a bottom bar** has a phone's sections where the thumb is.
+**Where the keyboard is** can be seen on a list with no row chosen, a text to
+read and a page that scrolls, where Qt shows nothing.
+
 **A help button** makes the next press say what a control does, for a
 finger that has no tooltips.
 
@@ -106,6 +110,9 @@ program shows.
 **A wait bar** for whatever takes time: counted where something can be
 counted, moving where not, filling by an estimate where there is one, and
 gone when nothing is coming.
+
+**A file picked on Android** opens whatever its name; Qt fails at one with
+brackets, and saved it empty.
 
 **A start at the login**, kept where the desktop keeps it, so that its own dialog
 and the program's tick box never say different things.

@@ -985,6 +985,23 @@ had nothing against it.
 `make test-phone PHONE_CASES=old-reader` with `ANDROID_SERIAL` naming a phone
 of API 29, which hull has (`android:29/google_apis`).
 
+## A picked file {#picked}
+
+Status: settled 2026-12-25
+Decides: picked-file
+
+`include/qtkit/qtkit_picked.h`: what `QFileDialog` gives on Android is no path
+but a content:// name, and `QFile::open()` fails for some. Qt takes the name
+apart and writes it again, a bracket in it otherwise than Android did, and the
+program is let at the one Android wrote. "x (1).txt" is what Android itself calls
+the second file of a name, so a save the person made twice was empty.
+fuzzypickles found it (2026-10-29) and has it in `fzp_open_picked`; fuzznet copied
+it (`fzn_open_picked`). hydra, beerssh and snurra open what was picked by QFile.
+Qt first and Android where Qt fails, as both have it: what works is left alone.
+
+What a program does with the file is its own: fuzznet's copy for a node that
+cannot open the name itself, and its Open and Share.
+
 ## Starting at the login {#login-start}
 
 Status: settled 2026-12-20
