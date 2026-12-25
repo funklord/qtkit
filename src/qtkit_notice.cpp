@@ -131,6 +131,13 @@ void qtkit_notice_bar::show_text(const QString &text, const QList<qtkit_notice_a
 		m_buttons << button;
 	}
 	m_row->addWidget(m_dismiss);
+	// By Tab in the order seen: made after the page, they came after all of it.
+	QWidget *before = m_text;
+	for (QPushButton *button : std::as_const(m_buttons)) {
+		setTabOrder(before, button);
+		before = button;
+	}
+	setTabOrder(before, m_dismiss);
 	settle();
 	setVisible(!text.isEmpty());
 	if (text.isEmpty())

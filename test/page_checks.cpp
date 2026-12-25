@@ -38,6 +38,23 @@ void test_notice()
 	QStringList log;
 	QObject::connect(bar, &qtkit_notice_bar::said, [&](const QString &text) { log << text; });
 
+	QPushButton page(QStringLiteral("on the page"));
+	column.addWidget(&page);
+	bar->offer(QStringLiteral("Sure?"), { { QStringLiteral("Remove"), [] {} }, { QStringLiteral("Keep"), [] {} } });
+	host.activateWindow();
+	QTest::qWait(20);
+	page.setFocus();
+	QStringList round;
+	for (int step = 0; step < 3; ++step) {
+		QTest::keyClick(host.focusWidget(), Qt::Key_Tab);
+		if (const QPushButton *button = qobject_cast<QPushButton *>(host.focusWidget()))
+			round << button->text();
+	}
+	check(round == QStringList{ QStringLiteral("Remove"), QStringLiteral("Keep"), QStringLiteral("Dismiss") },
+	      "Tab goes to its actions and then to Dismiss, and not round the page");
+	page.setParent(nullptr);
+	bar->clear();
+
 	bar->say(QStringLiteral("Saved to <b>disk</b>"));
 	check(bar->isVisible() && log == QStringList{ QStringLiteral("Saved to <b>disk</b>") }, "said, and told");
 	check(bar->findChild<QLabel *>(QStringLiteral("notice_text"))->textFormat() == Qt::PlainText,

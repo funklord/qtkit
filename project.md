@@ -461,6 +461,7 @@ and fuzznet's `gui/notice_line.h`, written after it.
 | Plain and selectable text | fuzznet | fuzzypickles' was plain |
 | The note's colours by role | new | fuzzypickles copied them when it was made, and kept a light note on a desktop turned dark |
 | Read out as it appears | new | a message box is, as it opens |
+| Tab goes to the actions and then to Dismiss | fuzzypickles' look at itself, 2026-12-24 | made after the page, the actions came after all of it, and the one that answers the question last |
 
 ## Navigation {#navigation}
 
