@@ -13,6 +13,7 @@
 #include <QHeaderView>
 #include <QHelpEvent>
 #include <QImage>
+#include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
 #include <QScreen>
@@ -137,6 +138,16 @@ void test_form_area()
 	area.widget()->setMinimumHeight(20000);
 	check(area.sizeHint().height() <= area.screen()->availableGeometry().height() * 9 / 10,
 	      "and never more than the screen has");
+	QWidget *under = new QWidget;
+	QVBoxLayout *rest = new QVBoxLayout(under);
+	QLabel *note = new QLabel(QStringLiteral("a note of many words, which goes on ").repeated(20));
+	note->setWordWrap(true);
+	rest->addWidget(note);
+	rest->addWidget(new QPushButton(QStringLiteral("Save")));
+	column.addWidget(under);
+	QApplication::processEvents();
+	check(dialog.sizeHint().height() <= area.screen()->availableGeometry().height() * 9 / 10,
+	      "nor the dialog, with a note and buttons under it");
 }
 
 void test_placing()

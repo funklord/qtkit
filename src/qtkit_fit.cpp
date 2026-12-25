@@ -2,6 +2,7 @@
 
 #include "qtkit/qtkit_fit.h"
 
+#include <QBoxLayout>
 #include <QCalendarWidget>
 #include <QCoreApplication>
 #include <QFormLayout>
@@ -150,6 +151,38 @@ void qtkit_keep_on_screen(QWidget *window)
 		place_within(window, window->pos(), window->screen());
 }
 
+namespace {
+
+// How high what stands over and under `widget` is, in the box layouts of its
+// window from it outwards, at this width; -1 where `layout` has it not.
+int height_beside(QLayout *layout, const QWidget *widget, int width)
+{
+	const QBoxLayout *box = qobject_cast<const QBoxLayout *>(layout);
+	const QMargins round = layout->contentsMargins();
+	int inside = -1, beside = 0, shown = 0;
+	for (int at = 0; at < layout->count(); ++at) {
+		QLayoutItem *item = layout->itemAt(at);
+		if (item->widget() == widget) {
+			inside = 0;
+			++shown;
+		} else if (const int deeper = item->layout() ? height_beside(item->layout(), widget, width) : -1; deeper >= 0) {
+			inside = deeper;
+			++shown;
+		} else if (!item->isEmpty()) {
+			beside += item->hasHeightForWidth() ? item->heightForWidth(width - round.left() - round.right())
+			                                    : item->sizeHint().height();
+			++shown;
+		}
+	}
+	if (inside < 0)
+		return -1;
+	inside += round.top() + round.bottom();
+	const bool column = box && (box->direction() == QBoxLayout::TopToBottom || box->direction() == QBoxLayout::BottomToTop);
+	return column ? inside + beside + (shown - 1) * qMax(0, box->spacing()) : inside;
+}
+
+}
+
 qtkit_form_area::qtkit_form_area(QWidget *form, QWidget *parent) : QScrollArea(parent)
 {
 	setWidgetResizable(true);
@@ -169,8 +202,17 @@ QSize qtkit_form_area::sizeHint() const
 	// take the form's own, and bring the one along the bottom with it.
 	QSize size(wanted.width() + verticalScrollBar()->sizeHint().width() + frame,
 	           (form->hasHeightForWidth() ? form->heightForWidth(wanted.width()) : wanted.height()) + frame);
-	if (const QScreen *on = screen())
-		size = size.boundedTo(on->availableGeometry().size() * 9 / 10);
+	const QScreen *on = screen();
+	if (!on)
+		return size;
+	const QSize most = on->availableGeometry().size() * 9 / 10;
+	size.setWidth(qMin(size.width(), most.width()));
+	int beside = 0;
+	for (const QWidget *inner = this; !inner->isWindow() && inner->parentWidget(); inner = inner->parentWidget())
+		if (QLayout *layout = inner->parentWidget()->layout())
+			beside += qMax(0, height_beside(layout, inner, size.width()));
+	// Some of the form always, whatever stands round it.
+	size.setHeight(qMin(size.height(), qMax(most.height() - beside, minimumSizeHint().height())));
 	return size;
 }
 

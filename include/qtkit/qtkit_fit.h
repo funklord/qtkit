@@ -55,9 +55,13 @@ void qtkit_keep_on_screen(QWidget *window);
 // A form that scrolls where the screen is too small for it, and nowhere else.
 // QScrollArea asks for 36 letters by 24 at the most, whatever is in it, so a
 // dialog round a form opened with its fields cut off and two scroll bars.
-// This asks for all of it, up to nine tenths of the screen; Qt opens a window
-// by itself at two thirds of it at the most, and one resized to its sizeHint()
-// before it is shown gets the rest. Resizable from the start, and no frame.
+// This asks for all of it, up to where the window round it is nine tenths of
+// the screen: what stands over and under it in box layouts, a note and a row
+// of buttons, is counted, and in any other layout the window has to bound
+// itself. Qt opens a window by itself at two thirds of the screen at the most,
+// and one resized to its sizeHint() before it is shown gets the rest. For the
+// least a window may be, ask its layout for minimumHeightForWidth(): its
+// heightForWidth() is the whole form's. Resizable from the start, and no frame.
 class qtkit_form_area : public QScrollArea {
 public:
 	explicit qtkit_form_area(QWidget *form = nullptr, QWidget *parent = nullptr);

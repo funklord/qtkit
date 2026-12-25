@@ -423,6 +423,12 @@ Decides: fit-the-room
   `QScrollArea` asks for 36 letters by 24 at the most, so netcfgd's address
   fields read "192....". diskcfgd's, which knows a form whose height goes by its
   width, as a class; netcfgd resized the dialog once, in its constructor.
+  The nine tenths of the screen are the window's, since 2026-12-25: counted for
+  the area alone, netcfgd's dialogs with a note and buttons under it came out
+  886 pixels high on a screen of 900, with Save under the edge, and diskcfgd's
+  1128 on one of 1080. The area looks at the box layouts round it, so that
+  `resize(sizeHint())` is right as it stands; the other way, a function to call
+  in place of it, would have left each dialog written before as it was.
 - **A window kept on the screen** (beerssh's `bssh_fit_on_screen` for a tab torn
   out, snurra's `keep_on_screen` for one that grew and `show_at_pointer`; each
   met on Xvfb as a window mostly out of sight). The frame counts, as in snurra's
