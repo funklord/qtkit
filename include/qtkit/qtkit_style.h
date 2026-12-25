@@ -91,6 +91,7 @@ public:
 	static void mend_highlighted_text(QPalette &palette);
 	static void mend_placeholder(QPalette &palette);
 
+	QPalette standardPalette() const override;
 	void polish(QPalette &palette) override;
 	using QProxyStyle::polish;
 	using QProxyStyle::unpolish;

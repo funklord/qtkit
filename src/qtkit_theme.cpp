@@ -270,7 +270,7 @@ QPalette qtkit_dark_palette()
 	const QColor base(0x1f, 0x1f, 0x22);
 	const QColor text(0xe6, 0xe6, 0xe6);
 	const QColor dim(0x9a, 0x9a, 0xa0);
-	const QColor accent(0x3d, 0x7e, 0xb8);
+	const QColor accent(0x38, 0x76, 0xad); // white on it at 4.8 to 1
 	dark.setColor(QPalette::Window, window);
 	dark.setColor(QPalette::WindowText, text);
 	dark.setColor(QPalette::Base, base);

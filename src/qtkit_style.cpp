@@ -55,6 +55,16 @@ QColor held_fill(const QColor &button)
 	return fill;
 }
 
+// Qt's own blue, where no desktop has named one, has white on it at 3.7 to 1;
+// a shade darker, at 4.6. Nobody chose it.
+void darken_blue(QPalette &palette)
+{
+	for (QPalette::ColorGroup group : { QPalette::Active, QPalette::Inactive })
+		if (palette.color(group, QPalette::Highlight) == QColor(0x30, 0x8c, 0xc6) &&
+		    palette.color(group, QPalette::HighlightedText) == Qt::white)
+			palette.setColor(group, QPalette::Highlight, QColor(0x2a, 0x7b, 0xae));
+}
+
 // An option drawn as though never focused nor under a pointer, and handed
 // back as it came. A tap leaves both behind on a button, with no key or
 // mouse to move them on: Send stood framed after every message.
@@ -155,6 +165,17 @@ int qtkit_style::pixelMetric(PixelMetric metric, const QStyleOption *option,
 		if (!qtkit_finger())
 			return k_gap;
 		break;
+	case PM_IndicatorWidth:
+	case PM_IndicatorHeight:
+	case PM_ExclusiveIndicatorWidth:
+	case PM_ExclusiveIndicatorHeight: {
+		// A style's box is of one size, and whoever has the text at twice the
+		// size could not see whether it was ticked.
+		const int text = option   ? option->fontMetrics.height()
+		                 : widget ? widget->fontMetrics().height()
+		                          : QFontMetrics(QApplication::font()).height();
+		return qMax(QProxyStyle::pixelMetric(metric, option, widget), text * 3 / 4);
+	}
 	case PM_HeaderDefaultSectionSizeVertical:
 		// The header asks this for rows nobody has sized, and works its
 		// minimum out from its font, so a row fits its text at any size.
@@ -378,10 +399,20 @@ void qtkit_style::mend_placeholder(QPalette &palette)
 	}
 }
 
+// Where a program takes the style's palette as its own, as qtkit_theme does,
+// polish() is not asked.
+QPalette qtkit_style::standardPalette() const
+{
+	QPalette palette = QProxyStyle::standardPalette();
+	darken_blue(palette);
+	return palette;
+}
+
 void qtkit_style::polish(QPalette &palette)
 {
 	QProxyStyle::polish(palette);
 	mend_placeholder(palette);
+	darken_blue(palette);
 #ifdef Q_OS_ANDROID
 	mend_highlighted_text(palette);
 #endif

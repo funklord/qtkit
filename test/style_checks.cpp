@@ -14,6 +14,7 @@
 #include <QListWidget>
 #include <QPainter>
 #include <QPushButton>
+#include <QRadioButton>
 #include <QSlider>
 #include <QSpinBox>
 #include <QStyleFactory>
@@ -24,6 +25,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <memory>
 
 namespace {
 
@@ -74,6 +76,16 @@ int outline(const QStyle *style, QStyle::PrimitiveElement element, bool enabled 
 		for (int x = 0; x < image.width(); ++x)
 			brightest = qMax(brightest, image.pixelColor(x, y).lightness());
 	return brightest - palette.color(QPalette::Base).lightness();
+}
+
+// WCAG's contrast, 1 to 21; 4.5 is wanted for words.
+double words_read(const QColor &a, const QColor &b)
+{
+	const auto light = [](const QColor &colour) {
+		const auto part = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
+		return 0.2126 * part(colour.redF()) + 0.7152 * part(colour.greenF()) + 0.0722 * part(colour.blueF()) + 0.05;
+	};
+	return qMax(light(a), light(b)) / qMin(light(a), light(b));
 }
 
 // The contrast, at its middle, of a push button that is on and one that is not.
@@ -200,6 +212,8 @@ void test_palettes()
 	QPalette palette;
 	palette.setColor(QPalette::Highlight, QColor(0x49, 0x5d, 0x92));
 	palette.setColor(QPalette::HighlightedText, QColor(0x1a, 0x1b, 0x21));
+	check(words_read(Qt::white, qtkit_dark_palette().color(QPalette::Highlight)) >= 4.5,
+	      "a chosen row's words read in our own dark palette");
 	qtkit_style::mend_highlighted_text(palette);
 	check(palette.color(QPalette::HighlightedText) == Qt::white, "a chosen row's words read");
 	const QColor kept(0xee, 0xee, 0xff);
@@ -249,9 +263,38 @@ void test_style(QApplication &application)
 	check(qtkit_style::install(application) && qtkit_style::install(application, "fusion") &&
 	          application.style() == installed,
 	      "and not a second time");
-	check(application.palette() == before &&
-	          application.palette().resolveMask() == before.resolveMask(),
+	check(application.palette() == before && application.palette().resolveMask() == before.resolveMask(),
 	      "the palette is as it was, and no more the program's choice than it was");
+	{
+		const QPalette by_qt = std::unique_ptr<QStyle>(QStyleFactory::create("Fusion"))->standardPalette();
+		QPalette polished = by_qt, red = by_qt;
+		red.setColor(QPalette::Highlight, Qt::red);
+		installed->polish(polished);
+		installed->polish(red);
+		check(words_read(Qt::white, by_qt.color(QPalette::Highlight)) < 4.0 &&
+		          words_read(Qt::white, polished.color(QPalette::Highlight)) >= 4.5 &&
+		          installed->standardPalette().color(QPalette::Highlight) == polished.color(QPalette::Highlight) &&
+		          red.color(QPalette::Highlight) == Qt::red,
+		      "Qt's own blue is made to read under white, and any other left");
+	}
+	{
+		QCheckBox box(QStringLiteral("Pin"));
+		QRadioButton one(QStringLiteral("One"));
+		const auto square = [&](const QAbstractButton &button, QStyle::PixelMetric metric) {
+			QStyleOptionButton option;
+			option.initFrom(&button);
+			return installed->pixelMetric(metric, &option, &button);
+		};
+		const int usual = square(box, QStyle::PM_IndicatorWidth);
+		const int by_qt = std::unique_ptr<QStyle>(QStyleFactory::create("Fusion"))->pixelMetric(QStyle::PM_IndicatorWidth);
+		QFont twice = box.font();
+		twice.setPointSizeF(twice.pointSizeF() * 2);
+		box.setFont(twice);
+		one.setFont(twice);
+		check(usual <= by_qt + 1 && square(box, QStyle::PM_IndicatorHeight) >= box.fontMetrics().height() * 3 / 4 &&
+		          square(one, QStyle::PM_ExclusiveIndicatorWidth) >= one.fontMetrics().height() * 3 / 4,
+		      "a check box's square grows with its text");
+	}
 	{
 		const page compact;
 		check(compact.edge() == 4 && compact.between() == 4, "4 pixels round and between, under a mouse");
