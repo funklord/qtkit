@@ -36,7 +36,7 @@ protected:
 private:
 	QWidget *m_view;
 	std::function<void()> m_fill;
-	QElapsedTimer m_pressed;
+	mutable QElapsedTimer m_pressed;
 	QTimer m_owed;
 };
 

@@ -543,6 +543,14 @@ void test_refill()
 	menu.close();
 	QTest::qWait(150);
 	check(news == 3, "but once that is closed");
+	// On Linux the menu opens on the press, and has its release.
+	QTest::mousePress(list.viewport(), Qt::RightButton, {}, bob);
+	menu.popup(window.mapToGlobal(QPoint(5, 5)));
+	refill.ask();
+	QTest::mouseRelease(&menu, Qt::RightButton, {}, QPoint(-9, -9));
+	menu.close();
+	QTest::qWait(150);
+	check(news == 4 && !refill.held(), "nor longer where the menu had the press's release");
 }
 
 void test_buttons()

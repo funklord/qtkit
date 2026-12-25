@@ -35,6 +35,9 @@ qtkit_refill::qtkit_refill(QWidget *view, std::function<void()> fill)
 
 bool qtkit_refill::held() const
 {
+	// A menu opened by the press takes its release, and the view never has it.
+	if (QApplication::activePopupWidget())
+		m_pressed.invalidate();
 	if (m_pressed.isValid() && m_pressed.elapsed() < longest_press)
 		return true;
 	// A list that is itself in the popup or the sheet is not kept by it.
@@ -57,6 +60,10 @@ void qtkit_refill::ask()
 bool qtkit_refill::eventFilter(QObject *watched, QEvent *event)
 {
 	switch (event->type()) {
+	case QEvent::ContextMenu:
+		// Asked after the press on Linux, whose release its menu then takes.
+		m_pressed.invalidate();
+		break;
 	case QEvent::MouseButtonPress:
 	case QEvent::MouseButtonDblClick:
 	case QEvent::TouchBegin:
