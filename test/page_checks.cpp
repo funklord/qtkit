@@ -63,6 +63,7 @@ void test_announce()
 		column.addWidget(bar);
 		qtkit_announce_changes(line);
 		qtkit_announce_changes(line);
+		line->setAccessibleName(QStringLiteral("Status"));
 		host.show();
 		QTest::qWait(600);
 		check(announced.isEmpty(), "what stood there already is not news");

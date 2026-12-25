@@ -6,6 +6,7 @@
 #include <QEvent>
 #include <QLabel>
 #include <QLoggingCategory>
+#include <QTextDocumentFragment>
 #include <QTimer>
 
 Q_LOGGING_CATEGORY(announce_log, "qtkit.announce", QtWarningMsg)
@@ -24,9 +25,11 @@ public:
 		connect(&m_wait, &QTimer::timeout, this, [this] {
 			if (m_line->text().isEmpty() || !m_line->isVisible())
 				return;
-			// What it is called where it is, without a rich text's marks.
-			const QAccessibleInterface *read = QAccessible::queryAccessibleInterface(m_line);
-			qtkit_announce(m_line, read ? read->text(QAccessible::Name) : m_line->text());
+			// Its words and not its accessible name, which may be "Status".
+			const QString words = m_line->text();
+			const bool rich = m_line->textFormat() == Qt::RichText ||
+			                  (m_line->textFormat() == Qt::AutoText && Qt::mightBeRichText(words));
+			qtkit_announce(m_line, rich ? QTextDocumentFragment::fromHtml(words).toPlainText() : words);
 		});
 		line->installEventFilter(this);
 	}
