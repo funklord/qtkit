@@ -190,9 +190,10 @@ bool qtkit_back_key::went_back()
 	}
 	// Over what it finds in, a dialog's page or the window's: Back went past it
 	// and out of the program (hydra, 2026-12-24).
-	if (const QWidget *window = QApplication::activeWindow())
+	const QWidget *const over = QApplication::activeModalWidget();
+	if (const QWidget *window = over ? over : QApplication::activeWindow())
 		for (qtkit_find_bar *bar : window->findChildren<qtkit_find_bar *>())
-			if (bar->isVisible()) {
+			if (bar->isVisible() && bar->window() == window) {
 				bar->dismiss();
 				return true;
 			}
