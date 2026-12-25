@@ -138,7 +138,10 @@ class Device:
 
 	def start_once(self, package, words="", how="", covered=False):
 		self.package = package
-		self.shell(f"am force-stop {package}")
+		# And Android's file dialog, which stands on in the program's own task and
+		# is all that a later start brings up.
+		self.shell(f"am force-stop {package}; for each in com.google.android.documentsui com.android.documentsui; do"
+		           " am force-stop $each; done")
 		time.sleep(0.5)
 		self.start_mark = os.path.getsize(self.log_path)
 		self.shell(f"am start -W {how} -n {package}/{ACTIVITY}" + (f" -e applicationArguments '{words}'" if words else ""))
