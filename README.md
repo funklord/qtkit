@@ -60,8 +60,10 @@ so large that the buttons under it are off the screen.
 **What a finger does** on a page, a list or a button: it drags to scroll
 and then clicks nothing it was put down on, which Qt does, holds for the
 menu a mouse has a button for, and works one control while another finger
-holds a second. A mouse is left as it was, so a computer with both has
-both.
+holds a second. **A list, a tree or a table scrolls under it** as Android's own do,
+where Qt often chooses rows instead: a row is chosen by a tap, a finger stops a
+list that runs on, and the scroll bar has a handle to take hold of where the
+list is long. A mouse is left as it was, so a computer with both has both.
 
 **A notice bar** says what happened, or asks, on the page itself rather
 than in a box over it, in one line where there is room for one, and fits a

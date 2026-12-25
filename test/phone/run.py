@@ -691,6 +691,113 @@ def text_to_read(device, _):
 		expect(not chosen(), f"words were chosen by a drag of {ms} ms")
 
 
+# Where the long table is, once it has come to rest: down, across, and the end.
+def long_at(device):
+	last = None
+	for _ in range(40):
+		time.sleep(0.7)
+		found = [tuple(map(int, re.findall(r"\d+", line))) for line in device.said() if line.startswith("long at ")]
+		if found and found[-1] == last:
+			return last[0], last[2], last[1]
+		last = found[-1] if found else None
+	raise NotSetUp("the table never came to rest")
+
+
+def untouched(device, how):
+	told = [line for line in device.said() if re.match("long (clicked|chosen|current)", line)]
+	expect(not told, f"{how}: {told}")
+
+
+# Fingers, each going by the places of its way at `each` ms between them and
+# after a rest of its own. All in one program of Android's: a program to a
+# movement takes a second on a busy machine, which is a finger held still.
+def fingers(device, *ways, each=16):
+	said = ["type= raw events", "count= 1", "speed= 1.0", "start data >>"]
+	for rest, way in ways:
+		said.append(f"UserWait({rest})")
+		for n, (x, y) in enumerate(way + way[-1:]):
+			kind = 0 if n == 0 else 1 if n == len(way) else 2
+			said += [f"DispatchPointer(0,{n * each},{kind},{x},{y},1,1,0,1,1,0,0)", f"UserWait({each})"]
+	path = "/data/local/tmp/qtkit-fingers"
+	told = device.shell("printf '%s\\n' " + " ".join(f"'{line}'" for line in said) + f" > {path}; monkey -f {path} 1 2>&1; rm -f {path}",
+	                    limit=120)
+	if "Events injected" not in told:
+		raise NotSetUp(f"Android sent no finger: {told[-300:]}")
+
+
+def way(x, y, to_x, to_y, steps):
+	return [(x + (to_x - x) * n // steps, y + (to_y - y) * n // steps) for n in range(steps + 1)]
+
+
+def long_table(device, _):
+	device.start(device.package, "--long")
+	x, y, width, height = device.place("long")
+	across, low, high, step = x + width // 2, y + height * 3 // 4, y + height // 3, height // 40
+	for each in (16, 60, 150):
+		device.forget()
+		before = long_at(device)[0]
+		fingers(device, (0, way(across, low, across, high, 12)), each=each)
+		expect(long_at(device)[0] > before, f"it did not go with a finger drawn up in {12 * each} ms")
+		untouched(device, f"a finger drawn up in {12 * each} ms")
+	device.forget()
+	before = long_at(device)
+	fingers(device, (0, way(across, low, across + 4 * step, low - step, 6) +
+	                 way(across + 4 * step, low - 2 * step, across + 5 * step, low - 14 * step, 12)))
+	after = long_at(device)
+	expect(after[0] > before[0] and after[1] == before[1], f"a finger that went sideways first: {before}, {after}")
+	untouched(device, "a finger that went sideways first")
+
+
+def long_tap(device, _):
+	device.start(device.package, "--long")
+	x, y, width, height = device.place("long")
+	device.forget()
+	long_at(device)
+	fingers(device, (0, [(x + width // 2, y + height // 2)] * 4))
+	time.sleep(1)
+	expect(len([line for line in device.said() if line.startswith("long clicked")]) == 1, "a tap clicked no row, or two")
+
+
+def long_stopped(device, _):
+	device.start(device.package, "--long")
+	x, y, width, height = device.place("long")
+	across, low = x + width // 2, y + height * 3 // 4
+	device.forget()
+	fingers(device, (0, way(across, low, across, y + height // 5, 6)), (150, [(across, y + height // 2)] * 3))
+	at = long_at(device)[0]
+	expect(at > 0, "it did not go")
+	untouched(device, f"a finger put on it as it ran on, at {at}")
+
+
+def long_bar(device, _):
+	device.start(device.package, "--long")
+	x, y, width, height = device.place("longbar")
+	middle = x + width // 2
+	device.forget()
+	_, _, most = long_at(device)
+	fingers(device, (0, way(middle, y + height // 40, middle, y + height // 2, 40)))
+	at = long_at(device)[0]
+	expect(most // 4 < at < most * 3 // 4, f"the handle drawn half way has it at {at} of {most}")
+	fingers(device, (0, [(middle, y + height * 9 // 10)] * 70))
+	expect(long_at(device)[0] - at < 2 * height, "a finger resting on the bar paged on")
+	at = long_at(device)[0]
+	fingers(device, (0, way(middle, y + height * 9 // 10, middle, y + height * 7 // 10, 40)))
+	now = long_at(device)[0]
+	expect(at < now < at + 3 * height, f"drawn up beside the handle it went from {at} to {now}")
+	untouched(device, "a finger on the bar")
+
+
+def disabled_row(device, _):
+	device.start(device.package, "--long")
+	with open(device.log_path, "rb") as log:
+		log.seek(device.start_mark)
+		found = re.findall(rb"words stand out by (\d+), disabled (\d+)", log.read())
+	if not found:
+		raise NotSetUp("it did not say")
+	lit, off = map(int, found[-1])
+	expect(lit > 80 and off < lit * 3 // 4, f"words stand out by {lit}, and disabled by {off}")
+
+
 def short_list(device, _):
 	device.start(device.package, "--to-read")
 	x, y, width, height = device.place("few")
@@ -1201,7 +1308,8 @@ for name, case in (
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret), ("word", word), ("pick", pick),
 	("text", text_to_read), ("short-list", short_list), ("step", step_to_list),
-	("choice", choice),
+	("choice", choice), ("long", long_table), ("long-tap", long_tap), ("long-stopped", long_stopped),
+	("long-bar", long_bar), ("disabled", disabled_row),
 ):
 	CASES["finger/" + name] = (case, "")
 for name, case in (

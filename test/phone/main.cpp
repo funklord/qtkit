@@ -118,6 +118,49 @@ static QWidget *to_read()
 	return page;
 }
 
+// Or a table longer and broader than the screen, whose rows can be dragged and
+// several of them chosen: what keeps a finger from scrolling it, all at once.
+static QWidget *long_table()
+{
+	QTableWidget *table = new QTableWidget(2000, 12);
+	table->setObjectName("long");
+	table->setSelectionMode(QAbstractItemView::ExtendedSelection);
+	table->setSelectionBehavior(QAbstractItemView::SelectRows);
+	table->setDragEnabled(true);
+	for (int row = 0; row < 2000; ++row)
+		table->setItem(row, 0, new QTableWidgetItem(QString("line %1").arg(row)));
+	table->verticalScrollBar()->setObjectName("longbar");
+	table->selectRow(1);
+	QObject::connect(table, &QTableWidget::cellClicked, [](int row) { SAY("long clicked %d", row); });
+	QObject::connect(table, &QTableWidget::itemSelectionChanged,
+	                 [table] { SAY("long chosen %d", int(table->selectionModel()->selectedRows().size())); });
+	QObject::connect(table->selectionModel(), &QItemSelectionModel::currentChanged,
+	                 [](const QModelIndex &now) { SAY("long current %d", now.row()); });
+	QTimer *tell = new QTimer(table);
+	QObject::connect(tell, &QTimer::timeout, table, [table] {
+		SAY("long at %d of %d across %d", table->verticalScrollBar()->value(), table->verticalScrollBar()->maximum(),
+		    table->horizontalScrollBar()->value());
+	});
+	tell->start(300);
+	// How dark a disabled row's words are beside another's, 0 to 255.
+	const auto darkest = [](bool enabled) {
+		QListWidget one;
+		QListWidgetItem *row = new QListWidgetItem("Back up ay now", &one);
+		row->setFlags(enabled ? Qt::ItemIsEnabled | Qt::ItemIsSelectable : Qt::ItemIsSelectable);
+		one.setFrameShape(QFrame::NoFrame);
+		one.resize(300, 60);
+		const QImage drawn = one.grab().toImage();
+		const int ground = qGray(drawn.pixel(drawn.width() - 3, drawn.height() - 3));
+		int most = 0;
+		for (int y = 0; y < drawn.height(); ++y)
+			for (int x = 0; x < drawn.width(); ++x)
+				most = qMax(most, qAbs(qGray(drawn.pixel(x, y)) - ground));
+		return most;
+	};
+	SAY("words stand out by %d, disabled %d", darkest(true), darkest(false));
+	return table;
+}
+
 // Or a form of two steps: a name, and then people to tick with a button below.
 static QWidget *in_steps()
 {
@@ -355,7 +398,11 @@ int main(int argc, char **argv)
 	                 [] { SAY("keyboard %d", int(QGuiApplication::inputMethod()->isVisible())); });
 	QObject::connect(&app, &QGuiApplication::applicationStateChanged, [](Qt::ApplicationState s) { SAY("state %d", int(s)); });
 
-	if (app.arguments().contains("--to-read") || app.arguments().contains("--in-steps")) {
+	if (app.arguments().contains("--long")) {
+		QLoggingCategory::setFilterRules("qtkit.finger.debug=true\nqt.widgets.scroller.debug=true");
+		qtkit_set_touch(true);
+		window.setCentralWidget(long_table());
+	} else if (app.arguments().contains("--to-read") || app.arguments().contains("--in-steps")) {
 		QWidget *instead = app.arguments().contains("--to-read") ? to_read() : in_steps();
 		window.setCentralWidget(instead);
 	} else {
@@ -405,7 +452,7 @@ int main(int argc, char **argv)
 		for (QWidget *w : all) {
 			static const QStringList told = { "qmenu", "sheet", "dialog", "deeper", "left", "right", "p1", "p2", "p3",
 				                          "sheetcombo", "plaincombo", "choice", "list", "field", "read", "pick", "qtkit_sheet_list",
-				                          "reader", "few", "name", "next", "people", "add" };
+				                          "reader", "few", "name", "next", "people", "add", "long", "longbar" };
 			if (told.contains(w->objectName()))
 				where(w);
 		}

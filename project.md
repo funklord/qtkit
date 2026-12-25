@@ -608,12 +608,12 @@ calls; beerssh's `src/ui/long_press`, snurra's `hold_filter` and
 
 | Part | Taken from | Why, and what the others did |
 |---|---|---|
-| `TouchGesture`, and a filter that cancels the press | fuzzypickles | hydra, beerssh, snurra and bbq-predictor take `LeftMouseButtonGesture`, which cancels it by itself, holds every press back a quarter of a second, and takes a real mouse's drag, which selects |
+| One filter follows the finger and moves the area's `QScroller` itself | new, 2026-12-25 | *What a finger on a list is*, below. Until then `TouchGesture` and a filter that cancels the press, fuzzypickles'; hydra, beerssh, snurra and bbq-predictor take `LeftMouseButtonGesture`, which holds every press back a quarter of a second and takes a real mouse's drag, which selects |
 | A press the system takes away presses nothing | fuzzypickles | Back's gesture clicked what lay at the edge |
 | The inner of two areas first | fuzzypickles | both took the finger and the page won |
 | A list by the pixel | all | a finger's 160 pixels were 160 rows |
 | No bounce past the ends; a swipe kept to its way | hydra, snurra | the holder on a Fold3, 2026-12-15: "the whole frame moves in all directions outside bounds" |
-| A slow drag stays where it is let go of | new | `QScroller` takes the speed of the last pixels before the lift whole where they go back, and Android has a moving finger a little ahead of where it is. A page dragged 173 pixels flew back to 0 on Android 16 (2026-12-24); in the suite three pixels back after 2 ms are 580. It is stopped where it would run on otherwise than the finger went in its last 100 ms |
+| A slow drag stays where it is let go of | new | `QScroller` takes the speed of the last pixels before the lift whole where they go back, and Android has a moving finger a little ahead of where it is. Since 2026-12-25 the lift is no movement at all. A page dragged 173 pixels flew back to 0 on Android 16 (2026-12-24); in the suite three pixels back after 2 ms are 580. It is stopped where it would run on otherwise than the finger went in its last 100 ms |
 | Every list and read-only text, as it is shown | hydra | the others name each list, and forgot some |
 | A text to read has no press until the finger has shown what it is | beerssh's report | it chose words under the finger that dragged it (2026-12-24, and seen here: 288 characters while the text went along). A tap is given as it lifts, so links open and a drag leaves what was chosen; still for half a second chooses the word, and the finger then more. Where the hold is for a menu it stays that. Text to write in keeps what Android does |
 | What was chosen in a list is put back as a finger strays from its press | beerssh's report | Qt does so only where the list itself is scrolled; a list too short for it went from row to row and kept the last. A list whose rows are dragged is left alone |
@@ -634,7 +634,42 @@ Back's swipe over a button (8 of 8 clicked nothing). A field under the
 keyboard is in sight both ways: with Qt's own manifest Android moves the whole
 window up, and with `adjustResize` the page shrinks and is scrolled.
 
-It found two faults, mended since:
+**What a finger on a list is** (2026-12-25; the holder: on a phone lists
+"often keep selecting instead of scrolling", and the scroll bar "has some
+finicky behaviour"). Qt's own gesture was at the bottom of it: each area under
+the finger decides for itself, a finger that begins sideways has it given up
+until it is lifted, it wants a longer way than Android does, and until it has
+made up its mind the list has the press and chooses. So no gesture is grabbed;
+Android's own rules are the model.
+
+| Part | Why, and what Qt did |
+|---|---|
+| It scrolls from 8 px, the way it mostly goes, else the other way where only that can go | a thumb is drawn in a bow, and the few millimetres before Qt scrolled had chosen a row |
+| Begun against an end, it is waited for and scrolls the way it then turns | a table at its left edge took a thumb's bow for a way further left, and stood still |
+| Kept to that way until lifted, a table too | it wandered sideways as it was read down |
+| A row has its press at the lift, or after half a second still | a program that opens what is chosen had opened it before the finger scrolled. A hold for a menu counts from that press's own time |
+| A finger that goes on after such a rest still scrolls, and what was chosen is put back; where the list lets its rows be dragged, the hold is for that | a list with `dragEnabled` or of many choices could not be scrolled at all |
+| A finger on a list that runs on stops it, and is no tap | it clicked whatever row was passing |
+| A wheel or a mouse's press stops it too | it ran on to where it had been going |
+| The bar's handle is dragged only where there are four pages or more, by how far the finger goes, and 48 px round it will do | Android's own list has a handle from four. The handle jumped to the finger |
+| Beside the handle the content is scrolled; a tap there is one page | a finger resting there paged on and on, and one drawn up the edge of a short list went the wrong way |
+| A slider goes along itself; across it the page does | a page swiped by its slider changed the setting |
+| A header has no scroller | a finger there makes a column wider |
+
+Rejected: `QScrollerProperties` alone (the sideways start and the early press
+are not among them), and Qt's gesture with its press cancelled later, as
+before: the row is chosen by then, and a program has been told. The scroller
+itself is kept, for its running on and its stopping. A program that asked for a
+scroller of its own keeps that, by Qt's rules.
+`make test-phone`, `finger/long*`, has it on Android, and an emulator showed
+two things no test here had, both of movements Qt makes itself. One comes
+before a finger's press, to where it lands: taken for the finger before going
+on, it stopped the list that ran and left the new one a tap. The other comes
+before the lift, which in a flick is some 33 px behind where Android had said
+the finger was: the flick went backwards, and was stopped. Where a busy
+phone tells of no other movement, that one is the whole of the finger's way.
+
+The tries of 2026-12-17 found two faults, mended since:
 
 - **A tap was taken for a hold.** The half second was counted by the program's
   own clock, and a busy program hears the release late: a tap of 90 ms opened

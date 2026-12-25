@@ -17,10 +17,19 @@ class QWidget;
 // `area` scrolls as a finger drags it, and the finger then presses nothing:
 // Qt goes on making a mouse of it, and what it was put down on -- a page's
 // Remove, a list's row -- moves along under it and is clicked as it lifts.
-// A slider or a canvas in the area keeps the finger. Of two areas, one in
-// the other, the inner goes first and the outer when that is at its end.
+//
+// It begins after 8 pixels, whatever the finger did before: rested, or gone
+// sideways where the area cannot. It keeps to that way until the lift. Of two
+// areas, one in the other, the inner goes first and the outer when that is at
+// its end. Put on an area that runs on, a finger stops it and taps nothing.
 // Past either end nothing moves, and what is dragged slowly stays where it is
-// let go of. Asked for again it changes nothing.
+// let go of.
+//
+// The rows of a list are pressed as the finger lifts, a tap, or once it has been
+// still for half a second: for the menu then, or, where rows can be dragged, to
+// drag them. A slider in the area goes along itself and scrolls it across.
+// On its bar a finger drags the handle where there are four pages or more, and
+// elsewhere scrolls as on the content. Asked for again it changes nothing.
 void qtkit_scroll_by_finger(QAbstractScrollArea *area);
 
 // The same for every list, tree, table and read-only text of the program,

@@ -848,3 +848,9 @@ int main(int argc, char **argv)
 	std::printf("%d check(s), %d failure(s)\n", checks_made(), checks_failed());
 	return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
 }
+	// By itself, while it is worked on: it waits for true time throughout.
+	if (application.arguments().contains(QLatin1String("--finger"))) {
+		test_finger();
+		std::printf("%d check(s) of fingers, %d failure(s)\n", checks_made(), checks_failed());
+		return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
+	}
