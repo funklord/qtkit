@@ -1139,7 +1139,15 @@ Decides: fields
   the finger lifts, the same; and a list, whose last rows come down as it grows
   into the keyboard's room, so that another row was under the finger. A screen reader's
   double tap is no press and is not covered: a program that sends by a button
-  still calls `QInputMethod::commit()` there.
+  still calls `QInputMethod::commit()` there. **And the keyboard is asked to go
+  once more** 200 ms after the focus has left the text for what takes none
+  (fuzzypickles, 2026-12-24: it stood over the list of people of a new group,
+  and the button below, tapped, only sent it away). Qt asks at once and once,
+  and Android shows a keyboard 15 ms after it was asked for one, so that a show
+  just before wins. That way is what `make test-phone`, `finger/step`, makes;
+  fuzzypickles' own steps were not run here. fuzzypickles had met the same
+  leaving a conversation, and asked again after 150 ms. Not taken: the button
+  standing in for a list with the focus, as there is then no keyboard.
 
 Their text goes by `text()` and `setText()`, `QLineEdit`'s names and not
 ours, so that a form changes the type and nothing else.

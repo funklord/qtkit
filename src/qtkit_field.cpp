@@ -276,7 +276,18 @@ namespace {
 // does it as the focus moves, and a button on a phone does not take that.
 class word_committer : public QObject {
 public:
-	using QObject::QObject;
+	explicit word_committer(QApplication *application) : QObject(application)
+	{
+		m_put_away.setSingleShot(true);
+		m_put_away.setInterval(k_put_away_ms);
+		connect(&m_put_away, &QTimer::timeout, this, [] {
+			if (takes_text())
+				return;
+			qCDebug(field_log, "the focus left the text for what takes none; the keyboard is asked to go once more");
+			QGuiApplication::inputMethod()->hide();
+		});
+		connect(application, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) { focus_went(now); });
+	}
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
@@ -302,6 +313,23 @@ protected:
 	}
 
 private:
+	// Android shows a keyboard 15 ms after Qt has asked, and one put away in
+	// between came all the same: it stood over a list of people to tick, and the
+	// button below it, tapped, only sent it away. Qt asks once, as the focus goes.
+	static constexpr int k_put_away_ms = 200;
+	static bool takes_text() { return QInputMethod::queryFocusObject(Qt::ImEnabled, QVariant()).toBool(); }
+	void focus_went(const QWidget *now)
+	{
+		// To another window's, or nobody's for a moment, it says nothing yet.
+		if (!now)
+			return;
+		const bool was = std::exchange(m_text_had, takes_text());
+		if (m_text_had)
+			m_put_away.stop();
+		else if (was)
+			m_put_away.start();
+	}
+
 	// A button pressed takes the focus from the field, which puts a phone's
 	// keyboard away: the form moves down into its room under the finger, and
 	// the release is beside the button. One that takes none leaves it to the
@@ -370,6 +398,8 @@ private:
 	QPointer<QWidget> m_proxy;
 	QPointer<QWidget> m_pressed;
 	QPointF m_from;
+	QTimer m_put_away;
+	bool m_text_had = false;
 	Qt::FocusPolicy m_policy = Qt::NoFocus;
 };
 

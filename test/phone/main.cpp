@@ -75,6 +75,12 @@ struct early_tap : QObject {
 	bool tapped = false;
 };
 
+static void say_clicks(QPushButton *button, const char *name)
+{
+	button->setObjectName(name);
+	QObject::connect(button, &QPushButton::clicked, [name] { SAY("clicked %s", name); });
+}
+
 // Instead of the page, by a word: a text to read, and a list too short to scroll.
 static QWidget *to_read()
 {
@@ -100,6 +106,43 @@ static QWidget *to_read()
 	QObject::connect(few, &QListWidget::itemClicked, [](QListWidgetItem *i) { SAY("few clicked %s", qPrintable(i->text())); });
 	QObject::connect(few, &QListWidget::itemSelectionChanged, [few] { SAY("few chosen %d", int(few->selectedItems().size())); });
 	column->addWidget(few);
+	return page;
+}
+
+// Or a form of two steps: a name, and then people to tick with a button below.
+static QWidget *in_steps()
+{
+	QWidget *page = new QWidget;
+	QStackedLayout *steps = new QStackedLayout(page);
+	QWidget *naming = new QWidget, *people = new QWidget;
+	QVBoxLayout *first = new QVBoxLayout(naming), *then = new QVBoxLayout(people);
+	QLineEdit *name = new QLineEdit;
+	name->setObjectName("name");
+	qtkit_enter_key(name, Qt::EnterKeyDone);
+	QPushButton *next = new QPushButton("Next");
+	say_clicks(next, "next");
+	first->addWidget(name);
+	first->addWidget(next);
+	first->addStretch(1);
+	QListWidget *list = new QListWidget;
+	list->setObjectName("people");
+	for (int i = 0; i < 5; ++i) {
+		QListWidgetItem *one = new QListWidgetItem(QString("person %1").arg(i), list);
+		one->setCheckState(Qt::Unchecked);
+	}
+	QPushButton *add = new QPushButton("Add the ones ticked");
+	say_clicks(add, "add");
+	then->addWidget(list, 1);
+	then->addWidget(add);
+	steps->addWidget(naming);
+	steps->addWidget(people);
+	// As from a tap on the field right before: Android has yet to show it.
+	const auto on = [steps] {
+		QGuiApplication::inputMethod()->show();
+		steps->setCurrentIndex(1);
+	};
+	QObject::connect(next, &QPushButton::clicked, page, on);
+	QObject::connect(name, &QLineEdit::returnPressed, page, on);
 	return page;
 }
 
@@ -252,7 +295,12 @@ int main(int argc, char **argv)
 	                 [] { SAY("keyboard %d", int(QGuiApplication::inputMethod()->isVisible())); });
 	QObject::connect(&app, &QGuiApplication::applicationStateChanged, [](Qt::ApplicationState s) { SAY("state %d", int(s)); });
 
-	window.setCentralWidget(app.arguments().contains("--to-read") ? to_read() : middle);
+	if (app.arguments().contains("--to-read") || app.arguments().contains("--in-steps")) {
+		QWidget *instead = app.arguments().contains("--to-read") ? to_read() : in_steps();
+		window.setCentralWidget(instead);
+	} else {
+		window.setCentralWidget(middle);
+	}
 	qtkit_back_key back(app, [&] {
 		if (!depth)
 			return false;
@@ -297,7 +345,7 @@ int main(int argc, char **argv)
 		for (QWidget *w : all) {
 			static const QStringList told = { "qmenu", "sheet", "dialog", "deeper", "left", "right", "p1", "p2", "p3",
 				                          "sheetcombo", "plaincombo", "choice", "list", "field", "read", "pick", "qtkit_sheet_list",
-				                          "reader", "few" };
+				                          "reader", "few", "name", "next", "people", "add" };
 			if (told.contains(w->objectName()))
 				where(w);
 		}

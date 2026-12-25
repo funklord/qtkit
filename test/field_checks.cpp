@@ -310,6 +310,8 @@ public:
 		QInputMethodEvent composing(word, {});
 		QApplication::sendEvent(field, &composing);
 	}
+	int put_away = 0;
+	void hideInputPanel() override { ++put_away; }
 	void commit() override
 	{
 		QInputMethodEvent done;
@@ -318,6 +320,33 @@ public:
 			QApplication::sendEvent(field, &done);
 	}
 };
+
+// How often the keyboard is asked to go later than Qt does by itself, the focus
+// gone from a field to a list, or to another field.
+int put_away_later(bool to_a_field)
+{
+	held_word keyboard;
+	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = &keyboard;
+	QWidget window;
+	QVBoxLayout column(&window);
+	QLineEdit line, other;
+	QListWidget list;
+	column.addWidget(&line);
+	column.addWidget(&other);
+	column.addWidget(&list);
+	window.show();
+	window.activateWindow();
+	line.setFocus();
+	QTest::qWait(20);
+	if (to_a_field)
+		other.setFocus();
+	else
+		list.setFocus();
+	const int at_once = keyboard.put_away;
+	QTest::qWait(400);
+	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = nullptr;
+	return keyboard.put_away - at_once;
+}
 
 // What a button's slot reads of a field with a word still being written.
 QString read_by_a_button()
@@ -353,6 +382,7 @@ void test_commit_by_buttons()
 	check(tapped_last_row().clicked == 0, "and a list, whose last rows move from under the finger");
 	check(!tapped_beside_field(false, Qt::NoFocus).down, "or the page it is on, where it takes none");
 #ifdef HAVE_QT_PRIVATE
+	check(put_away_later(false) == 0, "Qt asks a keyboard to go once, and Android may be about to show it");
 	check(read_by_a_button() == QLatin1String("Hello from "),
 	      "Qt has a button read a field without the word still being written");
 #else
@@ -371,6 +401,7 @@ void test_commit_by_buttons()
 	check(none.clicked == 1 && none.down && none.after, "one that takes no focus leaves it where it is");
 #ifdef HAVE_QT_PRIVATE
 	check(read_by_a_button() == QLatin1String("Hello from ana"), "and what is still being written is read");
+	check(put_away_later(false) == 1 && put_away_later(true) == 0, "the keyboard is asked again over a list, and stays for a field");
 #endif
 	qtkit_set_finger(-1);
 }
