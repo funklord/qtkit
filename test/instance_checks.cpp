@@ -120,6 +120,11 @@ void test_login_start()
 		QFile plain(config.path() + QStringLiteral("/notes (1).txt")), none(QStringLiteral("content://nobody/document/1"));
 		check(qtkit_open_picked(plain, QIODevice::WriteOnly) && plain.write("x") == 1, "a picked path is opened as any other");
 		check(!qtkit_open_picked(none, QIODevice::ReadOnly) && !none.errorString().isEmpty(), "and what is not there is not");
+		check(qtkit_picked_name(plain.fileName()) == QLatin1String("notes (1).txt") &&
+		          qtkit_picked_name(QStringLiteral("content://com.android.externalstorage.documents/document/"
+		                                           "primary%3ADownload%2Fblue%20%281%29.txt")) ==
+		              QLatin1String("blue (1).txt"),
+		      "it is called by its name and not by its address");
 	}
 	if (config_was.isEmpty())
 		qunsetenv("XDG_CONFIG_HOME");

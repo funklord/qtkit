@@ -5,6 +5,7 @@
 #define QTKIT_PICKED_H
 
 #include <QIODevice>
+#include <QString>
 
 class QFile;
 
@@ -17,5 +18,10 @@ class QFile;
 // read() gives 0: a file in a cloud has no size, and atEnd() is true of it
 // before its first byte.
 bool qtkit_open_picked(QFile &file, QIODevice::OpenMode mode);
+
+// What the person knows a picked file as: its provider's name for it, which is
+// not in its address, and a path's last part. For showing and for a copy's
+// name; the address is what opens it.
+QString qtkit_picked_name(const QString &picked);
 
 #endif

@@ -492,6 +492,48 @@ def frozen(device, _):
 		expect(not hangs, f"taken for a hang, cycle {cycle + 1}: {hangs}")
 
 
+# What Android hands its screen readers, read as one of them.
+def read_out(device, _):
+	listening = subprocess.Popen(device.adb_command + ["shell", "timeout 40 uiautomator events"],
+	                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+	time.sleep(6)
+	try:
+		device.tap_until("deeper", depth=1)
+		time.sleep(3)
+	finally:
+		device.shell("pkill -f 'uiautomator events'")
+		listening.kill()
+	heard = [line for line in listening.communicate()[0].splitlines() if device.package in line]
+	if not heard:
+		raise NotSetUp("Android told of nothing the program did")
+	expect(any("TYPE_ANNOUNCEMENT" in line and "depth 1" in line for line in heard),
+	       f"no screen reader was told what the line says: {heard[-4:]}")
+
+
+# The second save of one name, which Android calls "(1)" and Qt cannot open.
+def picked(device, _):
+	folder = "/sdcard/Download"
+	device.shell(f"mkdir -p {folder}; rm -f '{folder}/qtkit_save.txt' '{folder}/qtkit_save (1).txt'; echo first > {folder}/qtkit_save.txt")
+	device.start_once(device.package, "--save qtkit_save.txt")
+	end = time.time() + 60
+	pressed = False
+	while not (told := [line for line in device.said() if line.startswith("picked ")]):
+		if time.time() > end:
+			raise NotSetUp("Android's dialog saved nothing")
+		there = re.search(r'text="(?:SAVE|Save)"[^>]*enabled="true"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
+		                  "" if pressed or device.in_front() else device.shell("uiautomator dump /dev/tty"))
+		if there:
+			left, top, right, bottom = map(int, there.groups())
+			device.shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
+			pressed = True
+		time.sleep(1)
+	expect("ours 1 read 1" in told[0], f"what was picked could not be written and read: {told[0]}")
+	expect(device.shell(f"cat '{folder}/qtkit_save (1).txt'").strip() == "saved", "it is not in the file")
+	expect("called qtkit_save (1).txt" in device.said(), "it is not called what the person sees it called")
+	if "qt 1" in told[0]:
+		print("note: Qt opens a name with brackets itself here", flush=True)
+
+
 def top_of_keyboard(device):
 	keys = re.search(r"type=ime frame=\[\d+,(\d+)\]", device.shell("dumpsys window"))
 	if not keys:
@@ -794,9 +836,9 @@ for name, case in (
 	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret), ("word", word), ("pick", pick),
-	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("choice", choice), ("awake", awake), ("reader-return", reader_return), ("old-reader", old_reader),
+	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("choice", choice), ("awake", awake), ("picked", picked), ("read-out", read_out), ("reader-return", reader_return), ("old-reader", old_reader),
 ):
-	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "frozen", "awake", "reader-return", "old-reader") else "finger/" + name] = (case, "")
+	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "frozen", "awake", "picked", "read-out", "reader-return", "old-reader") else "finger/" + name] = (case, "")
 
 
 def run(device, package, chosen):

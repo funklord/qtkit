@@ -1020,6 +1020,12 @@ fuzzypickles found it (2026-10-29) and has it in `fzp_open_picked`; fuzznet copi
 it (`fzn_open_picked`). hydra, beerssh and snurra open what was picked by QFile.
 Qt first and Android where Qt fails, as both have it: what works is left alone.
 
+`qtkit_picked_name()` is what to show. Qt has the provider's name where its
+address was left whole, and else the address's end, "blue%20%281%29.txt", which
+fuzznet and fuzzypickles showed and sent until each undid the escapes. The
+provider is asked here, by the address made again, as undoing escapes spoils a
+name with a "%" in it; they are undone only where it does not answer.
+
 What a program does with the file is its own: fuzznet's copy for a node that
 cannot open the name itself, and its Open and Share.
 

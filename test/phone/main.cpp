@@ -4,11 +4,13 @@
 
 #include <QtWidgets>
 #include "qtkit/qtkit_activity.h"
+#include "qtkit/qtkit_announce.h"
 #include "qtkit/qtkit_awake.h"
 #include "qtkit/qtkit_back_key.h"
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_list.h"
+#include "qtkit/qtkit_picked.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_start.h"
 #include "qtkit/qtkit_style.h"
@@ -137,6 +139,7 @@ int main(int argc, char **argv)
 	qtkit_own_finger(left);
 	qtkit_own_finger(right);
 	column->addWidget(state);
+	qtkit_announce_changes(state);
 
 	QScrollArea *area = new QScrollArea;
 	area->setWidgetResizable(true);
@@ -253,6 +256,20 @@ int main(int argc, char **argv)
 	// To see it end on an old phone, which the guard is there to prevent.
 	if (app.arguments().contains("--values-told"))
 		qtkit_set_values_told(true);
+	// A file saved by Android's own dialog, under the name after the word.
+	if (const qsizetype at = app.arguments().indexOf("--save"); at >= 0) {
+		QTimer::singleShot(1500, &window, [&window, name = app.arguments().value(at + 1)] {
+			const QString path = QFileDialog::getSaveFileName(&window, QString(), name);
+			QFile by_qt(path), ours(path), again(path);
+			const bool qt = by_qt.open(QIODevice::WriteOnly);
+			by_qt.close();
+			const bool wrote = qtkit_open_picked(ours, QIODevice::WriteOnly) && ours.write("saved") == 5;
+			ours.close();
+			const bool read = qtkit_open_picked(again, QIODevice::ReadOnly);
+			SAY("called %s", qPrintable(qtkit_picked_name(path)));
+			SAY("picked qt %d ours %d read %d %s", int(qt), int(wrote), int(read && again.readAll() == "saved"), qPrintable(path));
+		});
+	}
 	window.showMaximized();
 	return app.exec();
 }

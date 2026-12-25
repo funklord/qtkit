@@ -3,6 +3,7 @@
 #include "qtkit/qtkit_picked.h"
 
 #include <QFile>
+#include <QUrl>
 
 #ifdef Q_OS_ANDROID
 #include <QCoreApplication>
@@ -16,29 +17,24 @@ namespace {
 
 Q_LOGGING_CATEGORY(picked_log, "qtkit.picked", QtInfoMsg)
 
-}
-#endif
-
-bool qtkit_open_picked(QFile &file, QIODevice::OpenMode mode)
+QJniObject android_resolver()
 {
-	if (file.open(mode))
-		return true;
-#ifdef Q_OS_ANDROID
-	const QString path = file.fileName();
-	if (!path.startsWith(QLatin1String("content:")))
-		return false;
-	// Made again by Android itself from the document's id, as its dialog made
-	// the name it let the program at. Guessing how Android writes a bracket
-	// with QUrl was tried, and failed on a file named "(invalid)".
+	return QJniObject(QNativeInterface::QAndroidApplication::context())
+	    .callObjectMethod("getContentResolver", "()Landroid/content/ContentResolver;");
+}
+
+// Made again by Android itself from the document's id, as its dialog made the
+// name it let the program at. Guessing how Android writes a bracket with QUrl
+// was tried, and failed on a file named "(invalid)".
+QJniObject android_address(const QString &path)
+{
 	QJniEnvironment env;
 	QJniObject context(QNativeInterface::QAndroidApplication::context());
-	QJniObject resolver =
-	    context.callObjectMethod("getContentResolver", "()Landroid/content/ContentResolver;");
 	QJniObject uri = QJniObject::callStaticObjectMethod(
 	    "android/net/Uri", "parse", "(Ljava/lang/String;)Landroid/net/Uri;",
 	    QJniObject::fromString(path).object<jstring>());
 	if (env.checkAndClearExceptions() || !uri.isValid())
-		return false;
+		return {};
 	const char *contract = "android/provider/DocumentsContract";
 	if (QJniObject::callStaticMethod<jboolean>(contract, "isDocumentUri",
 	                                          "(Landroid/content/Context;Landroid/net/Uri;)Z",
@@ -66,11 +62,28 @@ bool qtkit_open_picked(QFile &file, QIODevice::OpenMode mode)
 		if (!env.checkAndClearExceptions() && rebuilt.isValid())
 			uri = rebuilt;
 	}
+	return uri;
+}
+
+}
+#endif
+
+bool qtkit_open_picked(QFile &file, QIODevice::OpenMode mode)
+{
+	if (file.open(mode))
+		return true;
+#ifdef Q_OS_ANDROID
+	const QString path = file.fileName();
+	if (!path.startsWith(QLatin1String("content:")))
+		return false;
+	QJniEnvironment env;
+	QJniObject resolver = android_resolver();
+	QJniObject uri = android_address(path);
 	// "wt" over what was there: "w" may leave the end of a longer one.
 	const QString how = (mode & QIODevice::WriteOnly)
 	                        ? ((mode & QIODevice::Append) ? QStringLiteral("wa") : QStringLiteral("wt"))
 	                        : QStringLiteral("r");
-	if (!resolver.isValid())
+	if (!resolver.isValid() || !uri.isValid())
 		return false;
 	QJniObject pfd = resolver.callObjectMethod(
 	    "openFileDescriptor", "(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;",
@@ -89,4 +102,46 @@ bool qtkit_open_picked(QFile &file, QIODevice::OpenMode mode)
 #else
 	return false;
 #endif
+}
+
+#ifdef Q_OS_ANDROID
+static QString name_by_provider(const QString &picked)
+{
+	QJniEnvironment env;
+	QJniObject resolver = android_resolver();
+	QJniObject uri = android_address(picked);
+	if (!resolver.isValid() || !uri.isValid())
+		return {};
+	QJniObject row = resolver.callObjectMethod(
+	    "query",
+	    "(Landroid/net/Uri;[Ljava/lang/String;Landroid/os/Bundle;Landroid/os/CancellationSignal;)"
+	    "Landroid/database/Cursor;",
+	    uri.object(), nullptr, nullptr, nullptr);
+	if (env.checkAndClearExceptions() || !row.isValid())
+		return {};
+	QString name;
+	const jint column = row.callMethod<jint>("getColumnIndex", "(Ljava/lang/String;)I",
+	                                         QJniObject::fromString(QStringLiteral("_display_name")).object<jstring>());
+	if (column >= 0 && row.callMethod<jboolean>("moveToFirst"))
+		name = row.callObjectMethod("getString", "(I)Ljava/lang/String;", column).toString();
+	row.callMethod<void>("close");
+	env.checkAndClearExceptions();
+	return name;
+}
+#endif
+
+QString qtkit_picked_name(const QString &picked)
+{
+	if (!picked.startsWith(QLatin1String("content:")))
+		return picked.section(QLatin1Char('/'), -1);
+#ifdef Q_OS_ANDROID
+	const QString known = name_by_provider(picked);
+	if (!known.isEmpty())
+		return known;
+	qCDebug(picked_log, "no provider has a name for %s; its address's end is shown", qPrintable(picked));
+#endif
+	// "primary%3ADownload%2Fblue%20%281%29.txt": a folder and a file, or an id
+	// that says nothing to anybody, which is still shorter than the address.
+	const QString last = QUrl::fromPercentEncoding(picked.section(QLatin1Char('/'), -1).toUtf8());
+	return last.mid(qMax(last.lastIndexOf(QLatin1Char('/')), last.lastIndexOf(QLatin1Char(':'))) + 1);
 }
