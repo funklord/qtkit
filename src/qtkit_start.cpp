@@ -57,6 +57,8 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		qtkit_tab_out_of_tables(application);
 	if (!(without & qtkit_mend_fill_screen_by_dialogs))
 		qtkit_fill_screen_by_dialogs(application);
+	if (!(without & qtkit_mend_show_beginnings))
+		qtkit_show_beginnings(application);
 	if (!(without & qtkit_mend_show_menu_tips))
 		qtkit_show_menu_tips(application);
 }

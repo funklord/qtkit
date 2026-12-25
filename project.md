@@ -1190,6 +1190,17 @@ Decides: fields
   a press or a key that Qt has seen: hydra's web page is Android's own and brings
   the keyboard up for itself, and Qt's asking puts that away too. Not taken: the button
   standing in for a list with the focus, as there is then no keyboard.
+- **A line shows its beginning** once the program has filled it (2026-12-25).
+  `QLineEdit::setText()` leaves the cursor at the end and scrolls there, and five
+  programs undo it by hand, a field at a time: hydra (`put_value`), beerssh,
+  fuzznet, dirigent and diskcfgd. For every line by `qtkit_start()`. The cursor
+  goes back to the end when the program gives the line the focus, so that a
+  name offered for changing is written on from its end. Not as the focus leaves
+  a line that was typed in, which hydra's address does: a picker beside a line
+  puts its letters where the cursor is, and would put them first.
+- **Hosts, users and codes** are typed as they are after
+  `qtkit_plain_typing(field)`: netcfgd did it for every field and beerssh and
+  fuzznet for some. By the field, as a message wants its capitals.
 
 Their text goes by `text()` and `setText()`, `QLineEdit`'s names and not
 ours, so that a form changes the type and nothing else.
@@ -1378,6 +1389,16 @@ Reported by the trees since 2026-12-11. What holds each back:
 - **A size in words is not a piece** (2026-12-20): fuzznet and fuzzypickles
   each write one, and `QLocale::formattedDataSize()` does it in the person's
   own language.
+- **A QR code read by the camera** (2026-12-25): netcfgd's and dirigent's
+  `phone/code_reader.cpp`, on the same quirc. netcfgd's tries a mirrored code
+  again and dirigent's stops only when hidden. It brings quirc and Qt Multimedia
+  with it, so it would be a `.pri` of its own; taken when a third wants it or one
+  of the two is faulty.
+- **Android's pages for "All files access" and for the battery** (2026-12-25):
+  beerssh and snurra, some sixty lines of Java. beersshd's throws on a phone that
+  has neither page, which it was told.
+- **Why Android ended the program** (2026-12-25): beerssh's `BsshExits` and
+  snurra's `snurra_exits`, which write to logs of their own.
 - **A tray icon is not a piece** (2026-12-20): hydra, netcfgd, diskcfgd and
   dirigent each have one, read in full, and what they share is
   `QSystemTrayIcon`. The menu and the state drawn are each program's own.

@@ -53,6 +53,19 @@ void qtkit_enter_key(QWidget *field, Qt::EnterKeyType key);
 // once, in main(). Not by a screen reader, whose double tap is no press.
 void qtkit_commit_by_buttons(QApplication &application);
 
+// A line filled by the program shows its beginning. Qt leaves the cursor at the
+// end of what setText() put there and scrolls to it, so a long address or path
+// in a narrow field was read by its tail. Only while the field has no focus,
+// and where setText() left the cursor: it is back at the end when the program
+// or the Tab key gives the field the focus. Not the line of a combo box or a
+// spin box, and none with the property `qtkit_show_end`.
+void qtkit_show_beginnings(QApplication &application);
+
+// `field`, a line, an editable combo box or a page to write on, takes what is
+// typed as it is: a name, an address, a code. A phone's keyboard gives the
+// first letter a capital and puts a word it knows for one it does not.
+void qtkit_plain_typing(QWidget *field);
+
 // Words over as many lines as they take, up to `rows`, and scrolling past
 // that. Return sends and Shift+Return is a new line, as messengers have it;
 // a phone's keyboard gets a Send key. What is pasted keeps its lines.

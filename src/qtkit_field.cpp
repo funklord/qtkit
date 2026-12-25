@@ -8,6 +8,7 @@
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QCheckBox>
 #include <QCompleter>
@@ -418,4 +419,85 @@ void qtkit_commit_by_buttons(QApplication &application)
 {
 	if (qtkit_once(application, "qtkit_commit_by_buttons"))
 		application.installEventFilter(new word_committer(&application));
+}
+
+namespace {
+
+class beginning_shower : public QObject {
+public:
+	explicit beginning_shower(QLineEdit *field) : QObject(field), m_field(field)
+	{
+		field->installEventFilter(this);
+		// Told before textChanged(), and only of what was typed.
+		connect(field, &QLineEdit::textEdited, this, [this] { m_typed = true; });
+		connect(field, &QLineEdit::textChanged, this, [this] {
+			if (!std::exchange(m_typed, false))
+				show_beginning();
+		});
+		show_beginning();
+	}
+
+protected:
+	bool eventFilter(QObject *, QEvent *event) override
+	{
+		if (event->type() != QEvent::FocusIn || !std::exchange(m_moved, false))
+			return false;
+		// A press puts the cursor where it was made, in the words as they stand.
+		if (static_cast<QFocusEvent *>(event)->reason() != Qt::MouseFocusReason && m_field->cursorPosition() == 0 &&
+		    !m_field->hasSelectedText())
+			m_field->end(false);
+		return false;
+	}
+
+private:
+	void show_beginning()
+	{
+		if (m_field->hasFocus() || m_field->hasSelectedText() || m_field->text().isEmpty() ||
+		    m_field->cursorPosition() != m_field->text().size() || !m_field->inputMask().isEmpty() ||
+		    m_field->property("qtkit_show_end").toBool())
+			return;
+		m_moved = true;
+		m_field->setCursorPosition(0);
+	}
+
+	QLineEdit *m_field;
+	bool m_typed = false;
+	bool m_moved = false;
+};
+
+class beginning_filter : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		// The line of a combo box or a spin box is typed in without the focus
+		// ever being its own.
+		if (event->type() == QEvent::Polish)
+			if (QLineEdit *field = qobject_cast<QLineEdit *>(watched); field && !field->focusProxy() &&
+			    !qobject_cast<QAbstractSpinBox *>(field->parentWidget()) && !field->property(k_seen).toBool()) {
+				field->setProperty(k_seen, true);
+				new beginning_shower(field);
+			}
+		return false;
+	}
+
+private:
+	static constexpr char k_seen[] = "qtkit_shows_beginning";
+};
+
+}
+
+void qtkit_show_beginnings(QApplication &application)
+{
+	if (qtkit_once(application, "qtkit_show_beginnings"))
+		application.installEventFilter(new beginning_filter(&application));
+}
+
+void qtkit_plain_typing(QWidget *field)
+{
+	if (QComboBox *combo = qobject_cast<QComboBox *>(field); combo && combo->lineEdit())
+		qtkit_plain_typing(combo->lineEdit());
+	field->setInputMethodHints(field->inputMethodHints() | Qt::ImhNoAutoUppercase | Qt::ImhNoPredictiveText);
 }

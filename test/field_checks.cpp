@@ -3,11 +3,13 @@
 #include "check.h"
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_secret.h"
 #include "qtkit/qtkit_style.h"
 
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QComboBox>
 #include <QCompleter>
 #include <QImage>
@@ -18,8 +20,10 @@
 #include <QMimeData>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QSpinBox>
 #include <QTest>
 #include <QTimer>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #ifdef HAVE_QT_PRIVATE
@@ -377,6 +381,89 @@ QString read_by_a_button()
 #endif
 
 // Before the call and after it.
+// Where the cursor of a field is: filled by the program, given the focus, and
+// typed in without it.
+QList<int> cursors()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	QLineEdit *other = new QLineEdit, *path = new QLineEdit;
+	QSpinBox *number = new QSpinBox;
+	column.addWidget(other);
+	column.addWidget(path);
+	column.addWidget(number);
+	path->setText(QStringLiteral("before it is shown"));
+	window.show();
+	window.activateWindow();
+	other->setFocus();
+	QTest::qWait(20);
+	QList<int> at{ path->cursorPosition() };
+	path->setText(QStringLiteral("/a/long/way/down"));
+	at << path->cursorPosition();
+	path->setFocus(Qt::OtherFocusReason);
+	at << path->cursorPosition();
+	path->setText(QStringLiteral("with the focus"));
+	at << path->cursorPosition();
+	other->setFocus();
+	path->clear();
+	QTest::keyClicks(path, QStringLiteral("typed"));
+	at << path->cursorPosition();
+	path->setText(QStringLiteral("chosen"));
+	path->setCursorPosition(3);
+	path->setFocus(Qt::OtherFocusReason);
+	at << path->cursorPosition();
+	number->setFocus();
+	number->clear();
+	QTest::keyClicks(number, QStringLiteral("42"));
+	at << number->value();
+	return at;
+}
+
+void test_beginnings()
+{
+	check(cursors() == QList<int>({ 18, 16, 16, 14, 5, 3, 42 }), "Qt shows the end of what a field is filled with");
+	qtkit_show_beginnings(*qApp);
+	check(cursors() == QList<int>({ 0, 0, 16, 14, 5, 3, 42 }),
+	      "now its beginning, and the cursor is at the end for whoever goes on writing");
+
+	QLineEdit host;
+	QComboBox user;
+	user.setEditable(true);
+	qtkit_plain_typing(&host);
+	qtkit_plain_typing(&user);
+	const Qt::InputMethodHints plain = Qt::ImhNoAutoUppercase | Qt::ImhNoPredictiveText;
+	check((host.inputMethodHints() & plain) == plain && (user.lineEdit()->inputMethodHints() & plain) == plain,
+	      "a host is typed as it is");
+}
+
+void test_secret()
+{
+	QClipboard *board = QGuiApplication::clipboard();
+	qtkit_copy_secret(QStringLiteral("hunter2"), 50);
+	check(board->text() == QLatin1String("hunter2") &&
+	          board->mimeData()->data(QStringLiteral("x-kde-passwordManagerHint")) == "secret",
+	      "a secret is copied, and marked as one");
+	QTest::qWait(150);
+	check(board->text().isEmpty(), "and is gone after its time");
+	qtkit_copy_secret(QStringLiteral("hunter2"), 50);
+	board->setText(QStringLiteral("something else"));
+	QTest::qWait(150);
+	check(board->text() == QLatin1String("something else"), "but not what was copied since");
+
+	QWidget window;
+	QLineEdit *field = new QLineEdit(&window);
+	field->setAccessibleName(QStringLiteral("Password"));
+	field->setEchoMode(QLineEdit::Password);
+	QToolButton *show = qtkit_show_button(field);
+	check(show->accessibleName() == QLatin1String("Show: Password"), "a button to show it says of what");
+	show->click();
+	check(field->echoMode() == QLineEdit::Normal && field->inputMethodHints().testFlag(Qt::ImhNoPredictiveText) &&
+	          field->inputMethodHints().testFlag(Qt::ImhSensitiveData),
+	      "shown, a phone's keyboard still learns nothing of it");
+	show->click();
+	check(field->echoMode() == QLineEdit::Password, "and it is hidden again");
+}
+
 void test_commit_by_buttons()
 {
 	qtkit_set_finger(1);
@@ -416,6 +503,8 @@ void test_commit_by_buttons()
 void test_field()
 {
 	test_commit_by_buttons();
+	test_beginnings();
+	test_secret();
 	test_enter_key();
 	test_words();
 	test_choice();
