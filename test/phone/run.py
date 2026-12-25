@@ -533,17 +533,11 @@ def picked(device, _):
 	folder = "/sdcard/Download"
 	device.shell(f"mkdir -p {folder}; rm -f '{folder}/qtkit_save.txt' '{folder}/qtkit_save (1).txt'; echo first > {folder}/qtkit_save.txt")
 	device.start_once(device.package, "--save qtkit_save.txt")
-	end = time.time() + 60
-	pressed = False
+	touch(device, 'text="(?i:Save)"[^>]*enabled="true"')
+	end = time.time() + 30
 	while not (told := [line for line in device.said() if line.startswith("picked ")]):
 		if time.time() > end:
 			raise NotSetUp("Android's dialog saved nothing")
-		there = re.search(r'text="(?:SAVE|Save)"[^>]*enabled="true"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',
-		                  "" if pressed or device.in_front() else device.shell("uiautomator dump /dev/tty"))
-		if there:
-			left, top, right, bottom = map(int, there.groups())
-			device.shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
-			pressed = True
 		time.sleep(1)
 	expect("ours 1 read 1" in told[0], f"what was picked could not be written and read: {told[0]}")
 	expect(device.shell(f"cat '{folder}/qtkit_save (1).txt'").strip() == "saved", "it is not in the file")
