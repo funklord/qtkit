@@ -1136,6 +1136,29 @@ name with a "%" in it; they are undone only where it does not answer.
 What a program does with the file is its own: fuzznet's copy for a node that
 cannot open the name itself, and its Open and Share.
 
+## Android's pages {#android-page}
+
+Status: settled 2026-12-25
+Decides: android-page
+
+`include/qtkit/qtkit_android_page.h`, from beerssh, beersshd and snurra, some
+sixty lines of Java each. Android asks once for a permission, and after a
+refusal the way back is a page of its settings that nobody finds. Not every
+maker's Android has every page: beerssh's two then opened a second one with
+nothing to catch, and would have ended. Here each goes on to the next nearest,
+and the program's own page, which every Android has, is last. In C++, so that a
+program has no Java to copy.
+
+## How it ended before {#ended}
+
+Status: settled 2026-12-25
+Decides: ended-before
+
+`include/qtkit/qtkit_ended.h`, from beerssh's `BsshExits` and snurra's
+`snurra_exits`: Android 11 and later keep why a program ended, with the trace of
+a hang, and of a crash from 12. What to write and where is the program's; both
+wrote to a file of their own, and each named the reasons in its own words.
+
 ## Secrets {#secrets}
 
 Status: settled 2026-12-25
@@ -1437,11 +1460,6 @@ Reported by the trees since 2026-12-11. What holds each back:
   again and dirigent's stops only when hidden. It brings quirc and Qt Multimedia
   with it, so it would be a `.pri` of its own; taken when a third wants it or one
   of the two is faulty.
-- **Android's pages for "All files access" and for the battery** (2026-12-25):
-  beerssh and snurra, some sixty lines of Java. beersshd's throws on a phone that
-  has neither page, which it was told.
-- **Why Android ended the program** (2026-12-25): beerssh's `BsshExits` and
-  snurra's `snurra_exits`, which write to logs of their own.
 - **A tray icon is not a piece** (2026-12-20): hydra, netcfgd, diskcfgd and
   dirigent each have one, read in full, and what they share is
   `QSystemTrayIcon`. The menu and the state drawn are each program's own.

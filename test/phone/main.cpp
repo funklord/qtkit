@@ -4,9 +4,11 @@
 
 #include <QtWidgets>
 #include "qtkit/qtkit_activity.h"
+#include "qtkit/qtkit_android_page.h"
 #include "qtkit/qtkit_announce.h"
 #include "qtkit/qtkit_awake.h"
 #include "qtkit/qtkit_back_key.h"
+#include "qtkit/qtkit_ended.h"
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_list.h"
@@ -456,6 +458,21 @@ int main(int argc, char **argv)
 			SAY("submenu opened %d", int(deeper->isVisible()));
 		});
 	}
+	if (app.arguments().contains("--pages")) {
+		SAY("allows %d %d", int(qtkit_android_allows(qtkit_android_page::notifications)),
+		    int(qtkit_android_allows(qtkit_android_page::battery)));
+		QTimer::singleShot(4000, &window, [&] {
+			const QString which = app.arguments().last();
+			const qtkit_android_page page = which == "notifications" ? qtkit_android_page::notifications
+			                                : which == "all_files"   ? qtkit_android_page::all_files
+			                                : which == "battery"     ? qtkit_android_page::battery
+			                                                         : qtkit_android_page::this_program;
+			SAY("page opened %d", int(qtkit_open_android_page(page)));
+		});
+	}
+	if (app.arguments().contains("--ends"))
+		for (const qtkit_ended &end : qtkit_ends_since(QDateTime()))
+			SAY("end %s trace %d: %s", qPrintable(end.how), int(end.trace.size()), qPrintable(end.line));
 	// As on a slow phone: Qt takes no size until its first event is handled.
 	if (app.arguments().contains("--starts-slowly"))
 		QThread::sleep(3);

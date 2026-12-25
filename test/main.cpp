@@ -23,7 +23,9 @@
 #include "wheel_checks.h"
 
 #include "qtkit/qtkit_desktop_notifier.h"
+#include "qtkit/qtkit_android_page.h"
 #include "qtkit/qtkit_awake.h"
+#include "qtkit/qtkit_ended.h"
 #include "qtkit/qtkit_stop_signals.h"
 #include "qtkit/qtkit_flow_layout.h"
 #include "qtkit/qtkit_icons.h"
@@ -607,6 +609,9 @@ void test_awake()
 	}
 	check(said("portal.Request Close"), "which is let go of with what asked");
 	fake.received.clear();
+	check(!qtkit_open_android_page(qtkit_android_page::this_program) &&
+	          qtkit_android_allows(qtkit_android_page::notifications) && qtkit_ends_since(QDateTime()).isEmpty(),
+	      "a computer has no page of Android's, and forbids nothing by one");
 	qtkit_awake computer(qtkit_awake::what::computer);
 	computer.ask_buses(asking, asking);
 	computer.set(true, QStringLiteral("a copy"));

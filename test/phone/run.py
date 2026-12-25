@@ -939,6 +939,36 @@ def notices_afresh(device):
 	device.start(device.package, "--notices", BY_LAUNCHER)
 
 
+# Android's settings for the program, over it, and back.
+def pages(device, _):
+	for page in ("this_program", "notifications", "all_files", "battery"):
+		device.start(device.package, "--pages " + page)
+		wait_said(device, "page opened 1")
+		time.sleep(3)
+		front = device.shell("dumpsys window | grep mCurrentFocus")
+		expect("com.android.settings" in front, f"for '{page}' there is no page of Android's settings: {front.strip()}")
+		device.back_key()
+		time.sleep(2)
+		expect(device.in_front(), f"Back from '{page}' does not lead to the program")
+
+
+# Its last ends, asked at its next start.
+def ends(device, _):
+	if int(device.shell("getprop ro.build.version.sdk")) < 30:
+		raise NotSetUp("Android tells of it from 11 on")
+	pid = device.shell(f"pidof {device.package}").strip()
+	device.shell(f"run-as {device.package} kill -SEGV {pid}")
+	time.sleep(5)
+	device.start(device.package, "")
+	device.start(device.package, "--ends")
+	told = [line for line in device.said() if line.startswith("end ")]
+	expect(told and told[-1].startswith("end closed"), f"the last end was by the hand of somebody: {told[-2:]}")
+	crash = [line for line in told if line.startswith("end crash trace ")]
+	expect(crash, f"no crash among them: {told[-3:]}")
+	expect(int(device.shell("getprop ro.build.version.sdk")) < 31 or int(crash[-1].split()[3].rstrip(":")) > 1000,
+	       f"without what it was doing: {crash[-1]}")
+
+
 def notices(device, _):
 	try:
 		put_notices(device)
@@ -1139,7 +1169,7 @@ for name, case in (
 for name, case in (
 	("race", race), ("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh),
 	("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("end", end), ("turned", turned),
-	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("notices", notices),
+	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("notices", notices), ("pages", pages), ("ends", ends),
 	("reader-return", reader_return), ("old-reader", old_reader),
 ):
 	CASES[name] = (case, "")

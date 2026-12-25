@@ -48,11 +48,13 @@ contains(QT, dbus) {
 SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_activity.cpp \
 	$$QTKIT_ROOT/src/qtkit_android_notifier.cpp \
+	$$QTKIT_ROOT/src/qtkit_android_page.cpp \
 	$$QTKIT_ROOT/src/qtkit_announce.cpp \
 	$$QTKIT_ROOT/src/qtkit_awake.cpp \
 	$$QTKIT_ROOT/src/qtkit_back_key.cpp \
 	$$QTKIT_ROOT/src/qtkit_button.cpp \
 	$$QTKIT_ROOT/src/qtkit_desktop_notifier.cpp \
+	$$QTKIT_ROOT/src/qtkit_ended.cpp \
 	$$QTKIT_ROOT/src/qtkit_field.cpp \
 	$$QTKIT_ROOT/src/qtkit_find_bar.cpp \
 	$$QTKIT_ROOT/src/qtkit_finger.cpp \
@@ -88,11 +90,13 @@ HEADERS += \
 	$$QTKIT_ROOT/src/qtkit_once.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_activity.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_android_notifier.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_android_page.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_announce.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_awake.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_back_key.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_button.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_desktop_notifier.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_ended.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_field.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_find_bar.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_finger.h \

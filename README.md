@@ -100,6 +100,11 @@ marked as one for whatever keeps a history.
 who cannot read the usual one, and a Qt program ignores it. After
 `qtkit_follow_text_size(app)` every font follows, titles in proportion.
 
+**Turned off in Android's settings**, notifications, files or the battery are a tap
+from being turned on again: `qtkit_open_android_page()` opens the page that this
+phone has for it. And `qtkit_ends_since()` says how the program ended before, with
+the trace of a crash.
+
 **One copy of a program**: started a second time, it hands the files it was given
 to the copy that runs and brings that window forward, as large as it was.
 
