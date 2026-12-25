@@ -126,6 +126,7 @@ void qtkit_watch_window(QApplication &application)
 	QJniEnvironment env;
 	if (!env.registerNativeMethods(java_class, methods, int(std::size(methods))) || !java_says("watch_surfaces"))
 		return;
+	java_says("watch_end");
 	// Queued, and so behind the event Qt posted itself as its platform was
 	// made: until that one is handled it takes no size.
 	QMetaObject::invokeMethod(&application, [] { java_says("tell_size"); }, Qt::QueuedConnection);

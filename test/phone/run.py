@@ -556,6 +556,28 @@ def picked(device, _):
 		print("note: Qt opens a name with brackets itself here", flush=True)
 
 
+# Swiped away from the recent ones some seconds after its start: the process
+# ends, and the program opened again comes up. One end in five hung.
+def end(device, words):
+	hung = 0
+	for cycle in range(12):
+		if cycle or words:
+			device.start(device.package, words)
+		time.sleep(5)
+		pid = device.shell(f"pidof {device.package}").strip()
+		task = re.search(r"Task\{\S+ #(\d+)[^\n]*" + re.escape(device.package), device.shell("dumpsys activity activities"))
+		if not pid or not task:
+			raise NotSetUp(f"no process ({pid}) or no task")
+		device.shell(f"am stack remove {task.group(1)}")
+		limit = time.time() + 15
+		while device.shell(f"pidof {device.package}").strip() == pid:
+			if time.time() > limit:
+				hung += 1
+				break
+			time.sleep(0.5)
+	expect(not hung, f"its process stayed after {hung} of 12 ends")
+
+
 # Turned while it starts: laid out for the way the phone is held once it is up.
 def turned(device, words):
 	wrong = []

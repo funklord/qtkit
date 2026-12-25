@@ -1062,6 +1062,24 @@ the window are missed by Qt 6.12, once each, and it waits for the next time:
   the later windows, menus and dialogs, whose surface is of another kind (a
   `TextureView`, where the first window's is a `SurfaceView`).
 
+**A process that stays at its end** (the same call; fuzzypickles 0a911316,
+`end_in_time`, 2026-12-24). Swiped away among the recent programs, one end in
+five left its process there, and every later start stood at its picture. Qt
+ends the program in the activity's `onDestroy`, on Android's thread, which
+waits for Qt's; that one, closing its windows, paints once more and waits for a
+surface that only Android's thread would make. fuzzypickles ends the process
+after five seconds; here the end goes on in order, whatever the program writes
+as it ends written: a surface nobody sees comes from a thread that waits for
+neither, one second after the activity's end and each second after. The watch
+for a stopped activity could not do it, as it goes through Android's thread.
+With a program that paints as it closes, 7 ends of 12 hung without it and
+none of 24 with it (Android 16 in hull). With nothing painted none of 12 did here, so
+fuzzypickles' own one in five has not been tried with it. An end that hangs
+over something else is not mended: nothing here ends a process by force. Some
+ends abort in Android's drawing threads once `main()` has returned, with the
+mend and without: Qt's and Android's `exit()` beside each other, and nobody
+sees it.
+
 The Java is in Qt's own package, since what it calls is private to it, and
 qtkit.pri brings it as it does Back's. hydra, snurra, netcfgd and
 bbq-predictor list `density` among their configChanges and mend none of the

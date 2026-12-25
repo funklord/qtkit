@@ -50,6 +50,12 @@ struct watcher : QObject {
 				SAY("window %s shown", w->metaObject()->className());
 			if (t == QEvent::Hide && mine)
 				SAY("window %s hidden", w->metaObject()->className());
+			// Put away and then ended, it paints once more, as Qt does by itself
+			// now and then: into a surface nobody makes.
+			if (t == QEvent::Close && qobject_cast<QMainWindow *>(w)) {
+				SAY("closing");
+				w->repaint();
+			}
 		}
 		return false;
 	}

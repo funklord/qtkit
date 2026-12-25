@@ -410,4 +410,64 @@ public final class qtkit_activity {
 		again.run();
 		front.postDelayed(() -> look_for_answer(view, again, number, since), silent);
 	}
+
+	private static final int END_MS = 1000;
+
+	/*
+	 * The end of the activity, swiped away among the recent ones say. Qt ends
+	 * the process there, on Android's thread, which waits for Qt's; and that
+	 * one, closing its windows, may paint once more and wait for a surface,
+	 * which Android's thread alone would make. The process stayed, and every
+	 * later start stood at its picture. So once the end has taken a second the
+	 * windows are given a surface from a thread that waits for neither.
+	 */
+	public static boolean watch_end() {
+		final Activity activity = QtNative.activity();
+		if (activity == null) {
+			return false;
+		}
+		activity.getApplication().registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+			@Override
+			public void onActivityDestroyed(Activity which) {
+				if (which != activity || which.isChangingConfigurations()) {
+					return;
+				}
+				final Handler end = new Handler(watch().getLooper());
+				end.postDelayed(new Runnable() {
+					@Override
+					public void run() {
+						final int windows = feed(which.getWindow().getDecorView());
+						Log.w("qtkit.activity", "the program has not ended a while after its activity; "
+						      + windows + " window(s) given a surface nobody sees");
+						end.postDelayed(this, END_MS);
+					}
+				}, END_MS);
+			}
+
+			@Override
+			public void onActivityCreated(Activity which, Bundle state) {
+			}
+
+			@Override
+			public void onActivityStarted(Activity which) {
+			}
+
+			@Override
+			public void onActivityResumed(Activity which) {
+			}
+
+			@Override
+			public void onActivityPaused(Activity which) {
+			}
+
+			@Override
+			public void onActivityStopped(Activity which) {
+			}
+
+			@Override
+			public void onActivitySaveInstanceState(Activity which, Bundle state) {
+			}
+		});
+		return true;
+	}
 }

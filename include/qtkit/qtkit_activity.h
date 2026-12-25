@@ -23,9 +23,11 @@ void qtkit_follow_display_size(QApplication &application);
 // everything else on its thread stand still until it is shown again.
 void qtkit_go_on_behind(QApplication &application);
 
-// The program comes up. Qt on Android can miss the size its window is
+// The program comes up, and ends. Qt on Android can miss the size its window is
 // given while it starts, or the surface made for a window, once, and then waits
-// for the next: it stood black until it was left and opened again.
+// for the next: it stood black until it was left and opened again. And swiped
+// away it could wait for a surface as it ended, when none would come: its
+// process stayed, and every later start stood at its picture.
 void qtkit_watch_window(QApplication &application);
 
 // A file dialog's name filter as it can be given: none on Android. Qt makes
