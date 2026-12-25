@@ -213,14 +213,54 @@ public:
 	}
 	QSize minimumSizeHint() const override { return QSize(0, 0); }
 
-	QListWidgetItem *add(const QIcon &icon, const QString &text)
+	QListWidgetItem *add(const QIcon &icon, const QString &text, const QString &why = QString())
 	{
 		QListWidgetItem *row = new QListWidgetItem(icon, text, this);
 		// A finger's height whatever the rest of the program has.
 		if (qtkit_finger())
 			row->setSizeHint(QSize(1, qMax(qtkit_style::k_target, fontMetrics().height() + 8)));
+		if (!why.isEmpty()) {
+			row->setText(text + QLatin1Char('\n') + why);
+			setWordWrap(true);
+			m_said_why = true;
+			fit_words();
+		}
 		return row;
 	}
+	void clear_rows()
+	{
+		clear();
+		m_said_why = false;
+	}
+
+protected:
+	void resizeEvent(QResizeEvent *event) override
+	{
+		QListWidget::resizeEvent(event);
+		if (m_said_why && event->size().width() != event->oldSize().width()) {
+			fit_words();
+			updateGeometry();
+		}
+	}
+
+private:
+	// As tall as the reason needs at this width.
+	void fit_words()
+	{
+		const int least = qtkit_finger() ? int(qtkit_style::k_target) : 0;
+		for (int at = 0; at < count(); ++at) {
+			QListWidgetItem *row = item(at);
+			if (!row->text().contains(QLatin1Char('\n')))
+				continue;
+			const int beside = (row->icon().isNull() ? 0 : iconSize().width() + 8) +
+			                   2 * (style()->pixelMetric(QStyle::PM_FocusFrameHMargin, nullptr, this) + 1);
+			const int wide = qMax(fontMetrics().averageCharWidth() * 12, viewport()->width() - beside);
+			const int high = fontMetrics().boundingRect(QRect(0, 0, wide, 10000), Qt::TextWordWrap, row->text()).height();
+			row->setSizeHint(QSize(1, qMax(least, high + 8)));
+		}
+	}
+
+	bool m_said_why = false;
 };
 
 row_list *new_list(sheet *in, const QString &name, const std::function<void(QListWidgetItem *)> &act)
@@ -274,7 +314,7 @@ constexpr int k_back_role = Qt::UserRole + 2;
 
 void fill(row_list *list, QMenu *menu, const QMenu *from)
 {
-	list->clear();
+	list->clear_rows();
 	Q_EMIT menu->aboutToShow();
 	if (from)
 		list->add(QIcon(), QStringLiteral("\u2039 ") + name_of(from))->setData(k_back_role, true);
@@ -290,7 +330,13 @@ void fill(row_list *list, QMenu *menu, const QMenu *from)
 		// The shortcut after a tab is for keys.
 		const QString text = without_marks(action->text()).section(QLatin1Char('\t'), 0, 0) +
 		                     (action->menu() ? QStringLiteral(" \u203a") : QString());
-		QListWidgetItem *row = list->add(action->icon(), text);
+		// Why it cannot be chosen is in its tip, which a finger never raises.
+		// With none set, Qt answers the action's own words.
+		const QString tip = action->toolTip();
+		const auto bare = [](QString words) { return words.remove(QStringLiteral("...")).trimmed(); };
+		const bool own_tip = !action->isEnabled() && !Qt::mightBeRichText(tip) &&
+		                     bare(tip) != bare(without_marks(action->text()).section(QLatin1Char('\t'), 0, 0));
+		QListWidgetItem *row = list->add(action->icon(), text, own_tip ? tip : QString());
 		row->setData(k_action_role, QVariant::fromValue<QObject *>(action));
 		if (action->isCheckable())
 			row->setCheckState(action->isChecked() ? Qt::Checked : Qt::Unchecked);

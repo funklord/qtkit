@@ -637,6 +637,27 @@ void test_sheet(QApplication &application)
 	if (qtkit_open_sheet())
 		qtkit_open_sheet()->close();
 
+	QMenu held;
+	held.addAction(QStringLiteral("&Rename..."))->setEnabled(false);
+	QAction *back_up = held.addAction(QStringLiteral("Back up now"));
+	back_up->setEnabled(false);
+	back_up->setToolTip(QStringLiteral("No other machine of yours is known here, so there is nowhere for a backup to go until one is"));
+	held.addAction(QStringLiteral("Show"))->setToolTip(QStringLiteral("Where it is"));
+	qtkit_popup_menu(&held, &window, QPoint());
+	QApplication::processEvents();
+	list = list_in(&window);
+	check(rows(list) == QStringList({ QStringLiteral("Rename..."),
+	                                  QStringLiteral("Back up now\n") + back_up->toolTip(), QStringLiteral("Show") }),
+	      "why a row cannot be chosen is said under it, and nothing under the others");
+	const int tall = list->visualItemRect(list->item(1)).height(), line = list->fontMetrics().height();
+	check(tall >= list->fontMetrics()
+	                  .boundingRect(QRect(0, 0, list->viewport()->width() - 8, 10000), Qt::TextWordWrap,
+	                                list->item(1)->text())
+	                  .height() &&
+	          tall >= 3 * line && list->height() >= tall + 2 * line,
+	      "all of it, on as many lines as it takes");
+	qtkit_open_sheet()->close();
+
 	QMenu untitled;
 	untitled.addMenu(QStringLiteral("More"))->addAction(QStringLiteral("Deep"));
 	qtkit_popup_menu(&untitled, &window, QPoint());

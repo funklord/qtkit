@@ -698,6 +698,7 @@ fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
 | The way back named "Menu" where the menu has no title | beerssh | a context menu mostly has none, and TalkBack read the mark alone |
 | A row chosen by a screen reader | fuzznet | its double tap only selects, so a list acting on a click could be read and not chosen from |
 | One sheet at a time, but over the overlay it came from | fuzzypickles | a picker's own list closed the picker |
+| Why a row is disabled, on lines of its own under it | diskcfgd, 2026-12-25 | the action's tooltip has it, which a finger never raises. Only one the program set, and only on a disabled row |
 | Closed by a whole tap outside, not its press | fuzzypickles | Back's gesture begins as one |
 | And by no finger that has moved | new | a swipe that Android ends as a finger lifted closed the sheet, and its Back then went a step further; `make test-phone` met it |
 | Back closes it | new | fuzzypickles' window asks for the open one itself; `qtkit_back_key` does here |
