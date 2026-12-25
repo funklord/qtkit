@@ -38,6 +38,7 @@
 #include <QTextDocument>
 #include <QTextEdit>
 #include <QToolButton>
+#include <QTreeView>
 #include <QVBoxLayout>
 #include <QWindow>
 
@@ -758,14 +759,33 @@ bool qtkit_combo_sheet(QComboBox *combo)
 	sheet *made = new_sheet(combo);
 	const QPointer<QComboBox> still(combo);
 	auto list = std::make_shared<QPointer<row_list>>();
+	// The combo box may be filled anew under the sheet: each row is the entry it
+	// was, and not whichever has its number now.
+	auto listed = std::make_shared<QList<QPair<QString, QVariant>>>();
+	for (int at = 0; at < combo->count(); ++at)
+		listed->append({ combo->itemText(at), combo->itemData(at) });
 	*list = new_list(made,
 	                 combo->accessibleName().isEmpty() ? QCoreApplication::translate("qtkit_sheet", "Choose")
 	                                                   : combo->accessibleName(),
-	                 [made, still, list](QListWidgetItem *row) {
-		const int chosen = (*list)->row(row);
+	                 [made, still, list, listed](QListWidgetItem *row) {
+		int chosen = (*list)->row(row);
 		made->close();
 		if (!still)
 			return;
+		const auto is_it = [&](int at) {
+			return still->itemText(at) == listed->at(chosen).first && still->itemData(at) == listed->at(chosen).second;
+		};
+		if (!is_it(chosen)) {
+			int now = 0;
+			while (now < still->count() && !is_it(now))
+				++now;
+			if (now == still->count()) {
+				qCInfo(sheet_log, "what was chosen is gone from \"%s\", which was filled anew; nothing is",
+				       qPrintable(still->objectName()));
+				return;
+			}
+			chosen = now;
+		}
 		still->setCurrentIndex(chosen);
 		emit still->activated(chosen);
 		if (still)
@@ -814,7 +834,7 @@ namespace {
 // Tells a screen reader's selection by what does not come with it: a mouse
 // or a finger selects with a button down, and the keys move the current row
 // before they select.
-class reader_chooser : public QObject {
+class reader_chooser : public QObject, public QAccessible::ActivationObserver {
 public:
 	reader_chooser(QAbstractItemView *view, std::function<void(const QModelIndex &)> act)
 	    : QObject(view), m_view(view), m_act(std::move(act)), m_current(view->currentIndex())
@@ -827,6 +847,26 @@ public:
 		});
 		connect(rows, &QItemSelectionModel::selectionChanged, this,
 		        [this](const QItemSelection &on, const QItemSelection &) { selected(on); });
+		QAccessible::installActivationObserver(this);
+		accessibilityActiveChanged(QAccessible::isActive());
+	}
+	~reader_chooser() override { QAccessible::removeActivationObserver(this); }
+
+	// Of a tree whose rows are chosen whole, Qt has a cell chosen by its row
+	// within its parent, taken for its place among all the rows on show: in one
+	// with a branch open that is another row. Chosen by the cell it is the right
+	// one, and the rest of its row is chosen here. Only while a reader is
+	// there, as the arrow keys go from cell to cell then.
+	void accessibilityActiveChanged(bool active) override
+	{
+		if (!active || !qobject_cast<QTreeView *>(m_view) ||
+		    m_view->selectionMode() != QAbstractItemView::SingleSelection ||
+		    m_view->selectionBehavior() != QAbstractItemView::SelectRows)
+			return;
+		qCDebug(sheet_log, "\"%s\" has its rows chosen by their cells, for a screen reader",
+		        qPrintable(m_view->objectName()));
+		m_view->setSelectionBehavior(QAbstractItemView::SelectItems);
+		m_whole_rows = true;
 	}
 
 private:
@@ -837,6 +877,16 @@ private:
 
 	void selected(const QItemSelection &on)
 	{
+		if (m_widening)
+			return;
+		if (m_whole_rows) {
+			// By what is chosen now: a key has its cell chosen twice, the second
+			// time adding nothing and taking the rest of the row away.
+			m_widening = true;
+			m_view->selectionModel()->select(m_view->selectionModel()->selection(),
+			                                 QItemSelectionModel::Select | QItemSelectionModel::Rows);
+			m_widening = false;
+		}
 		// Clearing chooses nothing: a list emptied keeps its current row.
 		if (on.isEmpty()) {
 			if (!m_view->selectionModel()->hasSelection())
@@ -885,6 +935,8 @@ private:
 	QPersistentModelIndex m_last;
 	QPersistentModelIndex m_row;
 	bool m_waiting = false;
+	bool m_whole_rows = false;
+	bool m_widening = false;
 };
 
 }

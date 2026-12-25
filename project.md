@@ -402,6 +402,15 @@ person, was done for whoever had moved to that row.
 | Its own popup does not hold it | new | a list in a drop-down would never fill |
 | Whatever ends it, looked for every 50 ms while something is owed | new | a menu, a combo box's list and a sheet each end in their own way |
 
+**A combo box filled at each look** is `qtkit_fill_combo()` (2026-12-25), from
+fuzznet's `fzn_combo_fill` and fuzzypickles' `fzp_fill_combo`. Both leave the
+same entries alone, and wait while the list is open; fuzznet's did not know of
+qtkit's sheet, which fuzzypickles shows its combo boxes in. The combo box says
+once that its choice changed, where both had it told of -1 and the first row on
+the way. And the sheet chooses the entry that was read on the row and not the
+row's number, as entries came and went under it: whatever fills them, the
+person tapped "bob".
+
 fuzznet's `fzn_keep_answer`, which keeps the answer on a view's status line
 across a refresh, knows how its views talk and stays there.
 
@@ -688,6 +697,13 @@ second Back say, is not held.
 
 **A program's own `QMenu::exec`, `setMenu` and `QDialog` still make
 windows**. Nothing here finds them: the guard below makes them safe.
+
+**In a tree with a branch open** a double tap chose another row, where whole
+rows are chosen: Qt hands the row's number within its parent to what takes it for
+the place among all rows on show (`QAccessibleTableCell::selectCell()`, Qt 6.12).
+fuzznet's mend is taken (2026-12-25), cells chosen one at a time and each made its
+row, but only while a reader is there and for a tree of which one row is
+chosen: the arrow keys go from cell to cell with it.
 
 **One thing is left**: in a list of which many can be selected, a double tap
 on the row already chosen takes it out of the selection and does nothing

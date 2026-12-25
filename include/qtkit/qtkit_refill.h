@@ -5,11 +5,16 @@
 #define QTKIT_REFILL_H
 
 #include <QElapsedTimer>
+#include <QList>
 #include <QObject>
+#include <QString>
 #include <QTimer>
+#include <QVariant>
 
 #include <functional>
+#include <optional>
 
+class QComboBox;
 class QWidget;
 
 // What fills `view`, asked for as often as news comes. Between a press and its
@@ -39,5 +44,22 @@ private:
 	mutable QElapsedTimer m_pressed;
 	QTimer m_owed;
 };
+
+struct qtkit_combo_item {
+	QString text;
+	// Qt::UserRole, and the role after it for a second thing to know.
+	QVariant data = {};
+	QVariant more = {};
+};
+
+// A combo box's entries as they are now, for a program that looks every few
+// seconds. The same as before are left alone, and so is everything while its
+// list or sheet is open: filled anew that went back to the first row under
+// somebody walking down it, and the row they took was another. The next look
+// fills it. `chosen` is the row to choose, -1 for none; not told, what was
+// chosen stays so, by its data where it has any and else by its text, and the
+// first is where it is gone. The combo box says that its choice has changed
+// only where it has, and once. Whether anything was changed.
+bool qtkit_fill_combo(QComboBox *combo, const QList<qtkit_combo_item> &items, std::optional<int> chosen = {});
 
 #endif

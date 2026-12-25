@@ -4,10 +4,13 @@
 
 #include "qtkit/qtkit_sheet.h"
 
+#include <QAbstractItemView>
 #include <QAbstractScrollArea>
 #include <QApplication>
+#include <QComboBox>
 #include <QLoggingCategory>
 #include <QMouseEvent>
+#include <QSignalBlocker>
 
 namespace {
 
@@ -87,4 +90,52 @@ bool qtkit_refill::eventFilter(QObject *watched, QEvent *event)
 		break;
 	}
 	return QObject::eventFilter(watched, event);
+}
+
+bool qtkit_fill_combo(QComboBox *combo, const QList<qtkit_combo_item> &items, std::optional<int> chosen)
+{
+	constexpr int more_role = Qt::UserRole + 1;
+	const QWidget *sheet = qtkit_open_sheet();
+	if (combo->view()->isVisible() || (sheet && !sheet->isAncestorOf(combo))) {
+		qCDebug(refill_log, "\"%s\" is open; its %d entries wait for the next look", qPrintable(combo->objectName()),
+		        int(items.size()));
+		return false;
+	}
+	bool same = combo->count() == items.size();
+	for (int at = 0; same && at < items.size(); ++at)
+		same = combo->itemText(at) == items.at(at).text && combo->itemData(at) == items.at(at).data &&
+		       combo->itemData(at, more_role) == items.at(at).more;
+	const int row = combo->currentIndex();
+	const bool was_empty = combo->count() == 0;
+	if (same && (!chosen || *chosen == row))
+		return false;
+	const QString text = combo->currentText(), chosen_text = combo->itemText(row);
+	const QVariant data = combo->itemData(row);
+	{
+		const QSignalBlocker quiet(combo);
+		if (!same) {
+			combo->clear();
+			for (const qtkit_combo_item &item : items) {
+				combo->addItem(item.text, item.data);
+				if (item.more.isValid())
+					combo->setItemData(combo->count() - 1, item.more, more_role);
+			}
+		}
+		int now = chosen.value_or(was_empty && !items.isEmpty() ? 0 : -1);
+		if (!chosen && row >= 0) {
+			now = data.isValid() ? combo->findData(data) : combo->findText(chosen_text, Qt::MatchExactly | Qt::MatchCaseSensitive);
+			if (now < 0 && combo->count() > 0)
+				now = 0;
+		}
+		combo->setCurrentIndex(now);
+		// What was being typed is none of the entries'.
+		if (!chosen && combo->isEditable() && text != chosen_text)
+			combo->setEditText(text);
+	}
+	if (combo->currentIndex() != row || combo->itemData(combo->currentIndex()) != data ||
+	    combo->itemText(combo->currentIndex()) != chosen_text)
+		emit combo->currentIndexChanged(combo->currentIndex());
+	if (combo->currentText() != text)
+		emit combo->currentTextChanged(combo->currentText());
+	return true;
 }

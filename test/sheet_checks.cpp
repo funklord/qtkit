@@ -411,6 +411,75 @@ private:
 }
 
 // Without the mend this ends the program, in Qt.
+// Entries come and go while the sheet is up.
+void test_filled_under()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	qtkit_combo_box combo;
+	column.addWidget(&combo);
+	window.resize(360, 640);
+	window.show();
+	combo.addItem(QStringLiteral("alice"), 1);
+	combo.addItem(QStringLiteral("bob"), 2);
+	QTest::qWait(20);
+	int activated = -1;
+	QObject::connect(&combo, &QComboBox::activated, [&](int at) { activated = at; });
+	combo.showPopup();
+	QApplication::processEvents();
+	combo.insertItem(0, QStringLiteral("aaron"), 3);
+	click(list_in(&window), QStringLiteral("bob"));
+	check(combo.currentIndex() == 2 && activated == 2, "a row of a sheet is who it named, whatever row that is now");
+	combo.setCurrentIndex(0);
+	activated = -1;
+	combo.showPopup();
+	QApplication::processEvents();
+	combo.removeItem(2);
+	click(list_in(&window), QStringLiteral("bob"));
+	check(combo.currentIndex() == 0 && activated == -1, "and nobody, where they are gone");
+}
+
+// A row within a branch, of a tree that chooses whole rows.
+QString read_in_a_tree(bool ours)
+{
+	QTreeWidget tree;
+	tree.setColumnCount(2);
+	tree.setSelectionBehavior(QAbstractItemView::SelectRows);
+	QTreeWidgetItem *branch = new QTreeWidgetItem(&tree, { QStringLiteral("branch"), QStringLiteral("x") });
+	for (const char *name : { "first", "second" })
+		new QTreeWidgetItem(branch, { QLatin1String(name), QStringLiteral("x") });
+	branch->setExpanded(true);
+	tree.setCurrentItem(branch);
+	QString chosen;
+	if (ours)
+		qtkit_choose_by_screen_reader(&tree, [&](const QModelIndex &row) { chosen += row.data().toString(); });
+	tree.show();
+	QTest::qWait(20);
+	// As a reader that comes while the program runs.
+	QAccessible::setActive(true);
+	read_and_choose(&tree, 2);
+	QStringList selected;
+	for (const QModelIndex &each : tree.selectionModel()->selectedIndexes())
+		selected << each.data().toString();
+	if (!ours)
+		return selected.value(0);
+	check(selected == QStringList({ QStringLiteral("second"), QStringLiteral("x") }), "the whole of its row is chosen");
+	QTest::mouseClick(tree.viewport(), Qt::LeftButton, Qt::NoModifier, tree.visualItemRect(branch).center());
+	QTest::keyClick(&tree, Qt::Key_Down);
+	QApplication::processEvents();
+	check(tree.selectionModel()->isRowSelected(0, tree.model()->index(0, 0)) &&
+	          tree.selectionModel()->selectedIndexes().size() == 2,
+	      "and of the next, by a key");
+	return chosen;
+}
+
+void test_reader_in_a_tree()
+{
+	check(read_in_a_tree(false) == QLatin1String("first"), "Qt has a reader choose another row of a tree with a branch open");
+	check(read_in_a_tree(true) == QLatin1String("second"), "now the one it is on, once, and a key chooses for nobody");
+	QAccessible::setActive(false);
+}
+
 void test_tap_as_a_submenu_opens(QApplication &application)
 {
 	qtkit_hold_taps_for_menus(application);
@@ -487,6 +556,8 @@ void test_sheet(QApplication &application)
 	test_choice_edit();
 	test_typed_choice();
 	test_margin();
+	test_filled_under();
+	test_reader_in_a_tree();
 	test_values();
 	test_described();
 	test_own_menus();

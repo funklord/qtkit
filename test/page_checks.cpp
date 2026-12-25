@@ -14,6 +14,7 @@
 
 #include <QAccessible>
 #include <QApplication>
+#include <QComboBox>
 #include <QLineEdit>
 #include <QDialog>
 #include <QFocusFrame>
@@ -576,6 +577,35 @@ void test_tables(QApplication &application)
 }
 
 // A list filled anew between a press and its release, and under a menu.
+void test_fill_combo()
+{
+	const auto one = [](const char *name, int number) { return qtkit_combo_item{ QLatin1String(name), number }; };
+	QWidget window;
+	QVBoxLayout column(&window);
+	QComboBox combo;
+	column.addWidget(&combo);
+	int told = 0;
+	QObject::connect(&combo, &QComboBox::currentIndexChanged, [&] { ++told; });
+	window.show();
+	check(qtkit_fill_combo(&combo, { one("alice", 1), one("bob", 2) }) && combo.currentIndex() == 0 && told == 1,
+	      "a combo box is filled, and says so once");
+	combo.setCurrentIndex(1);
+	told = 0;
+	check(!qtkit_fill_combo(&combo, { one("alice", 1), one("bob", 2) }) && told == 0, "the same again is let be");
+	check(qtkit_fill_combo(&combo, { one("aaron", 3), one("alice", 1), one("Bob", 2) }) && combo.currentIndex() == 2 &&
+	          combo.currentText() == QLatin1String("Bob") && told == 1,
+	      "with one more, who was chosen stays so, by the data and not the row");
+	combo.showPopup();
+	QTest::qWait(20);
+	check(!qtkit_fill_combo(&combo, { one("alice", 1) }) && combo.count() == 3, "nothing is changed under an open list");
+	combo.hidePopup();
+	QTest::qWait(200);
+	told = 0;
+	check(qtkit_fill_combo(&combo, { one("alice", 1) }) && combo.currentIndex() == 0 && told == 1,
+	      "after it, and one that is gone is the first");
+	check(qtkit_fill_combo(&combo, { one("alice", 1) }, -1) && combo.currentIndex() == -1, "or what the program says");
+}
+
 void test_refill()
 {
 	QWidget window;
@@ -696,6 +726,7 @@ void test_page()
 	test_bottom();
 	test_buttons();
 	test_refill();
+	test_fill_combo();
 	test_focus(*qApp);
 	test_tables(*qApp);
 }
