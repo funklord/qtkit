@@ -161,6 +161,36 @@ void qtkit_keep_on_screen(QWidget *window)
 
 namespace {
 
+class window_fitter : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() != QEvent::Show || event->spontaneous() || !watched->isWidgetType() || qtkit_in_window())
+			return false;
+		QWidget *window = static_cast<QWidget *>(watched);
+		const Qt::WindowType type = window->windowType();
+		if ((type != Qt::Window && type != Qt::Dialog) || (window->windowFlags() & Qt::FramelessWindowHint) ||
+		    (window->windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen)) ||
+		    window->property("qtkit_own_size").toBool())
+			return false;
+		// Its frame is not known before the window manager has seen it.
+		constexpr QSize frame(20, 50);
+		const QSize room = window->screen()->availableGeometry().size() - frame;
+		const QSize fits = window->size().boundedTo(room).expandedTo(window->minimumSize());
+		if (fits == window->size())
+			return false;
+		qCDebug(fit_log, "a %s of %d x %d opens at %d x %d, as its screen has no more", window->metaObject()->className(),
+		        window->width(), window->height(), fits.width(), fits.height());
+		window->resize(fits);
+		if (window->testAttribute(Qt::WA_Moved))
+			place_within(window, window->pos(), window->screen());
+		return false;
+	}
+};
+
 class dialog_filler : public QObject {
 public:
 	using QObject::QObject;
@@ -405,6 +435,12 @@ QStringList qtkit_not_compact(QWidget *view, const QSize &size)
 		view->hide();
 	QCoreApplication::processEvents();
 	return found;
+}
+
+void qtkit_fit_windows_to_screen(QApplication &application)
+{
+	if (qtkit_once(application, "qtkit_fit_windows_to_screen"))
+		application.installEventFilter(new window_fitter(&application));
 }
 
 void qtkit_fill_screen_by_dialogs(QApplication &application)

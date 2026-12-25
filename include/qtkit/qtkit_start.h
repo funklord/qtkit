@@ -25,6 +25,7 @@ enum qtkit_mend {
 	qtkit_mend_fill_screen_by_dialogs = 0x4000,
 	qtkit_mend_show_beginnings = 0x8000,
 	qtkit_mend_show_menu_tips = 0x10000,
+	qtkit_mend_fit_windows_to_screen = 0x20000,
 };
 Q_DECLARE_FLAGS(qtkit_mends, qtkit_mend)
 Q_DECLARE_OPERATORS_FOR_FLAGS(qtkit_mends)

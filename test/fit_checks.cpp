@@ -287,6 +287,33 @@ void test_crowding()
 	check(!view.isVisible(), "the view left as it was");
 }
 
+// The size a window of `size` opens at.
+QSize opened(const QSize &size, const QSize &least = QSize(), const char *property = nullptr)
+{
+	QWidget window;
+	if (property)
+		window.setProperty(property, true);
+	window.setMinimumSize(least);
+	window.resize(size);
+	window.show();
+	QTest::qWait(10);
+	return window.size();
+}
+
+void test_opening()
+{
+	const QSize screen = QGuiApplication::primaryScreen()->availableGeometry().size();
+	const QSize large = screen + QSize(200, 200), small(300, 200);
+	check(opened(large) == large, "Qt opens a window past the screen's edge");
+	qtkit_fit_windows_to_screen(*qApp);
+	const QSize now = opened(large);
+	check(now.width() < screen.width() && now.height() <= screen.height() - 40 && now.height() > screen.height() * 3 / 4,
+	      "now it fits, with room for a title bar");
+	check(opened(small) == small, "a small one is as it was");
+	check(opened(large, large) == large && opened(large, {}, "qtkit_own_size") == large,
+	      "and one that can be no smaller, or says so");
+}
+
 void test_dialogs()
 {
 	const QSize screen = QGuiApplication::primaryScreen()->availableGeometry().size();
@@ -316,6 +343,7 @@ void test_dialogs()
 
 void test_fit()
 {
+	test_opening();
 	test_dialogs();
 	test_fold();
 	test_crowding();

@@ -61,6 +61,13 @@ void qtkit_keep_on_screen(QWidget *window);
 // with the property `qtkit_own_size`, is let be.
 void qtkit_fill_screen_by_dialogs(QApplication &application);
 
+// Elsewhere a window opens no larger than its screen leaves, its title bar
+// counted: a fixed 900 by 600, or a dialog as large as all that is in it, had
+// its buttons below the edge of a small screen, or of one scaled to twice. No
+// smaller than its least size. Every window with a frame, each time it is shown,
+// but one with the property `qtkit_own_size`.
+void qtkit_fit_windows_to_screen(QApplication &application);
+
 // A form that scrolls where the screen is too small for it, and nowhere else.
 // QScrollArea asks for 36 letters by 24 at the most, whatever is in it, so a
 // dialog round a form opened with its fields cut off and two scroll bars.

@@ -439,6 +439,11 @@ Decides: fit-the-room
   move a small question down from under the status bar; netcfgd leaves a message
   box; beerssh says so for each. Here by what it asks for: two thirds of the
   screen is what Qt gives a window by itself on a desktop, and more was cut off.
+- **A window opens within its screen** on a desktop (2026-12-25): hydra
+  (`open_at_size`), netcfgd (`ncfg_resize_to_screen`), diskcfgd, beerssh,
+  bbq-predictor and snurra each bound some of theirs, with a margin of 40 by 60, a
+  tenth, or none, which put the buttons down by a title bar's height. By
+  `qtkit_start()` for all; a size below the window's least is not forced on it.
 - **A stack as large as the page it shows** (fuzzypickles
   `gui/src/shown_page_stack.h`): `QStackedWidget` asks for its largest,
   and a list on a phone was as tall as the conversation behind it. New: the
