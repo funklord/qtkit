@@ -20,7 +20,7 @@ class QWidget;
 // A slider or a canvas in the area keeps the finger. Of two areas, one in
 // the other, the inner goes first and the outer when that is at its end.
 // Past either end nothing moves, and what is dragged slowly stays where it is
-// let go of.
+// let go of. Asked for again it changes nothing.
 void qtkit_scroll_by_finger(QAbstractScrollArea *area);
 
 // The same for every list, tree, table and read-only text of the program,

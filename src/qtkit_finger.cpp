@@ -635,6 +635,11 @@ void qtkit_scroll_by_finger(QAbstractScrollArea *area)
 	held.setScrollMetric(QScrollerProperties::VerticalOvershootPolicy, never);
 	held.setScrollMetric(QScrollerProperties::AxisLockThreshold, 1.0);
 	scroller->setScrollerProperties(held);
+	// Once for each, however often it is asked for: a program that walks its
+	// areas at each change of its layout does.
+	if (scroller->property("qtkit_let_go").toBool())
+		return;
+	scroller->setProperty("qtkit_let_go", true);
 	// Qt takes the speed of the last pixels before the lift, and whole where
 	// they go back: Android has a moving finger ahead of where it is, so the
 	// lift is a pixel or two behind, a millisecond later, and a page dragged

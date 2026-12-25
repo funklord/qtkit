@@ -229,6 +229,25 @@ void test_lists()
 	check(outer.verticalScrollBar()->value() > 30, "the list at its end, the page goes");
 }
 
+// Who is told by the scroller of `area` that its state has changed.
+int told(QAbstractScrollArea *area)
+{
+	struct open_object : QObject {
+		using QObject::receivers;
+	};
+	int (QObject::*receivers)(const char *) const = &open_object::receivers;
+	return (QScroller::scroller(area->viewport())->*receivers)(SIGNAL(stateChanged(QScroller::State)));
+}
+
+void test_twice()
+{
+	QScrollArea area;
+	qtkit_scroll_by_finger(&area);
+	const int once = told(&area);
+	qtkit_scroll_by_finger(&area);
+	check(once > 0 && told(&area) == once, "an area asked for again is not listened to twice");
+}
+
 void test_text_to_read()
 {
 	QTextBrowser text;
@@ -450,6 +469,7 @@ void test_finger()
 	test_scrolling();
 	test_let_go();
 	test_lists();
+	test_twice();
 	test_text_to_read();
 	test_short_list();
 	test_combo();
