@@ -581,7 +581,7 @@ def end(device, words):
 
 # Turned while it starts: laid out for the way the phone is held once it is up.
 def turned(device, words):
-	words = (words + " --starts-slowly").strip()
+	words = ((words or "") + " --starts-slowly").strip()
 	wrong = []
 	try:
 		for cycle in range(12):
