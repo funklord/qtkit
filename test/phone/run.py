@@ -580,6 +580,7 @@ def end(device, words):
 
 # Turned while it starts: laid out for the way the phone is held once it is up.
 def turned(device, words):
+	words = (words + " --starts-slowly").strip()
 	wrong = []
 	try:
 		for cycle in range(12):
@@ -587,8 +588,8 @@ def turned(device, words):
 			device.shell(f"am force-stop {device.package}; settings put system accelerometer_rotation 0;"
 			             f"settings put system user_rotation {1 - side}")
 			time.sleep(1)
-			device.shell(f"am start -n {device.package}/{ACTIVITY}" + (f" -e applicationArguments '{words}'" if words else "") +
-			             f"; sleep {0.2 + 0.15 * cycle:.2f}; settings put system user_rotation {side}")
+			device.shell(f"am start -n {device.package}/{ACTIVITY} -e applicationArguments '{words}'"
+			             f"; sleep {0.6 + 0.2 * cycle:.1f}; settings put system user_rotation {side}")
 			expect(device.state(60), f"nothing of it, start {cycle + 1}")
 			time.sleep(4)
 			wide = (device.width, device.height)[side]

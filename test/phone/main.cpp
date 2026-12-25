@@ -456,5 +456,8 @@ int main(int argc, char **argv)
 			SAY("submenu opened %d", int(deeper->isVisible()));
 		});
 	}
+	// As on a slow phone: Qt takes no size until its first event is handled.
+	if (app.arguments().contains("--starts-slowly"))
+		QThread::sleep(3);
 	return app.exec();
 }

@@ -1048,9 +1048,9 @@ Qt's window, and any program here could meet it). Two things Android says of
 the window are missed by Qt 6.12, once each, and it waits for the next time:
 
 - **The size, while the program starts.** Qt takes none from when its platform
-  is made until `exec()` has handled its first event. Turned in that time, 4
-  starts of 12 were laid out for the way the phone was held before (Android 16
-  in hull); fuzzypickles saw windows of no size too. Told again once events are
+  is made until `exec()` has handled its first event. Turned in that time, 5
+  starts of 12 were laid out for the way the phone was held before, and none of
+  24 with the mend (Android 16 in hull); fuzzypickles saw windows of no size too. Told again once events are
   handled; asked in `main()` it is dropped as well.
 - **The surface, made before Qt has noted that it asked.**
   `QAndroidPlatformWindow::createSurface()` asks Android's thread and sets
@@ -1073,8 +1073,8 @@ as it ends written: a surface nobody sees comes from a thread that waits for
 neither, one second after the activity's end and each second after. The watch
 for a stopped activity could not do it, as it goes through Android's thread.
 With a program that paints as it closes, 7 ends of 12 hung without it and
-none of 24 with it (Android 16 in hull). With nothing painted none of 12 did here, so
-fuzzypickles' own one in five has not been tried with it. An end that hangs
+none of 24 with it (Android 16 in hull). With nothing painted none of 12 did
+here, so fuzzypickles' own one in five has not been tried with it. An end that hangs
 over something else is not mended: nothing here ends a process by force. Some
 ends abort in Android's drawing threads once `main()` has returned, with the
 mend and without: Qt's and Android's `exit()` beside each other, and nobody
