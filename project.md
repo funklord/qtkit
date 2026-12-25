@@ -262,6 +262,7 @@ fault, see the candidates).
 | A word broken where no line has room for it | netcfgd | a key made the window wider than a phone; the text is not altered, so it copies whole |
 | Only then drawn here, QLabel drawing the rest | new | netcfgd drew every text itself, and lost alignment, the disabled colour, rich text and selection by the mouse |
 | No height with nothing to say | fuzznet `gui/plain_label.h` | the line a view answers on was a gap in the page |
+| Its height by its width whatever policy it is given | bbq-predictor, 2026-12-24 | `QLabel` notes it in the policy as its text changes: a policy set later forgets it, and at 200 % text a status line showed one and a half of its three lines |
 | A word up to 24 characters never squeezed | new | netcfgd's label could be squeezed to eight, ordinary words broken |
 | Copy from a menu, asked for | netcfgd | there on every label; a broken word cannot be selected |
 | A note and its control one row | beerssh | the holder, 2026-10-31: help text as far from the next control as from its own is "unclear what it pertains to ... general advice for widgets". Pairs hide together, and the control keeps its name for a screen reader |

@@ -14,6 +14,7 @@
 #include <QPushButton>
 #include <QSpinBox>
 #include <QTest>
+#include <QTextEdit>
 #include <QVBoxLayout>
 
 #include <cstdio>
@@ -77,6 +78,25 @@ void test_height()
 	own.setWordWrap(true);
 	check(fresh.sizeHint() == own.sizeHint() && fresh.minimumSizeHint() == own.minimumSizeHint(),
 	      "before it is laid out it answers as QLabel, or a dialog opens taller than the screen");
+}
+
+// QLabel notes that its height goes by its width only as its text changes, and
+// a size policy set after that forgets it.
+void test_policy_after_text()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	qtkit_wrapping_label *line = new qtkit_wrapping_label(QStringLiteral("some words of a status line ").repeated(6));
+	line->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Minimum);
+	column.addWidget(line);
+	column.addWidget(new QTextEdit, 1);
+	check(column.hasHeightForWidth(), "a layout is told a wrapping label goes by its width, whatever its policy");
+	window.resize(200, 400);
+	window.show();
+	QApplication::processEvents();
+	check(line->height() >= line->heightForWidth(line->width()) &&
+	          line->heightForWidth(line->width()) > 2 * line->fontMetrics().height(),
+	      "and it has the height of all its lines");
 }
 
 void test_long_word()
@@ -242,6 +262,7 @@ void test_labels()
 	test_check<QCheckBox, qtkit_wrapping_check>("a check box");
 	test_check<QRadioButton, qtkit_wrapping_radio>("a radio button");
 	test_height();
+	test_policy_after_text();
 	test_long_word();
 	test_silent();
 	test_notes();

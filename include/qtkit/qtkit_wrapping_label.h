@@ -35,6 +35,9 @@ public:
 	// is broken inside a word cannot be selected with the mouse.
 	void offer_copy();
 
+	// Whatever size policy it is given: QLabel notes this in the policy as its
+	// text changes, and one set after that forgets it.
+	bool hasHeightForWidth() const override { return wordWrap(); }
 	int heightForWidth(int width) const override;
 	QSize sizeHint() const override;
 	QSize minimumSizeHint() const override;
