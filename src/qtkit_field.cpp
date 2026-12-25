@@ -280,24 +280,9 @@ class word_committer : public QObject {
 public:
 	explicit word_committer(QApplication *application) : QObject(application)
 	{
-		m_put_away.setSingleShot(true);
 		m_put_away.setInterval(k_put_away_ms);
-		connect(&m_put_away, &QTimer::timeout, this, [] {
-			if (takes_text())
-				return;
-			qCDebug(field_log, "the focus left the text for what takes none; the keyboard is asked to go once more");
-			QGuiApplication::inputMethod()->hide();
-		});
+		connect(&m_put_away, &QTimer::timeout, this, &word_committer::put_away);
 		connect(application, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) { focus_went(now); });
-		// On a slow phone it comes up later still.
-		QInputMethod *keyboard = QGuiApplication::inputMethod();
-		connect(keyboard, &QInputMethod::visibleChanged, this, [this, keyboard] {
-			if (!keyboard->isVisible() || !m_left.isValid() || m_left.elapsed() > k_late_ms || takes_text())
-				return;
-			m_left.invalidate();
-			qCDebug(field_log, "the keyboard came up after the focus had left the text; it is asked to go");
-			keyboard->hide();
-		});
 	}
 
 protected:
@@ -336,7 +321,27 @@ private:
 	static constexpr int k_put_away_ms = 200;
 	static constexpr int k_by_that_ms = 1000;
 	static constexpr int k_late_ms = 2000;
+	static constexpr int k_looks_gone = 2;
 	static bool takes_text() { return QInputMethod::queryFocusObject(Qt::ImEnabled, QVariant()).toBool(); }
+	// Once whatever Qt thinks, and then for as long as it stays: on a slow phone
+	// Android called it hidden already while it was being shown, and went on to
+	// show it. Not once it has gone, as a page may ask for it after that.
+	void put_away()
+	{
+		QInputMethod *keyboard = QGuiApplication::inputMethod();
+		const bool up = keyboard->isVisible();
+		m_gone = up ? 0 : m_gone + 1;
+		if (takes_text() || m_gone > k_looks_gone || m_left.elapsed() > k_late_ms) {
+			m_put_away.stop();
+			return;
+		}
+		if (!up && std::exchange(m_asked, true))
+			return;
+		m_asked = true;
+		qCDebug(field_log, "the focus left the text for what takes none %lld ms ago; the keyboard, %s, is asked to go again",
+		        m_left.elapsed(), up ? "still up" : "said to be gone");
+		keyboard->hide();
+	}
 	void focus_went(const QWidget *now)
 	{
 		// To another window's, or nobody's for a moment, it says nothing yet.
@@ -345,10 +350,11 @@ private:
 		const bool was = std::exchange(m_text_had, takes_text());
 		if (m_text_had) {
 			m_put_away.stop();
-			m_left.invalidate();
 		} else if (was && m_worked.isValid() && m_worked.elapsed() < k_by_that_ms) {
-			m_put_away.start();
+			m_gone = 0;
+			m_asked = false;
 			m_left.start();
+			m_put_away.start();
 		}
 	}
 
@@ -423,6 +429,8 @@ private:
 	QTimer m_put_away;
 	QElapsedTimer m_worked;
 	QElapsedTimer m_left;
+	int m_gone = 0; // looks in a row that found it gone
+	bool m_asked = false;
 	bool m_text_had = false;
 	Qt::FocusPolicy m_policy = Qt::NoFocus;
 };

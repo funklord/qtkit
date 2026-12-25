@@ -315,8 +315,9 @@ public:
 		QApplication::sendEvent(field, &composing);
 	}
 	int put_away = 0;
-	void hideInputPanel() override { ++put_away; shown = false; }
+	void hideInputPanel() override { ++put_away; shown = put_away < stays_until; }
 	bool shown = false;
+	int stays_until = 0; // asked so often, it goes
 	bool isInputPanelVisible() const override { return shown; }
 	void commit() override
 	{
@@ -328,8 +329,10 @@ public:
 };
 
 // How often the keyboard is asked to go later than Qt does by itself, the focus
-// gone from a field to a list, or to another field.
-int put_away_later(bool to_a_field, bool pressed = true, bool comes_late = false)
+// gone from a field to a list, or to another field. It goes at the third time of
+// asking, or comes up again when it had gone, as for a page.
+enum class keys_do { go, linger, come_again };
+int put_away_later(bool to_a_field, bool pressed = true, keys_do then = keys_do::go)
 {
 	held_word keyboard;
 	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = &keyboard;
@@ -353,11 +356,14 @@ int put_away_later(bool to_a_field, bool pressed = true, bool comes_late = false
 	else
 		list.setFocus();
 	const int at_once = keyboard.put_away;
-	QTest::qWait(400);
-	if (comes_late) {
+	if (then == keys_do::linger) {
 		keyboard.shown = true;
-		keyboard.emitInputPanelVisibleChanged();
+		keyboard.stays_until = at_once + 3;
 	}
+	QTest::qWait(then == keys_do::go ? 400 : 900);
+	keyboard.shown = keyboard.shown || then == keys_do::come_again;
+	if (then == keys_do::come_again)
+		QTest::qWait(400);
 	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = nullptr;
 	return keyboard.put_away - at_once;
 }
@@ -499,9 +505,10 @@ void test_commit_by_buttons()
 #ifdef HAVE_QT_PRIVATE
 	check(read_by_a_button() == QLatin1String("Hello from ana"), "and what is still being written is read");
 	check(put_away_later(false) == 1 && put_away_later(true) == 0, "the keyboard is asked again over a list, and stays for a field");
-	check(put_away_later(false, true, true) == 2 && put_away_later(true, true, true) == 0,
-	      "and once more where it came up after that");
-	check(put_away_later(false, false, true) == 0, "and where nobody pressed anything of Qt's, as in a web page, one up is let be");
+	check(put_away_later(false, true, keys_do::linger) == 3 && put_away_later(true, true, keys_do::linger) == 0,
+	      "and for as long as it stays");
+	check(put_away_later(false, true, keys_do::come_again) == 1, "but not one that comes for something else later");
+	check(put_away_later(false, false) == 0, "and where nobody pressed anything of Qt's, as in a web page, one up is let be");
 #endif
 	qtkit_set_finger(-1);
 }
