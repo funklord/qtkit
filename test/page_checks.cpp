@@ -3,6 +3,8 @@
 #include "check.h"
 #include "qtkit/qtkit_button.h"
 #include "qtkit/qtkit_find_bar.h"
+#include "qtkit/qtkit_focus.h"
+#include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_navigation.h"
 #include "qtkit/qtkit_notice.h"
 #include "qtkit/qtkit_style.h"
@@ -13,6 +15,8 @@
 #include <QHelpEvent>
 #include <QImage>
 #include <QLabel>
+#include <QListWidget>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
@@ -366,6 +370,60 @@ void test_bottom()
 	qtkit_set_finger(0);
 }
 
+// How `view` looks as the keyboard comes to it by Tab, and before.
+bool seen_by_tab(QWidget *view, QWidget &window, QWidget &from)
+{
+	const auto picture = [&] {
+		QApplication::processEvents();
+		return view->grab().toImage();
+	};
+	from.setFocus();
+	const QImage without = picture();
+	QTest::keyClick(&from, Qt::Key_Tab);
+	return window.focusWidget() == view && picture() != without;
+}
+
+void test_focus(QApplication &application)
+{
+	// A theme's, or whoever ran the suite would see another colour.
+	const auto tried = [](const char *what, bool wanted) {
+		int bare = 0;
+		for (int kind = 0; kind < 4; ++kind) {
+			QWidget window;
+			QVBoxLayout column(&window);
+			QLineEdit from;
+			column.addWidget(&from);
+			QListWidget list;
+			QPlainTextEdit text(QStringLiteral("words"));
+			QScrollArea page;
+			page.setWidget(new QLabel(QStringLiteral("a page")));
+			text.setReadOnly(kind == 1);
+			if (kind == 3)
+				list.addItem(QStringLiteral("one"));
+			// A list opened by keys marks no row until something has gone to it.
+			qtkit_open_by_keys(&list, [](const QModelIndex &) {});
+			QWidget *view = kind == 1 ? static_cast<QWidget *>(&text) : kind == 2 ? static_cast<QWidget *>(&page) : &list;
+			column.addWidget(view);
+			window.show();
+			window.activateWindow();
+			QTest::qWait(10);
+			const bool seen = seen_by_tab(view, window, from);
+			bare += seen != wanted;
+			if (!wanted)
+				continue;
+			const QImage framed = view->grab().toImage();
+			QTest::mouseClick(&from, Qt::LeftButton);
+			view->setFocus();
+			QApplication::processEvents();
+			bare += view->grab().toImage() == framed;
+		}
+		check(bare == 0, what);
+	};
+	tried("by Qt nothing shows that a list, a read text or a page has the keyboard", false);
+	qtkit_show_focus(application);
+	tried("ours are framed when come to by Tab, and not by a pointer", true);
+}
+
 void test_buttons()
 {
 	QPushButton button(QStringLiteral("FX"));
@@ -422,4 +480,5 @@ void test_page()
 	test_strip();
 	test_bottom();
 	test_buttons();
+	test_focus(*qApp);
 }

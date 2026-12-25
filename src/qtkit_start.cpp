@@ -5,6 +5,7 @@
 #include "qtkit/qtkit_activity.h"
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_focus.h"
 #include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_plain.h"
 #include "qtkit/qtkit_sheet.h"
@@ -47,4 +48,6 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		qtkit_scroll_lists_by_finger(application);
 	if (!(without & qtkit_mend_commit_by_buttons))
 		qtkit_commit_by_buttons(application);
+	if (!(without & qtkit_mend_show_focus))
+		qtkit_show_focus(application);
 }

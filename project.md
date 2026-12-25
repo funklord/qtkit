@@ -481,6 +481,27 @@ words, as for a finger, as soon as one word would not fit beside its icon: Qt
 cuts a button's word in the middle, and at 360 pixels fuzzypickles' Content and
 Connection were "Co...nt" and "Co...on".
 
+## Where the keyboard is {#focus}
+
+Status: settled 2026-12-25
+Decides: show-focus
+
+`include/qtkit/qtkit_focus.h`. fuzzypickles compared pictures of some twenty of
+its lists with the keyboard on them and off: not a pixel differed where no row
+was current, nor on a text that can only be read. Qt marks a row and leaves the
+rest to the style, and Fusion does nothing. Framed now, a page that scrolls as
+well, which Tab stops at just as silently.
+
+- Only where the keys are what moved it, by the reason Qt gives with the
+  focus. Its mark on the window, which Fusion goes by for a button, was still
+  there after a click elsewhere (Qt 6.8).
+  A frame round every list pressed on would be new
+  on each desktop, and nobody asked for it.
+- Inside the edge and not by `QFocusFrame::setWidget()`, which draws outside
+  the widget: a list against the window's edge would have none of it.
+- Rejected: making a row current as the keyboard comes. `qtkit_open_by_keys`
+  keeps Qt from it on purpose, as an unasked choice is acted on by the next key.
+
 ## Buttons {#buttons}
 
 Status: settled 2026-12-17

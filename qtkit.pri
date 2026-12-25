@@ -55,6 +55,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_finger.cpp \
 	$$QTKIT_ROOT/src/qtkit_fit.cpp \
 	$$QTKIT_ROOT/src/qtkit_flow_layout.cpp \
+	$$QTKIT_ROOT/src/qtkit_focus.cpp \
 	$$QTKIT_ROOT/src/qtkit_font.cpp \
 	$$QTKIT_ROOT/src/qtkit_icons.cpp \
 	$$QTKIT_ROOT/src/qtkit_list.cpp \
@@ -88,6 +89,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_finger.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_fit.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_flow_layout.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_focus.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_font.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_icons.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_list.h \
