@@ -57,6 +57,9 @@ public:
 	static constexpr int k_gap = 4;
 	// What a finger can hit, as Android's and Apple's guidelines have it.
 	static constexpr int k_target = 48;
+	// A scroll bar's breadth then. Its whole reach is no target: a finger beside
+	// it scrolls what it is the bar of (qtkit_finger.h).
+	static constexpr int k_bar = 20;
 
 	// Over the style of this name, one of QStyleFactory::keys().
 	explicit qtkit_style(const QString &base);

@@ -190,6 +190,15 @@ int qtkit_style::pixelMetric(PixelMetric metric, const QStyleOption *option,
 			return qMax(k_target, QProxyStyle::pixelMetric(metric, option, widget));
 		break;
 	default:
+	case PM_ScrollBarSliderMin:
+		// The handle of a long list, or there is nothing to take hold of.
+		if (qtkit_touch())
+			return qMax(k_target, QProxyStyle::pixelMetric(metric, option, widget));
+		break;
+	case PM_ScrollBarExtent:
+		if (qtkit_touch())
+			return qMax(k_bar, QProxyStyle::pixelMetric(metric, option, widget));
+		break;
 		break;
 	}
 	return QProxyStyle::pixelMetric(metric, option, widget);

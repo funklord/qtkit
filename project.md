@@ -220,6 +220,7 @@ copies of it), fuzzypickles' `gui/src/touch_style`, diskcfgd's
 | A menu item wider by two letters on a phone | hydra | fuzzypickles gave 24 px for the same cut labels; letters follow the font |
 | Qt's own blue a shade darker | fuzzypickles' look at itself, 2026-12-24 | white on `#308cc6` is 3.7 to 1, where 4.5 is wanted for words, and every chosen row stands on it. That one colour alone: any other is somebody's choice. The dark palette's accent likewise, 4.3 to 4.8 |
 | A check box's square and a radio button's ring three quarters of the text's height at the least | bbq-predictor, 2026-12-24 | Fusion's is of one size, so with a phone's text at twice the size whoever needs it could not see whether the box was ticked. At the usual size nothing changes |
+| For a finger the scroll bar is 20 px across and its handle 48 long at least | the holder, 2026-12-25 | in a long list Fusion's handle was a sliver |
 | The hint and the chosen row's words mended where they cannot be read | fuzzypickles | it replaced every hint; a palette whose hint reads is left here |
 
 Measured on the dark palette, the brightest pixel of an unticked box above

@@ -15,6 +15,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
+#include <QScrollBar>
 #include <QSlider>
 #include <QSpinBox>
 #include <QStyleFactory>
@@ -133,6 +134,9 @@ void test_touch(QApplication &application)
 	check(button.sizeHint().height() >= 48 && line.sizeHint().height() >= 48 &&
 	          slider.sizeHint().height() >= 48 && list.sizeHintForRow(0) >= 48 && row_height() >= 48,
 	      "asked for with a finger, what it presses is 48 pixels tall, in an open window too");
+	QScrollBar bar(Qt::Vertical);
+	check(bar.sizeHint().width() == 20 && application.style()->pixelMetric(QStyle::PM_ScrollBarSliderMin, nullptr, &bar) >= 48,
+	      "a scroll bar is broader, and the handle of a long list can be taken hold of");
 	QSpinBox number;
 	QComboBox choice;
 	choice.setEditable(true);
