@@ -15,4 +15,12 @@ class QApplication;
 // box's, is left.
 void qtkit_show_focus(QApplication &application);
 
+// Tab leaves a table for what comes after it, as it does a list. Qt has it go
+// from cell to cell and from the last to the first, so that nothing past a
+// table with a row in it could be got to by the keys. The arrows go about in
+// it, and Tab in a cell being edited still goes on to the next. Every table
+// there will be; one with the property `qtkit_tab_by_cell` set before it is
+// shown is as Qt has it.
+void qtkit_tab_out_of_tables(QApplication &application);
+
 #endif

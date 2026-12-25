@@ -70,7 +70,8 @@ strip** keeps every tab's name whole and is dragged along where Qt cuts
 them short, and **a bottom bar** has a phone's sections where the thumb is.
 **What a line says** as it changes, a screen reader is told, a notice as well.
 **Where the keyboard is** can be seen on a list with no row chosen, a text to
-read and a page that scrolls, where Qt shows nothing.
+read and a page that scrolls, where Qt shows nothing, and Tab gets past a table,
+which Qt has it go round in for ever.
 
 **A help button** makes the next press say what a control does, for a
 finger that has no tooltips.

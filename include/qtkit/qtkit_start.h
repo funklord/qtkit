@@ -21,6 +21,7 @@ enum qtkit_mend {
 	qtkit_mend_commit_by_buttons = 0x200,
 	qtkit_mend_show_focus = 0x400,
 	qtkit_mend_hold_taps_for_menus = 0x1000,
+	qtkit_mend_tab_out_of_tables = 0x2000,
 };
 Q_DECLARE_FLAGS(qtkit_mends, qtkit_mend)
 Q_DECLARE_OPERATORS_FOR_FLAGS(qtkit_mends)

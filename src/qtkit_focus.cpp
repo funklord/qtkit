@@ -7,10 +7,12 @@
 #include <QApplication>
 #include <QEvent>
 #include <QFocusFrame>
+#include <QKeyEvent>
 #include <QPainter>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QScrollArea>
+#include <QTableView>
 #include <QTextEdit>
 
 namespace {
@@ -59,21 +61,31 @@ protected:
 			if (watched->isWidgetType()) {
 				QWidget *widget = static_cast<QWidget *>(watched);
 				const Qt::FocusReason why = static_cast<QFocusEvent *>(event)->reason();
+				// A dialog tells its own before it takes the focus from here.
+				if (m_ring && m_ring->window() != widget->window())
+					m_left = m_ring->parentWidget();
 				delete m_ring;
 				// Not by the window's WA_KeyboardFocusChange, which was still
-				// set after a click had taken the focus elsewhere. Back from
-				// another window it is as it was left.
-				const bool by_keys = why == Qt::TabFocusReason || why == Qt::BacktabFocusReason ||
-				                     why == Qt::ShortcutFocusReason ||
-				                     (why == Qt::ActiveWindowFocusReason && m_left == widget);
-				m_left = nullptr;
+				// set after a click had taken the focus elsewhere. Nor by the
+				// reason alone: Qt gives Tab's where it moves the focus itself,
+				// off a button that a click hid or turned off. Back from another
+				// window or a menu it is as it was left.
+				const bool back = m_left == widget &&
+				                  (why == Qt::ActiveWindowFocusReason || why == Qt::PopupFocusReason);
+				const bool by_keys = back || (m_key_last && (why == Qt::TabFocusReason ||
+				                                             why == Qt::BacktabFocusReason ||
+				                                             why == Qt::ShortcutFocusReason));
+				// A dialog's own widgets have it meanwhile.
+				if (m_left && m_left->window() == widget->window())
+					m_left = nullptr;
 				if (by_keys && shows_nothing(widget))
 					m_ring = new ring(widget);
 			}
 			break;
 		case QEvent::FocusOut:
 			if (m_ring && m_ring->parentWidget() == watched) {
-				if (static_cast<QFocusEvent *>(event)->reason() == Qt::ActiveWindowFocusReason)
+				const Qt::FocusReason why = static_cast<QFocusEvent *>(event)->reason();
+				if (why == Qt::ActiveWindowFocusReason || why == Qt::PopupFocusReason)
 					m_left = m_ring->parentWidget();
 				delete m_ring;
 			}
@@ -81,6 +93,12 @@ protected:
 		case QEvent::MouseButtonPress:
 		case QEvent::TouchBegin:
 			delete m_ring;
+			m_left = nullptr;
+			m_key_last = false;
+			break;
+		case QEvent::KeyPress:
+			// A phone's Back is a finger's.
+			m_key_last = static_cast<QKeyEvent *>(event)->key() != Qt::Key_Back;
 			break;
 		case QEvent::Resize:
 			if (m_ring && m_ring->parentWidget() == watched)
@@ -95,6 +113,22 @@ protected:
 private:
 	QPointer<ring> m_ring;
 	QPointer<QWidget> m_left;
+	bool m_key_last = false;
+};
+
+class table_leaver : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::Polish)
+			if (QTableView *table = qobject_cast<QTableView *>(watched);
+			    table && !table->property("qtkit_tab_by_cell").toBool())
+				table->setTabKeyNavigation(false);
+		return false;
+	}
 };
 
 }
@@ -103,4 +137,10 @@ void qtkit_show_focus(QApplication &application)
 {
 	if (qtkit_once(application, "qtkit_show_focus"))
 		application.installEventFilter(new focus_shower(&application));
+}
+
+void qtkit_tab_out_of_tables(QApplication &application)
+{
+	if (qtkit_once(application, "qtkit_tab_out_of_tables"))
+		application.installEventFilter(new table_leaver(&application));
 }

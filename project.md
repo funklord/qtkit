@@ -526,7 +526,9 @@ rest to the style, and Fusion does nothing. Framed now, a page that scrolls as
 well, which Tab stops at just as silently.
 
 - Only where the keys are what moved it, by the reason Qt gives with the
-  focus. Its mark on the window, which Fusion goes by for a button, was still
+  focus and by a key having been the last thing pressed: Qt gives Tab's reason
+  too where it moves the focus itself, off a button its own click hid. Its mark
+  on the window, which Fusion goes by for a button, was still
   there after a click elsewhere (Qt 6.8).
   A frame round every list pressed on would be new
   on each desktop, and nobody asked for it.
@@ -534,6 +536,13 @@ well, which Tab stops at just as silently.
   the widget: a list against the window's edge would have none of it.
 - Rejected: making a row current as the keyboard comes. `qtkit_open_by_keys`
   keeps Qt from it on purpose, as an unasked choice is acted on by the next key.
+
+**Tab leaves a table** (2026-12-25, from fuzznet's `gui/tab_leaves.h`; fuzzypickles
+met it going round its window by keys). A `QTableView` takes Tab for its cells and
+goes from the last to the first, so nothing after it could be reached forwards. In
+Qt a list and a tree let it by. Off for every table by `qtkit_start()`, as no tree
+turns it on; netcfgd makes 48 and turned it off for none. A box to write in, which
+takes Tab for its text, is left: in a piece of configuration that is wanted.
 
 ## Buttons {#buttons}
 

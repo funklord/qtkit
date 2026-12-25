@@ -52,4 +52,6 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		qtkit_show_focus(application);
 	if (!(without & qtkit_mend_hold_taps_for_menus))
 		qtkit_hold_taps_for_menus(application);
+	if (!(without & qtkit_mend_tab_out_of_tables))
+		qtkit_tab_out_of_tables(application);
 }

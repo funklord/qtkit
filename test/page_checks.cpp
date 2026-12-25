@@ -15,6 +15,8 @@
 #include <QAccessible>
 #include <QApplication>
 #include <QLineEdit>
+#include <QDialog>
+#include <QFocusFrame>
 #include <QHelpEvent>
 #include <QImage>
 #include <QLabel>
@@ -26,11 +28,13 @@
 #include <QScrollBar>
 #include <QTabBar>
 #include <QTabWidget>
+#include <QTableWidget>
 #include <QTest>
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWhatsThis>
 
+#include <cstdio>
 #include <functional>
 
 namespace {
@@ -489,6 +493,86 @@ void test_focus(QApplication &application)
 	tried("by Qt nothing shows that a list, a read text or a page has the keyboard", false);
 	qtkit_show_focus(application);
 	tried("ours are framed when come to by Tab, and not by a pointer", true);
+
+	QWidget window;
+	QVBoxLayout column(&window);
+	QPushButton away(QStringLiteral("Dismiss"));
+	QListWidget list;
+	column.addWidget(&away);
+	column.addWidget(&list);
+	QObject::connect(&away, &QPushButton::clicked, &away, &QWidget::hide);
+	window.show();
+	window.activateWindow();
+	QTest::qWait(20);
+	const auto framed = [&] { return list.findChild<QFocusFrame *>() != nullptr; };
+	QTest::mouseClick(&away, Qt::LeftButton);
+	check(window.focusWidget() == &list && !framed(), "nor where a click hid what had the keyboard before");
+	away.show();
+	away.setFocus();
+	QTest::keyClick(&away, Qt::Key_Tab);
+	bool stood = framed();
+	QDialog dialog(&window);
+	QVBoxLayout inside(&dialog);
+	QLineEdit asked;
+	inside.addWidget(&asked);
+	dialog.show();
+	dialog.activateWindow();
+	QTest::qWait(20);
+	const bool meanwhile = framed();
+	dialog.close();
+	window.activateWindow();
+	QTest::qWait(20);
+	check(stood && !meanwhile && framed(), "a dialog closed again leaves the frame where it was");
+}
+
+void test_tables(QApplication &application)
+{
+	const auto tabs_past = [](bool by_cell) {
+		QWidget window;
+		QVBoxLayout column(&window);
+		QTableWidget table(2, 2);
+		for (int cell = 0; cell < 4; ++cell)
+			table.setItem(cell / 2, cell % 2, new QTableWidgetItem(QString::number(cell)));
+		if (by_cell)
+			table.setProperty("qtkit_tab_by_cell", true);
+		QLineEdit after;
+		column.addWidget(&table);
+		column.addWidget(&after);
+		window.show();
+		window.activateWindow();
+		table.setFocus();
+		QTest::qWait(10);
+		for (int press = 1; press <= 9; ++press) {
+			QTest::keyClick(window.focusWidget(), Qt::Key_Tab);
+			if (window.focusWidget() == &after)
+				return press;
+		}
+		return 0;
+	};
+	// What Tab does in a cell being edited.
+	const auto edited_on = [] {
+		QTableWidget table(1, 2);
+		for (int cell = 0; cell < 2; ++cell)
+			table.setItem(0, cell, new QTableWidgetItem);
+		table.show();
+		table.activateWindow();
+		QTest::qWait(20);
+		table.setCurrentCell(0, 0);
+		table.editItem(table.item(0, 0));
+		for (const char *words : { "a", "b" })
+			if (QWidget *editor = table.findChild<QLineEdit *>()) {
+				QTest::keyClicks(editor, QLatin1String(words));
+				QTest::keyClick(editor, Qt::Key_Tab);
+				QTest::qWait(10);
+			}
+		return table.item(0, 0)->text() + QLatin1Char(' ') + table.item(0, 1)->text();
+	};
+	check(tabs_past(false) == 0, "Tab never gets out of Qt's table");
+	std::printf("note: Tab in an edited cell, Qt's: %s\n", qPrintable(edited_on()));
+	qtkit_tab_out_of_tables(application);
+	check(tabs_past(false) == 1, "and goes past ours");
+	check(tabs_past(true) == 0, "but where a table asks for Qt's way");
+	check(edited_on() == QLatin1String("a b"), "a cell being edited still hands on to the next");
 }
 
 // A list filled anew between a press and its release, and under a menu.
@@ -613,4 +697,5 @@ void test_page()
 	test_buttons();
 	test_refill();
 	test_focus(*qApp);
+	test_tables(*qApp);
 }
