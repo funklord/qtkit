@@ -73,7 +73,7 @@ QList<qtkit_ended> qtkit_ends_since(const QDateTime &since)
 		               .arg(end.at.toString(QStringLiteral("yyyy-MM-dd HH:mm:ss")), end.how)
 		               .arg(one.callMethod<jint>("getStatus"))
 		               .arg(one.callMethod<jint>("getImportance"))
-		               .arg(one.callMethod<jlong>("getPss") / 1024);
+		               .arg(qMax(one.callMethod<jlong>("getPss"), one.callMethod<jlong>("getRss")) / 1024);
 		const QString words = one.callObjectMethod("getDescription", "()Ljava/lang/String;").toString();
 		if (!words.isEmpty())
 			end.line += QStringLiteral(", ") + words;

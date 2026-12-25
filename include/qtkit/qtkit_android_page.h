@@ -8,7 +8,7 @@ enum class qtkit_android_page {
 	this_program,  // what Android knows of it, its permissions among that
 	notifications, // whether it may show any, and which kinds
 	all_files,     // the manifest has MANAGE_EXTERNAL_STORAGE
-	battery,       // the manifest has REQUEST_IGNORE_BATTERY_OPTIMIZATIONS
+	battery,       // a question where the manifest has REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, else a list
 };
 
 // Opens it over the program, for a button the person pressed: after a refusal

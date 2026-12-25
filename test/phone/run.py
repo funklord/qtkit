@@ -961,6 +961,7 @@ def ends(device, _):
 	time.sleep(5)
 	device.start(device.package, "")
 	device.start(device.package, "--ends")
+	wait_said(device, "ends told")
 	told = [line for line in device.said() if line.startswith("end ")]
 	expect(told and told[-1].startswith("end closed"), f"the last end was by the hand of somebody: {told[-2:]}")
 	crash = [line for line in told if line.startswith("end crash trace ")]

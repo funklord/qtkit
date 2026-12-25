@@ -470,9 +470,13 @@ int main(int argc, char **argv)
 			SAY("page opened %d", int(qtkit_open_android_page(page)));
 		});
 	}
-	if (app.arguments().contains("--ends"))
-		for (const qtkit_ended &end : qtkit_ends_since(QDateTime()))
-			SAY("end %s trace %d: %s", qPrintable(end.how), int(end.trace.size()), qPrintable(end.line));
+	if (app.arguments().contains("--ends")) {
+		QTimer::singleShot(3000, &window, [] {
+			for (const qtkit_ended &end : qtkit_ends_since(QDateTime()))
+				SAY("end %s trace %d: %s", qPrintable(end.how), int(end.trace.size()), qPrintable(end.line));
+			SAY("ends told");
+		});
+	}
 	// As on a slow phone: Qt takes no size until its first event is handled.
 	if (app.arguments().contains("--starts-slowly"))
 		QThread::sleep(3);
