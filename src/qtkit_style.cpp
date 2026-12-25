@@ -55,14 +55,18 @@ QColor held_fill(const QColor &button)
 	return fill;
 }
 
-// Qt's own blue, where no desktop has named one, has white on it at 3.7 to 1;
-// a shade darker, at 4.6. Nobody chose it.
+// Qt's own blue, where no desktop has named one, has white on it at 3.7 to 1,
+// and in Qt's dark palette a grey at 3.2; darker, each at 4.6. Nobody chose it.
 void darken_blue(QPalette &palette)
 {
 	for (QPalette::ColorGroup group : { QPalette::Active, QPalette::Inactive })
-		if (palette.color(group, QPalette::Highlight) == QColor(0x30, 0x8c, 0xc6) &&
-		    palette.color(group, QPalette::HighlightedText) == Qt::white)
-			palette.setColor(group, QPalette::Highlight, QColor(0x2a, 0x7b, 0xae));
+		if (palette.color(group, QPalette::Highlight) == QColor(0x30, 0x8c, 0xc6)) {
+			const QColor words = palette.color(group, QPalette::HighlightedText);
+			if (words == Qt::white)
+				palette.setColor(group, QPalette::Highlight, QColor(0x2a, 0x7b, 0xae));
+			else if (words == QColor(240, 240, 240))
+				palette.setColor(group, QPalette::Highlight, QColor(0x27, 0x72, 0xa1));
+		}
 }
 
 // An option drawn as though never focused nor under a pointer, and handed

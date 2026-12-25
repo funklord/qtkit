@@ -271,6 +271,10 @@ void test_style(QApplication &application)
 		red.setColor(QPalette::Highlight, Qt::red);
 		installed->polish(polished);
 		installed->polish(red);
+		QPalette dark = by_qt;
+		dark.setColor(QPalette::HighlightedText, QColor(240, 240, 240));
+		installed->polish(dark);
+		check(words_read(QColor(240, 240, 240), dark.color(QPalette::Highlight)) >= 4.5, "nor is Qt's dark palette's left");
 		check(words_read(Qt::white, by_qt.color(QPalette::Highlight)) < 4.0 &&
 		          words_read(Qt::white, polished.color(QPalette::Highlight)) >= 4.5 &&
 		          installed->standardPalette().color(QPalette::Highlight) == polished.color(QPalette::Highlight) &&
