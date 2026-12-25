@@ -649,6 +649,11 @@ selected stays so**: a field lets go of it as the focus goes to the sheet, so
 Copy copied nothing. The list takes the focus as a popup does now, in every
 sheet of a menu.
 
+**A sheet stands where the window's margins put it now** (2026-12-24): placed
+at the window's resize alone, it was left in mid-screen as the keyboard went,
+in fuzzypickles, whose window keeps its size and has the keyboard as its
+layout's bottom margin. Placed at each layout request as well.
+
 **A program's own `QMenu::exec`, `setMenu` and `QDialog` still make
 windows**. Nothing here finds them: the guard below makes them safe.
 

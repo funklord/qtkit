@@ -95,7 +95,10 @@ public:
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
-		if (watched == m_window && event->type() == QEvent::Resize)
+		// Its margins as well as its size: a phone's keyboard gone, and the
+		// margin with it a moment later, the sheet stayed in mid-screen
+		// (fuzzypickles, 2026-12-24).
+		if (watched == m_window && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest))
 			place();
 		return QWidget::eventFilter(watched, event);
 	}

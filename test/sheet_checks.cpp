@@ -358,6 +358,33 @@ void test_typed_choice()
 	check(windows() == before && choice->text() == QLatin1String("eth"), "a name typed opens no window");
 }
 
+// The keyboard as a margin of the window's own layout, gone while a sheet is up.
+void test_margin()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	qtkit_combo_box *combo = new qtkit_combo_box;
+	combo->addItems({ QStringLiteral("a"), QStringLiteral("b") });
+	column.addWidget(combo);
+	column.addStretch();
+	column.setContentsMargins(0, 0, 0, 300);
+	window.resize(360, 640);
+	window.show();
+	QTest::qWait(20);
+	combo->showPopup();
+	QApplication::processEvents();
+	const auto bottom = [&] {
+		QListWidget *list = list_in(&window);
+		return list ? list->mapTo(&window, QPoint(0, list->height())).y() : -1;
+	};
+	check(bottom() > 300 && bottom() <= 340, "a sheet stands on the keyboard");
+	column.setContentsMargins(0, 0, 0, 0);
+	QApplication::processEvents();
+	check(bottom() > 600, "and at the bottom as that goes, the window as large as before");
+	if (qtkit_open_sheet())
+		qtkit_open_sheet()->close();
+}
+
 }
 
 void test_sheet(QApplication &application)
@@ -392,6 +419,7 @@ void test_sheet(QApplication &application)
 	qtkit_set_in_window(true);
 	test_choice_edit();
 	test_typed_choice();
+	test_margin();
 	test_values();
 	test_described();
 	test_own_menus();
