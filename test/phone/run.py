@@ -167,9 +167,12 @@ class Device:
 			self.shell(f"input tap {(left + right) // 2} {(top + bottom) // 2}")
 
 	# What is on the screen, Android's own included. By a file: asked to write
-	# to /dev/tty it says it did, and over adb nothing comes.
+	# to /dev/tty it says it did, and over adb nothing comes. One left from
+	# before, its caller gone, keeps every later one from starting.
 	def on_show(self):
-		return self.shell("rm -f /sdcard/qtkit.xml; uiautomator dump /sdcard/qtkit.xml >/dev/null; cat /sdcard/qtkit.xml")
+		# By itself: in one line with the dump it would end its own shell.
+		self.shell("pkill -f '[u]iautomator'")
+		return self.shell("rm -f /sdcard/qtkit.xml; timeout 40 uiautomator dump /sdcard/qtkit.xml >/dev/null; cat /sdcard/qtkit.xml")
 
 	def in_front(self):
 		return self.package + "/" in self.shell("dumpsys window | grep mCurrentFocus")
@@ -520,7 +523,7 @@ def read_out(device, _):
 		device.tap_until("deeper", depth=1)
 		time.sleep(3)
 	finally:
-		device.shell("pkill -f 'uiautomator events'")
+		device.shell("pkill -f '[u]iautomator events'")
 		listening.kill()
 	heard = [line for line in listening.communicate()[0].splitlines() if device.package in line]
 	if not heard:
@@ -532,7 +535,7 @@ def read_out(device, _):
 # The second save of one name, which Android calls "(1)" and Qt cannot open.
 def picked(device, _):
 	folder = "/sdcard/Download"
-	device.shell(f"mkdir -p {folder}; rm -f '{folder}/qtkit_save.txt' '{folder}/qtkit_save (1).txt'; echo first > {folder}/qtkit_save.txt")
+	device.shell(f"mkdir -p {folder}; rm -f {folder}/qtkit_save*; echo first > {folder}/qtkit_save.txt")
 	device.start_once(device.package, "--save qtkit_save.txt", covered=True)
 	touch(device, 'text="(?i:Save)"[^>]*enabled="true"')
 	end = time.time() + 30
@@ -541,9 +544,11 @@ def picked(device, _):
 			raise NotSetUp("Android's dialog saved nothing")
 		time.sleep(1)
 	expect("ours 1 read 1" in told[0], f"what was picked could not be written and read: {told[0]}")
-	expect(device.shell(f"cat '{folder}/qtkit_save (1).txt'").strip() == "saved", "it is not in the file")
+	# Android puts the number before the ending or after it, by the type it was told.
+	name = [line[7:] for line in device.said() if line.startswith("called ")]
+	expect(name and name[0] in ("qtkit_save (1).txt", "qtkit_save.txt (1)"), f"it is not called what the person sees it called: {name}")
+	expect(device.shell(f"cat '{folder}/{name[0]}'").strip() == "saved", "it is not in the file")
 	expect(device.shell(f"cat {folder}/qtkit_save.txt").strip() == "first", "the first of the name was written")
-	expect("called qtkit_save (1).txt" in device.said(), "it is not called what the person sees it called")
 	if "qt 1" in told[0]:
 		print("note: Qt opens a name with brackets itself here", flush=True)
 
