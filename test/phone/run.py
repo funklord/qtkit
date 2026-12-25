@@ -138,9 +138,10 @@ class Device:
 
 	def start_once(self, package, words="", how="", covered=False):
 		self.package = package
-		# And Android's file dialog, which stands on in the program's own task and
-		# is all that a later start brings up.
-		self.shell(f"am force-stop {package}; for each in com.google.android.documentsui com.android.documentsui; do"
+		# And Android's file dialog and settings, which stand on in the program's own
+		# task and are all that a later start brings up.
+		self.shell(f"am force-stop {package}; for each in com.google.android.documentsui com.android.documentsui"
+		           " com.android.settings; do"
 		           " am force-stop $each; done")
 		time.sleep(0.5)
 		self.start_mark = os.path.getsize(self.log_path)
@@ -939,17 +940,27 @@ def notices_afresh(device):
 	device.start(device.package, "--notices", BY_LAUNCHER)
 
 
+def comes_true(asked, limit=20):
+	end = time.time() + limit
+	while not asked():
+		if time.time() > end:
+			return False
+		time.sleep(0.5)
+	return True
+
+
 # Android's settings for the program, over it, and back.
 def pages(device, _):
 	for page in ("this_program", "notifications", "all_files", "battery"):
 		device.start(device.package, "--pages " + page)
 		wait_said(device, "page opened 1")
+		in_settings = lambda: "com.android.settings" in device.shell("dumpsys window | grep mCurrentFocus")
+		expect(comes_true(in_settings), f"for '{page}' there is no page of Android's settings")
+		# One that closes by itself has said nothing to anybody.
 		time.sleep(3)
-		front = device.shell("dumpsys window | grep mCurrentFocus")
-		expect("com.android.settings" in front, f"for '{page}' there is no page of Android's settings: {front.strip()}")
+		expect(in_settings(), f"the page for '{page}' did not stay")
 		device.back_key()
-		time.sleep(2)
-		expect(device.in_front(), f"Back from '{page}' does not lead to the program")
+		expect(comes_true(device.in_front), f"Back from '{page}' does not lead to the program")
 
 
 # Its last ends, asked at its next start.
