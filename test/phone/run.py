@@ -556,6 +556,29 @@ def picked(device, _):
 		print("note: Qt opens a name with brackets itself here", flush=True)
 
 
+# Turned while it starts: laid out for the way the phone is held once it is up.
+def turned(device, words):
+	wrong = []
+	try:
+		for cycle in range(12):
+			side = cycle % 2
+			device.shell(f"am force-stop {device.package}; settings put system accelerometer_rotation 0;"
+			             f"settings put system user_rotation {1 - side}")
+			time.sleep(1)
+			device.shell(f"am start -n {device.package}/{ACTIVITY}" + (f" -e applicationArguments '{words}'" if words else "") +
+			             f"; sleep {0.2 + 0.15 * cycle:.2f}; settings put system user_rotation {side}")
+			expect(device.state(60), f"nothing of it, start {cycle + 1}")
+			time.sleep(4)
+			wide = (device.width, device.height)[side]
+			state = device.state(15)
+			# What Android's bars take of the longer side is not looked into.
+			if not state or abs(state["wide"] - wide) >= 0.15 * wide:
+				wrong.append(f"{state and state['wide']} for {wide}")
+		expect(not wrong, f"laid out for another screen in {len(wrong)} of 12 starts: {', '.join(wrong)}")
+	finally:
+		device.shell("settings put system user_rotation 0")
+
+
 def top_of_keyboard(device):
 	keys = re.search(r"type=ime frame=\[\d+,(\d+)\]", device.shell("dumpsys window"))
 	if not keys:
@@ -1092,7 +1115,7 @@ for name, case in (
 	CASES["finger/" + name] = (case, "")
 for name, case in (
 	("race", race), ("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh),
-	("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen),
+	("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("end", end), ("turned", turned),
 	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("notices", notices),
 	("reader-return", reader_return), ("old-reader", old_reader),
 ):

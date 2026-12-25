@@ -20,6 +20,7 @@ enum qtkit_mend {
 	qtkit_mend_scroll_lists_by_finger = 0x100,
 	qtkit_mend_commit_by_buttons = 0x200,
 	qtkit_mend_show_focus = 0x400,
+	qtkit_mend_watch_window = 0x800,
 	qtkit_mend_hold_taps_for_menus = 0x1000,
 	qtkit_mend_tab_out_of_tables = 0x2000,
 	qtkit_mend_fill_screen_by_dialogs = 0x4000,

@@ -8,7 +8,7 @@
 class QApplication;
 class QString;
 
-// These two are called once, in main(), after the application is made.
+// These three are called once, in main(), after the application is made.
 
 // "Display size" in Android's settings, for whoever needs everything larger,
 // and a monitor with a scale of its own, are drawn as soon as they change. Qt
@@ -22,6 +22,11 @@ void qtkit_follow_display_size(QApplication &application);
 // surface that a stopped activity never gets, and downloads, sessions and
 // everything else on its thread stand still until it is shown again.
 void qtkit_go_on_behind(QApplication &application);
+
+// The program comes up. Qt on Android can miss the size its window is
+// given while it starts, or the surface made for a window, once, and then waits
+// for the next: it stood black until it was left and opened again.
+void qtkit_watch_window(QApplication &application);
 
 // A file dialog's name filter as it can be given: none on Android. Qt makes
 // MIME types of the patterns, and Android's own picker greys out every file

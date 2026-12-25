@@ -204,6 +204,7 @@ int main(int argc, char **argv)
 	without.setFlag(qtkit_mend_fill_screen_by_dialogs, app.arguments().contains("--dialogs-as-qt"));
 	without.setFlag(qtkit_mend_commit_by_buttons, app.arguments().contains("--focus-as-qt"));
 	without.setFlag(qtkit_mend_hold_taps_for_menus, app.arguments().contains("--taps-as-qt"));
+	without.setFlag(qtkit_mend_watch_window, app.arguments().contains("--window-as-qt"));
 	qtkit_start(app, without);
 	watcher watch;
 

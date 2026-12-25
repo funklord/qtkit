@@ -83,6 +83,14 @@ void scale_changed(JNIEnv *, jclass)
 		QMetaObject::invokeMethod(qApp, read_scale, Qt::QueuedConnection);
 }
 
+// On Android's thread, which goes on.
+void ask(JNIEnv *, jclass, jint number)
+{
+	if (qApp)
+		QMetaObject::invokeMethod(qApp, [number] { QJniObject::callStaticMethod<void>(java_class, "answered", "(I)V", number); },
+		                          Qt::QueuedConnection);
+}
+
 bool java_says(const char *what)
 {
 	QJniEnvironment env;
@@ -108,6 +116,19 @@ void qtkit_follow_display_size(QApplication &application)
 	for (QScreen *screen : QGuiApplication::screens())
 		pin_scale(screen);
 	QObject::connect(&application, &QGuiApplication::screenAdded, &application, pin_scale);
+}
+
+void qtkit_watch_window(QApplication &application)
+{
+	if (!qtkit_once(application, "qtkit_watch_window"))
+		return;
+	const JNINativeMethod methods[] = { { "ask", "(I)V", reinterpret_cast<void *>(ask) } };
+	QJniEnvironment env;
+	if (!env.registerNativeMethods(java_class, methods, int(std::size(methods))) || !java_says("watch_surfaces"))
+		return;
+	// Queued, and so behind the event Qt posted itself as its platform was
+	// made: until that one is handled it takes no size.
+	QMetaObject::invokeMethod(&application, [] { java_says("tell_size"); }, Qt::QueuedConnection);
 }
 
 void qtkit_go_on_behind(QApplication &application)
@@ -151,5 +172,6 @@ QString qtkit_name_filter(const QString &filter)
 
 void qtkit_follow_display_size(QApplication &) {}
 void qtkit_go_on_behind(QApplication &) {}
+void qtkit_watch_window(QApplication &) {}
 
 #endif

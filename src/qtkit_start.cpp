@@ -31,6 +31,8 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		        unsigned(without.toInt()));
 	if (!(without & qtkit_mend_guard_surfaces))
 		qtkit_guard_surfaces(application);
+	if (!(without & qtkit_mend_watch_window))
+		qtkit_watch_window(application);
 	if (!(without & qtkit_mend_menus_in_window))
 		qtkit_menus_in_window(application);
 	if (!(without & qtkit_mend_follow_text_size))

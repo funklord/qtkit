@@ -1014,10 +1014,10 @@ take time"). qtview has the same by hand three times (`duplicates_window`,
 
 ## The activity {#activity}
 
-Status: settled 2026-12-23
-Decides: display-size, stopped-activity
+Status: settled 2026-12-25
+Decides: display-size, stopped-activity, missed-surface
 
-`include/qtkit/qtkit_activity.h`, two calls and a filter for Android, each from two trees:
+`include/qtkit/qtkit_activity.h`, three calls and a filter for Android, the first two from two trees each:
 
 | Part | Taken from | Why, and what the other did |
 |---|---|---|
@@ -1041,6 +1041,26 @@ mend does no harm and not that it mends. The endless wait was seen by hydra and
 beerssh, on Qt 6.12 and an Android 16 emulator, about one time in twelve and
 otherwise than here: the screen turned off, the display resized meanwhile, and
 something repainting all along (their `tool/check-surface-wait.sh`).
+
+**A window that comes up black, and stays so** (`qtkit_watch_window`;
+fuzzypickles `gui/src/window_watch`, its one copy, 2026-12-25: a basic mend of
+Qt's window, and any program here could meet it). Two things Android says of
+the window are missed by Qt 6.12, once each, and it waits for the next time:
+
+- **The size, while the program starts.** Qt takes none from when its platform
+  is made until `exec()` has handled its first event. Turned in that time, 4
+  starts of 12 were laid out for the way the phone was held before (Android 16
+  in hull); fuzzypickles saw windows of no size too. Told again once events are
+  handled; asked in `main()` it is dropped as well.
+- **The surface, made before Qt has noted that it asked.**
+  `QAndroidPlatformWindow::createSurface()` asks Android's thread and sets
+  `m_androidSurfaceCreated` after; `setSurface()` passes over a window without
+  it, and `eglSurface()` waits for good. With Qt's jar changed to come back 40
+  ms late from that call, 9 starts of 10 were black and the tenth stood still
+  at its first dialog; with the mend none of 10, the surface told again 25
+  times. fuzzypickles had it twice in 300 taps with nothing changed. New here:
+  the later windows, menus and dialogs, whose surface is of another kind (a
+  `TextureView`, where the first window's is a `SurfaceView`).
 
 The Java is in Qt's own package, since what it calls is private to it, and
 qtkit.pri brings it as it does Back's. hydra, snurra, netcfgd and
