@@ -136,7 +136,7 @@ class Device:
 				lost = problem
 		raise lost
 
-	def start_once(self, package, words="", how=""):
+	def start_once(self, package, words="", how="", covered=False):
 		self.package = package
 		self.shell(f"am force-stop {package}")
 		time.sleep(0.5)
@@ -145,7 +145,8 @@ class Device:
 		if not self.state(60):
 			raise NotSetUp("it did not start")
 		end = time.time() + 30
-		while not self.in_front():
+		# By a dialog of Android's that it opens at once.
+		while not covered and not self.in_front():
 			self.wait_button()
 			if time.time() > end:
 				raise NotSetUp("something else has the focus: " +
@@ -532,7 +533,7 @@ def read_out(device, _):
 def picked(device, _):
 	folder = "/sdcard/Download"
 	device.shell(f"mkdir -p {folder}; rm -f '{folder}/qtkit_save.txt' '{folder}/qtkit_save (1).txt'; echo first > {folder}/qtkit_save.txt")
-	device.start_once(device.package, "--save qtkit_save.txt")
+	device.start_once(device.package, "--save qtkit_save.txt", covered=True)
 	touch(device, 'text="(?i:Save)"[^>]*enabled="true"')
 	end = time.time() + 30
 	while not (told := [line for line in device.said() if line.startswith("picked ")]):
