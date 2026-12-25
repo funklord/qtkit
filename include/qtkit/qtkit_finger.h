@@ -25,7 +25,8 @@ void qtkit_scroll_by_finger(QAbstractScrollArea *area);
 
 // The same for every list, tree, table and read-only text of the program,
 // as each is first shown, and those to come. A finger held still on a text
-// chooses the word and, moved, more of them. A page of
+// chooses the word and, moved, more of them; a list too short to scroll keeps
+// the row that was chosen as a finger is drawn over it. A page of
 // controls is asked for by name, above.
 void qtkit_scroll_lists_by_finger(QApplication &application);
 

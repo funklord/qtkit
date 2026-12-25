@@ -282,6 +282,31 @@ void test_text_to_read()
 	check(menus == 1, "where a hold is for the menu, it is");
 }
 
+// Rows of a list too short to scroll dragged across, the first of them chosen.
+void test_short_list()
+{
+	QListWidget list;
+	for (int i = 0; i < 4; ++i)
+		list.addItem(QStringLiteral("row %1").arg(i));
+	list.resize(300, 300);
+	list.show();
+	list.setCurrentRow(0);
+	int clicked = 0;
+	QObject::connect(&list, &QListWidget::itemClicked, [&] { ++clicked; });
+	QTest::qWait(50);
+	const auto at = [&](int row) { return list.visualItemRect(list.item(row)).center(); };
+	finger(list.viewport(), at(1), at(3), 8);
+	check(list.currentRow() == 0 && list.selectedItems() == QList{ list.item(0) } && clicked == 0,
+	      "a finger drawn over a short list leaves the row that was chosen");
+	finger(list.viewport(), at(2), at(2), 0);
+	check(list.currentRow() == 2 && clicked == 1, "and a tap chooses");
+	list.setSelectionMode(QAbstractItemView::ExtendedSelection);
+	QTest::mousePress(list.viewport(), Qt::LeftButton, Qt::NoModifier, at(0));
+	QTest::mouseMove(list.viewport(), at(2));
+	QTest::mouseRelease(list.viewport(), Qt::LeftButton, Qt::NoModifier, at(2));
+	check(list.selectedItems().size() == 3, "a mouse drawn over it chooses them all");
+}
+
 void test_combo()
 {
 	QScrollArea area;
@@ -426,6 +451,7 @@ void test_finger()
 	test_let_go();
 	test_lists();
 	test_text_to_read();
+	test_short_list();
 	test_combo();
 	test_hold();
 	test_two_fingers();

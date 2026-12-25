@@ -8,8 +8,10 @@
 #include <QComboBox>
 #include <QContextMenuEvent>
 #include <QElapsedTimer>
+#include <QItemSelectionModel>
 #include <QLoggingCategory>
 #include <QMouseEvent>
+#include <QPersistentModelIndex>
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QScrollArea>
@@ -158,6 +160,7 @@ protected:
 		if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick) {
 			m_let_go = m_one = m_taken = false;
 			m_from = mouse->globalPosition();
+			remember(widget);
 			if (to_read(widget)) {
 				hold_back(widget, mouse);
 				return true;
@@ -176,6 +179,11 @@ protected:
 			m_let_go = true;
 			if (!m_combo)
 				release(widget, mouse);
+			put_back(widget);
+		} else if (!m_let_go && strayed(mouse) && list_at_rest(widget)) {
+			m_let_go = true;
+			release(widget, mouse);
+			put_back(widget);
 		}
 		if (m_combo && m_combo == widget) {
 			if (type == QEvent::MouseButtonRelease) {
@@ -302,6 +310,38 @@ private:
 		m_letting_go = false;
 	}
 
+	// What was chosen in a list before the press, which chooses the row it is
+	// on. Qt puts it back where the list itself is scrolled and nowhere else.
+	void remember(const QWidget *viewport)
+	{
+		const QAbstractItemView *view = qobject_cast<const QAbstractItemView *>(viewport->parent());
+		m_rows = view && view->viewport() == viewport ? view->selectionModel() : nullptr;
+		m_chosen = m_rows ? m_rows->selection() : QItemSelection();
+		m_current = m_rows ? QPersistentModelIndex(m_rows->currentIndex()) : QPersistentModelIndex();
+	}
+	void put_back(QWidget *viewport)
+	{
+		QAbstractItemView *view = qobject_cast<QAbstractItemView *>(viewport->parent());
+		if (!view || !m_rows || view->selectionModel() != m_rows)
+			return;
+		if (QScroller::hasScroller(viewport) && QScroller::scroller(viewport)->state() == QScroller::Dragging)
+			return;
+		const bool scrolls = view->hasAutoScroll();
+		view->setAutoScroll(false);
+		m_rows->select(m_chosen, QItemSelectionModel::ClearAndSelect);
+		m_rows->setCurrentIndex(m_current, QItemSelectionModel::NoUpdate);
+		view->setAutoScroll(scrolls);
+	}
+
+	// Too short to scroll, a list went on with the finger from row to row and
+	// left the last chosen. One whose rows are dragged keeps it.
+	static bool list_at_rest(const QWidget *viewport)
+	{
+		const QAbstractItemView *view = qobject_cast<const QAbstractItemView *>(viewport->parent());
+		return view && view->viewport() == viewport && !view->dragEnabled() &&
+		       QScroller::hasScroller(const_cast<QWidget *>(viewport));
+	}
+
 	// A list in a page that scrolls is two scrollers with one finger: the
 	// page went with it, so to the list the finger stood still. The innermost
 	// that can go that way keeps it. Asked at the finger's mouse events, its
@@ -388,6 +428,9 @@ private:
 	QPointer<QWidget> m_text;
 	QTimer m_hold;
 	reading m_reading = reading::unknown;
+	QPointer<QItemSelectionModel> m_rows;
+	QItemSelection m_chosen;
+	QPersistentModelIndex m_current;
 	bool m_every_list = false;
 	bool m_one = false;
 	bool m_taken = false;
