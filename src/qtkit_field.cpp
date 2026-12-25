@@ -12,6 +12,7 @@
 #include <QCheckBox>
 #include <QCompleter>
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QInputMethod>
 #include <QInputMethodQueryEvent>
 #include <QKeyEvent>
@@ -293,8 +294,11 @@ protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
 		const QEvent::Type type = event->type();
+		if (type == QEvent::KeyPress)
+			m_worked.start();
 		if (type != QEvent::MouseButtonPress && type != QEvent::TouchBegin && type != QEvent::MouseButtonRelease)
 			return false;
+		m_worked.start();
 		// The window has the press before Qt gives the focus by it, and what
 		// is pressed after; and the release before the click it makes. What
 		// takes touches, as a list does, has the focus by the touch already.
@@ -316,7 +320,11 @@ private:
 	// Android shows a keyboard 15 ms after Qt has asked, and one put away in
 	// between came all the same: it stood over a list of people to tick, and the
 	// button below it, tapped, only sent it away. Qt asks once, as the focus goes.
+	// Only where a press or a key of Qt's own sent the focus on. One in a web
+	// page, which is Android's, brings the keyboard up for the page, and Qt's
+	// asking puts away whichever is up.
 	static constexpr int k_put_away_ms = 200;
+	static constexpr int k_by_that_ms = 1000;
 	static bool takes_text() { return QInputMethod::queryFocusObject(Qt::ImEnabled, QVariant()).toBool(); }
 	void focus_went(const QWidget *now)
 	{
@@ -326,7 +334,7 @@ private:
 		const bool was = std::exchange(m_text_had, takes_text());
 		if (m_text_had)
 			m_put_away.stop();
-		else if (was)
+		else if (was && m_worked.isValid() && m_worked.elapsed() < k_by_that_ms)
 			m_put_away.start();
 	}
 
@@ -399,6 +407,7 @@ private:
 	QPointer<QWidget> m_pressed;
 	QPointF m_from;
 	QTimer m_put_away;
+	QElapsedTimer m_worked;
 	bool m_text_had = false;
 	Qt::FocusPolicy m_policy = Qt::NoFocus;
 };

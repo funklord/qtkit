@@ -1146,7 +1146,9 @@ Decides: fields
   and Android shows a keyboard 15 ms after it was asked for one, so that a show
   just before wins. That way is what `make test-phone`, `finger/step`, makes;
   fuzzypickles' own steps were not run here. fuzzypickles had met the same
-  leaving a conversation, and asked again after 150 ms. Not taken: the button
+  leaving a conversation, and asked again after 150 ms. Only within a second of
+  a press or a key that Qt has seen: hydra's web page is Android's own and brings
+  the keyboard up for itself, and Qt's asking puts that away too. Not taken: the button
   standing in for a list with the focus, as there is then no keyboard.
 
 Their text goes by `text()` and `setText()`, `QLineEdit`'s names and not

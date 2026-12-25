@@ -323,7 +323,7 @@ public:
 
 // How often the keyboard is asked to go later than Qt does by itself, the focus
 // gone from a field to a list, or to another field.
-int put_away_later(bool to_a_field)
+int put_away_later(bool to_a_field, bool pressed = true)
 {
 	held_word keyboard;
 	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = &keyboard;
@@ -338,6 +338,10 @@ int put_away_later(bool to_a_field)
 	window.activateWindow();
 	line.setFocus();
 	QTest::qWait(20);
+	if (pressed)
+		QTest::keyClick(&line, Qt::Key_Shift);
+	else
+		QTest::qWait(1100);
 	if (to_a_field)
 		other.setFocus();
 	else
@@ -402,6 +406,7 @@ void test_commit_by_buttons()
 #ifdef HAVE_QT_PRIVATE
 	check(read_by_a_button() == QLatin1String("Hello from ana"), "and what is still being written is read");
 	check(put_away_later(false) == 1 && put_away_later(true) == 0, "the keyboard is asked again over a list, and stays for a field");
+	check(put_away_later(false, false) == 0, "and where nobody pressed anything of Qt's, as in a web page, one up is let be");
 #endif
 	qtkit_set_finger(-1);
 }
