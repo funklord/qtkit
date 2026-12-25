@@ -492,6 +492,19 @@ def frozen(device, _):
 		expect(not hangs, f"taken for a hang, cycle {cycle + 1}: {hangs}")
 
 
+def dialogs(device, _):
+	for words, fills in (("", False), ("--tall --dialogs-as-qt", False), ("--tall", True)):
+		device.start(device.package, words)
+		device.tap_until("dialog", modal=1)
+		x, y, width, height = device.place("dialogbox")
+		whole = width > device.width * 0.95 and height > device.height * 0.8
+		expect(whole == fills, f"with '{words}' the dialog is {width} x {height} of {device.width} x {device.height}")
+		expect(x >= 0 and y >= 0 and x + width <= device.width and y + height <= device.height,
+		       f"with '{words}' it is off the screen: {width} x {height} at {x}, {y}")
+		_, button, _, high = device.place("d_sheet")
+		expect(button + high <= y + height, f"with '{words}' its last button is outside it")
+
+
 # What Android hands its screen readers, read as one of them.
 def read_out(device, _):
 	listening = subprocess.Popen(device.adb_command + ["shell", "timeout 40 uiautomator events"],
@@ -922,9 +935,9 @@ for name, case in (
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret), ("word", word), ("pick", pick),
 	("text", text_to_read), ("short-list", short_list), ("step", step_to_list),
-	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("choice", choice), ("awake", awake), ("picked", picked), ("read-out", read_out), ("reader-return", reader_return), ("old-reader", old_reader),
+	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("choice", choice), ("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("reader-return", reader_return), ("old-reader", old_reader),
 ):
-	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "frozen", "awake", "picked", "read-out", "reader-return", "old-reader") else "finger/" + name] = (case, "")
+	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "frozen", "awake", "picked", "read-out", "dialogs", "reader-return", "old-reader") else "finger/" + name] = (case, "")
 
 
 CASES["key/question"] = (question("--ask"), "key")

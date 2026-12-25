@@ -160,6 +160,7 @@ int main(int argc, char **argv)
 	qtkit_mends without;
 	without.setFlag(qtkit_mend_follow_display_size, app.arguments().contains("--display-as-qt"));
 	without.setFlag(qtkit_mend_go_on_behind, app.arguments().contains("--behind-as-qt"));
+	without.setFlag(qtkit_mend_fill_screen_by_dialogs, app.arguments().contains("--dialogs-as-qt"));
 	without.setFlag(qtkit_mend_commit_by_buttons, app.arguments().contains("--focus-as-qt"));
 	without.setFlag(qtkit_mend_hold_taps_for_menus, app.arguments().contains("--taps-as-qt"));
 	qtkit_start(app, without);
@@ -209,6 +210,13 @@ int main(int argc, char **argv)
 		d.setWindowTitle("A question");
 		QVBoxLayout *l = new QVBoxLayout(&d);
 		l->addWidget(new QLabel("Words of the dialog"));
+		// One laid out for a desktop, taller than most of a phone.
+		if (app.arguments().contains("--tall")) {
+			QFormLayout *form = new QFormLayout;
+			for (int row = 0; row < 12; ++row)
+				form->addRow("Field", new QLineEdit);
+			l->addLayout(form);
+		}
 		QPushButton *a = button("d_qmenu", l);
 		QPushButton *b = button("d_sheet", l);
 		QObject::connect(a, &QPushButton::clicked, [&] {
