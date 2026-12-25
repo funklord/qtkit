@@ -30,6 +30,12 @@
 #include <QTimer>
 #include <QWindow>
 
+#ifdef Q_OS_ANDROID
+#include <QFuture>
+#include <QJniObject>
+#include <QVariant>
+#endif
+
 namespace {
 
 Q_LOGGING_CATEGORY(field_log, "qtkit.field", QtInfoMsg)
@@ -281,7 +287,7 @@ public:
 	explicit word_committer(QApplication *application) : QObject(application)
 	{
 		m_put_away.setInterval(k_put_away_ms);
-		connect(&m_put_away, &QTimer::timeout, this, &word_committer::put_away);
+		connect(&m_put_away, &QTimer::timeout, this, &word_committer::look);
 		connect(application, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) { focus_went(now); });
 	}
 
@@ -321,27 +327,58 @@ private:
 	static constexpr int k_put_away_ms = 200;
 	static constexpr int k_by_that_ms = 1000;
 	static constexpr int k_late_ms = 2000;
-	static constexpr int k_looks_gone = 2;
+	static constexpr int k_looks_gone = 3;
 	static bool takes_text() { return QInputMethod::queryFocusObject(Qt::ImEnabled, QVariant()).toBool(); }
-	// Once whatever Qt thinks, and then for as long as it stays: on a slow phone
-	// Android called it hidden already while it was being shown, and went on to
-	// show it. Not once it has gone, as a page may ask for it after that.
-	void put_away()
+	// For as long as it stays: on a slow phone Android called it hidden already
+	// while it was being shown, and went on to show it. Not once it has gone, as
+	// a page may ask for it after that.
+	void look()
 	{
-		QInputMethod *keyboard = QGuiApplication::inputMethod();
-		const bool up = keyboard->isVisible();
-		m_gone = up ? 0 : m_gone + 1;
-		if (takes_text() || m_gone > k_looks_gone || m_left.elapsed() > k_late_ms) {
+		if (takes_text() || m_gone >= k_looks_gone || m_left.elapsed() > k_late_ms) {
 			m_put_away.stop();
 			return;
 		}
-		if (!up && std::exchange(m_asked, true))
+#ifdef Q_OS_ANDROID
+		// Of Android itself. Refused as above, Qt's hide() waits for the end of
+		// an animation that there is none of, and Qt says that the keyboard is
+		// gone from then on (QtInputDelegate.java, 6.12).
+		if (QNativeInterface::QAndroidApplication::sdkVersion() >= 30) {
+			QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] { return QVariant(hide_if_up()); })
+			    .then(this, [this](const QVariant &up) { looked(up.toBool()); });
 			return;
-		m_asked = true;
-		qCDebug(field_log, "the focus left the text for what takes none %lld ms ago; the keyboard, %s, is asked to go again",
-		        m_left.elapsed(), up ? "still up" : "said to be gone");
-		keyboard->hide();
+		}
+#endif
+		QInputMethod *keyboard = QGuiApplication::inputMethod();
+		const bool up = keyboard->isVisible(), first = !std::exchange(m_asked, true);
+		if (up || first)
+			keyboard->hide();
+		looked(up);
 	}
+	void looked(bool up)
+	{
+		m_gone = up ? 0 : m_gone + 1;
+		if (up)
+			qCDebug(field_log, "the focus left the text for what takes none %lld ms ago; the keyboard was up yet and is asked to go",
+			        m_left.elapsed());
+	}
+#ifdef Q_OS_ANDROID
+	static bool hide_if_up()
+	{
+		const QJniObject host = QJniObject(QNativeInterface::QAndroidApplication::context())
+		                            .callObjectMethod("getWindow", "()Landroid/view/Window;");
+		const QJniObject insets = host.isValid() ? host.callObjectMethod("getDecorView", "()Landroid/view/View;")
+		                                               .callObjectMethod("getRootWindowInsets", "()Landroid/view/WindowInsets;")
+		                                         : QJniObject();
+		if (!insets.isValid())
+			return false;
+		const jint keyboard = QJniObject::callStaticMethod<jint>("android/view/WindowInsets$Type", "ime");
+		if (!insets.callMethod<jboolean>("isVisible", "(I)Z", keyboard))
+			return false;
+		host.callObjectMethod("getInsetsController", "()Landroid/view/WindowInsetsController;")
+		    .callMethod<void>("hide", "(I)V", keyboard);
+		return true;
+	}
+#endif
 	void focus_went(const QWidget *now)
 	{
 		// To another window's, or nobody's for a moment, it says nothing yet.
