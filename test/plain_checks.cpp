@@ -7,6 +7,7 @@
 #include <QHelpEvent>
 #include <QLabel>
 #include <QListWidget>
+#include <QMenu>
 #include <QMessageBox>
 #include <QTabBar>
 #include <QTest>
@@ -27,10 +28,33 @@ QString tip_at(QWidget *widget, const QPoint &at)
 	return QToolTip::isVisible() ? QToolTip::text() : QString();
 }
 
+// What a menu tells of its entries: a tip of its own, one that looks like
+// markup, and none.
+QStringList tips_of_a_menu()
+{
+	QMenu menu;
+	QAction *own = menu.addAction(QStringLiteral("report.pdf")), *marked = menu.addAction(QStringLiteral("other.pdf"));
+	QAction *none = menu.addAction(QStringLiteral("&Quit"));
+	own->setToolTip(QStringLiteral("/home/reports"));
+	marked->setToolTip(name);
+	menu.popup(QPoint(50, 50));
+	QTest::qWait(20);
+	QStringList told;
+	for (QAction *each : { own, marked, none })
+		told << tip_at(&menu, menu.actionGeometry(each).center());
+	return told;
+}
+
 }
 
 void test_plain(QApplication &application)
 {
+	check(qtkit_plain_caption(QStringLiteral("Rock & Roll\tCtrl+Q")) == QLatin1String("Rock && Roll Ctrl+Q"),
+	      "a caption keeps its & and makes no shortcut");
+	check(tips_of_a_menu() == QStringList({ QString(), QString(), QString() }), "Qt's menu keeps its tips to itself");
+	qtkit_show_menu_tips(application);
+	check(tips_of_a_menu().constFirst() == QLatin1String("/home/reports") && tips_of_a_menu().constLast().isEmpty(),
+	      "a menu shows the tip an entry was given, and none for one without");
 	QWidget before;
 	before.setToolTip(name);
 	before.resize(200, 100);
@@ -40,6 +64,9 @@ void test_plain(QApplication &application)
 
 	qtkit_show_words_as_written(application);
 	const QString written = QStringLiteral("&lt;b&gt;ours&lt;/b&gt;.txt");
+	check(tips_of_a_menu().at(1).contains(written) && tips_of_a_menu().constFirst() == QLatin1String("/home/reports") &&
+	          tips_of_a_menu().constLast().isEmpty(),
+	      "and as written, one that looks like markup");
 	QWidget window;
 	QVBoxLayout column(&window);
 	QLabel *guessed = new QLabel(name);

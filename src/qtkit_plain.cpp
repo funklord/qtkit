@@ -5,9 +5,11 @@
 
 #include <QAbstractItemView>
 #include <QApplication>
+#include <QAction>
 #include <QHelpEvent>
 #include <QLabel>
 #include <QLoggingCategory>
+#include <QMenu>
 #include <QMessageBox>
 #include <QTabBar>
 #include <QTextDocument>
@@ -85,6 +87,13 @@ private:
 			const int tab = bar->tabAt(help->pos());
 			tip = tab < 0 ? QString() : bar->tabToolTip(tab);
 			within = tab < 0 ? QRect() : bar->tabRect(tab);
+		} else if (const QMenu *menu = qobject_cast<QMenu *>(widget)) {
+			const QAction *action = menu->toolTipsVisible() ? menu->actionAt(help->pos()) : nullptr;
+			// One without a tip of its own answers with its words.
+			if (!action || action->toolTip() == QAction(action->text()).toolTip())
+				return false;
+			tip = action->toolTip();
+			within = menu->actionGeometry(const_cast<QAction *>(action));
 		}
 		if (tip.isEmpty()) {
 			tip = widget->toolTip();
@@ -101,6 +110,35 @@ private:
 	}
 };
 
+class menu_teller : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::Polish)
+			if (QMenu *menu = qobject_cast<QMenu *>(watched))
+				menu->setToolTipsVisible(true);
+		return false;
+	}
+};
+
+}
+
+void qtkit_show_menu_tips(QApplication &application)
+{
+	if (qtkit_once(application, "qtkit_show_menu_tips"))
+		application.installEventFilter(new menu_teller(&application));
+}
+
+QString qtkit_plain_caption(const QString &text)
+{
+	QString caption = text;
+	for (QChar &each : caption)
+		if (each == QLatin1Char('\t') || each == QLatin1Char('\n') || each == QLatin1Char('\r'))
+			each = QLatin1Char(' ');
+	return caption.replace(QLatin1Char('&'), QLatin1String("&&"));
 }
 
 void qtkit_show_words_as_written(QApplication &application)

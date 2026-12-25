@@ -299,6 +299,15 @@ nothing against it.
 | A message box left alone | new | `about()` is rich and cannot say so; `qtkit_show_message()` is plain |
 | Opt in | new | a program with rich labels that never said so would show their tags |
 
+**A caption** is `qtkit_plain_caption()` (2026-12-25): five programs double the
+"&" of somebody else's words by hand and each has places it forgot, a
+session's title among them, which the machine at the other end may set. It is
+the program's to call: an "&" of its own names a key.
+
+**A menu's tips** are shown (2026-12-25), as Qt does only where a menu was told
+to: fuzznet, netcfgd, snurra and diskcfgd tell some of theirs, and qtview's
+recent files and hydra's notifications have tips nobody could see.
+
 Not taken: a label with nothing to say having no height, which
 `qtkit_wrapping_label` has.
 

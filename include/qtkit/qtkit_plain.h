@@ -34,4 +34,15 @@ void qtkit_set_rich_tip(QWidget *widget, const QString &html);
 // for one put up by hand with QToolTip::showText().
 QString qtkit_plain_tip(const QString &text);
 
+// Somebody else's words as those of a button, a menu's entry or a tab. Qt takes
+// "&" there for the key that chooses it, so "Rock & Roll" is "Rock Roll" with a
+// line under the space; and in a menu a tab for what the entry's shortcut is
+// written after.
+QString qtkit_plain_caption(const QString &text);
+
+// A menu shows the tips its entries were given, which Qt keeps to itself unless
+// each menu is told to: a list of recent files had the folder of each in its
+// tip, and nobody ever saw one. An entry that was given none shows none.
+void qtkit_show_menu_tips(QApplication &application);
+
 #endif
