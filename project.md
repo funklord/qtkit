@@ -412,6 +412,15 @@ Decides: fit-the-room
 
 `include/qtkit/qtkit_fit.h`, each from one copy.
 
+- **A dialog that wants most of a phone's screen has all of it**
+  (2026-12-25; hydra `src/android_dialogs.cpp`, netcfgd `ncfg_mobile_fit` and
+  beerssh `bssh_fit_dialog_to_input`, each its own). Qt opens every window
+  full there but a dialog
+  (`QAndroidPlatformIntegration::defaultWindowState()`), and one made for a
+  desktop had its buttons off the edge. hydra fills with every one, and had to
+  move a small question down from under the status bar; netcfgd leaves a message
+  box; beerssh says so for each. Here by what it asks for: two thirds of the
+  screen is what Qt gives a window by itself on a desktop, and more was cut off.
 - **A stack as large as the page it shows** (fuzzypickles
   `gui/src/shown_page_stack.h`): `QStackedWidget` asks for its largest,
   and a list on a phone was as tall as the conversation behind it. New: the

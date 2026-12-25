@@ -1,14 +1,19 @@
 // qtkit_fit.cpp -- see include/qtkit/qtkit_fit.h.
 
 #include "qtkit/qtkit_fit.h"
+#include "qtkit/qtkit_sheet.h"
+#include "qtkit_once.h"
 
+#include <QApplication>
 #include <QBoxLayout>
 #include <QCalendarWidget>
 #include <QCoreApplication>
+#include <QDialog>
 #include <QFormLayout>
 #include <QGuiApplication>
 #include <QHeaderView>
 #include <QHelpEvent>
+#include <QLoggingCategory>
 #include <QPainter>
 #include <QPointer>
 #include <QPushButton>
@@ -20,6 +25,8 @@
 #include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
+
+Q_LOGGING_CATEGORY(fit_log, "qtkit.fit", QtWarningMsg)
 
 namespace {
 
@@ -153,6 +160,31 @@ void qtkit_keep_on_screen(QWidget *window)
 }
 
 namespace {
+
+class dialog_filler : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		// Said just before the window is, and the state is made with it.
+		if (event->type() != QEvent::Show || event->spontaneous() || !qtkit_in_window())
+			return false;
+		QDialog *dialog = qobject_cast<QDialog *>(watched);
+		if (!dialog || !dialog->isWindow() || dialog->property("qtkit_own_size").toBool() ||
+		    (dialog->windowState() & (Qt::WindowMaximized | Qt::WindowFullScreen)))
+			return false;
+		const QSize room = dialog->screen()->availableGeometry().size() * 2 / 3;
+		const QSize asked = dialog->size().expandedTo(dialog->sizeHint());
+		if (asked.width() > room.width() || asked.height() > room.height()) {
+			qCDebug(fit_log, "a %s of %d x %d is given the whole screen", dialog->metaObject()->className(),
+			        asked.width(), asked.height());
+			dialog->setWindowState(dialog->windowState() | Qt::WindowMaximized);
+		}
+		return false;
+	}
+};
 
 // How high what stands over and under `widget` is, in the box layouts of its
 // window from it outwards, at this width; -1 where `layout` has it not.
@@ -373,4 +405,10 @@ QStringList qtkit_not_compact(QWidget *view, const QSize &size)
 		view->hide();
 	QCoreApplication::processEvents();
 	return found;
+}
+
+void qtkit_fill_screen_by_dialogs(QApplication &application)
+{
+	if (qtkit_once(application, "qtkit_fill_screen_by_dialogs"))
+		application.installEventFilter(new dialog_filler(&application));
 }

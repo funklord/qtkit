@@ -76,6 +76,8 @@ which Qt has it go round in for ever.
 **A help button** makes the next press say what a control does, for a
 finger that has no tooltips.
 
+**A dialog that asks for most of a phone's screen** is given all of it.
+
 **Menus, drop-down lists and messages inside the window**, on Android
 alone: Qt there ends a program that opens one as a window of its own while
 a screen reader is running, which is for the people who need it read out.

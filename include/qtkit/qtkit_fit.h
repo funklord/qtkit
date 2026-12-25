@@ -12,6 +12,7 @@
 #include <QTabWidget>
 #include <QWidget>
 
+class QApplication;
 class QFormLayout;
 class QPoint;
 class QToolButton;
@@ -51,6 +52,14 @@ private:
 void qtkit_place_window(QWidget *window, const QPoint &at);
 // The same for one that has grown where it stands, on the screen it is on.
 void qtkit_keep_on_screen(QWidget *window);
+
+// On a phone, where qtkit_in_window() is on, a dialog that asks for more than
+// two thirds of the screen, across or down, is given all of it. Qt leaves each
+// at its own size there, and one laid out for a desktop had its buttons off
+// the edge. A question of a line or two stays as small as it is, and on a
+// tablet most do. Every dialog there will be; one shown full already, and one
+// with the property `qtkit_own_size`, is let be.
+void qtkit_fill_screen_by_dialogs(QApplication &application);
 
 // A form that scrolls where the screen is too small for it, and nowhere else.
 // QScrollArea asks for 36 letters by 24 at the most, whatever is in it, so a

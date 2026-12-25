@@ -5,6 +5,7 @@
 #include "qtkit/qtkit_activity.h"
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_fit.h"
 #include "qtkit/qtkit_focus.h"
 #include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_plain.h"
@@ -54,4 +55,6 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		qtkit_hold_taps_for_menus(application);
 	if (!(without & qtkit_mend_tab_out_of_tables))
 		qtkit_tab_out_of_tables(application);
+	if (!(without & qtkit_mend_fill_screen_by_dialogs))
+		qtkit_fill_screen_by_dialogs(application);
 }

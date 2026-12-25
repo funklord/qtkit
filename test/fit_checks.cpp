@@ -3,6 +3,7 @@
 #include "check.h"
 #include "qtkit/qtkit_fit.h"
 #include "qtkit/qtkit_font.h"
+#include "qtkit/qtkit_sheet.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -286,10 +287,36 @@ void test_crowding()
 	check(!view.isVisible(), "the view left as it was");
 }
 
+void test_dialogs()
+{
+	const QSize screen = QGuiApplication::primaryScreen()->availableGeometry().size();
+	const auto fills = [](const QSize &page, const char *property = nullptr) {
+		QDialog dialog;
+		if (property)
+			dialog.setProperty(property, true);
+		QVBoxLayout column(&dialog);
+		QWidget form;
+		form.setMinimumSize(page);
+		column.addWidget(&form);
+		dialog.show();
+		QTest::qWait(10);
+		return dialog.isMaximized();
+	};
+	const QSize wide(screen.width() * 3 / 4, 100), high(100, screen.height() * 3 / 4), small(200, 100);
+	check(!fills(wide) && !fills(high), "Qt leaves a dialog its own size");
+	qtkit_fill_screen_by_dialogs(*qApp);
+	check(!fills(wide) && !fills(high), "and so do we with windows to put them in");
+	qtkit_set_in_window(true);
+	check(fills(wide) && fills(high), "on a phone one that asks for most of the screen gets it all");
+	check(!fills(small) && !fills(wide, "qtkit_own_size"), "but not a small one, nor one that keeps its size");
+	qtkit_set_in_window(false);
+}
+
 }
 
 void test_fit()
 {
+	test_dialogs();
 	test_fold();
 	test_crowding();
 	test_stack();
