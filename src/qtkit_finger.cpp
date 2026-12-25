@@ -30,6 +30,8 @@ Q_LOGGING_CATEGORY(finger_log, "qtkit.finger", QtInfoMsg)
 constexpr quint64 k_hold_ms = 500;
 // How far a finger held still may stray: a thumb is never quite still.
 constexpr int k_hold_slop = 12;
+// On a widget whose hold asks for its menu, and is for no selecting then.
+constexpr const char *k_holds = "qtkit_menu_on_hold";
 // How long before the lift a movement still has to do with it.
 constexpr quint64 k_lately_ms = 100;
 
@@ -88,6 +90,21 @@ public:
 	}
 	QPointF lately() const { return m_lately; }
 
+private:
+	explicit finger_filter(QObject *parent) : QObject(parent)
+	{
+		m_hold.setSingleShot(true);
+		m_hold.setInterval(int(k_hold_ms));
+		// A busy program has the lift waiting behind this: asked once more
+		// when what waits has been heard.
+		connect(&m_hold, &QTimer::timeout, this, [this] {
+			QTimer::singleShot(0, this, [this] {
+				if (m_text && m_reading == reading::unknown && !m_hold.isActive())
+					select_word();
+			});
+		});
+	}
+
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
@@ -126,7 +143,9 @@ protected:
 		if (m_taken && type == QEvent::MouseButtonRelease) {
 			m_taken = false;
 			m_combo = nullptr;
-			if (!m_let_go)
+			const bool pressed = !m_text || m_reading == reading::choosing;
+			forget_text();
+			if (!m_let_go && pressed)
 				release(widget, mouse);
 			return true;
 		}
@@ -139,6 +158,10 @@ protected:
 		if (type == QEvent::MouseButtonPress || type == QEvent::MouseButtonDblClick) {
 			m_let_go = m_one = m_taken = false;
 			m_from = mouse->globalPosition();
+			if (to_read(widget)) {
+				hold_back(widget, mouse);
+				return true;
+			}
 			// A combo box opens as the finger lifts, not as it lands: the
 			// release went to the list just opened and closed it, and a page
 			// dragged by its combo box opened it.
@@ -147,6 +170,8 @@ protected:
 		}
 		if (!m_one)
 			one_scrolls(mouse->globalPosition() - m_from);
+		if (m_text && m_text == widget)
+			return read(widget, mouse);
 		if (!m_let_go && pressable(widget) && scrolling(widget)) {
 			m_let_go = true;
 			if (!m_combo)
@@ -166,7 +191,8 @@ protected:
 	}
 
 private:
-	using QObject::QObject;
+	// What a finger put down on a text to read turned out to be.
+	enum class reading { unknown, passing, choosing };
 
 	struct place {
 		quint64 at;
@@ -190,6 +216,89 @@ private:
 	{
 		m_letting_go = true;
 		let_go(widget, mouse->modifiers());
+		m_letting_go = false;
+	}
+
+	bool strayed(const QMouseEvent *mouse) const
+	{
+		return (mouse->globalPosition() - m_from).manhattanLength() > k_hold_slop;
+	}
+
+	static bool to_read(const QWidget *viewport)
+	{
+		const QObject *area = viewport->parent();
+		const QPlainTextEdit *plain = qobject_cast<const QPlainTextEdit *>(area);
+		const QTextEdit *rich = qobject_cast<const QTextEdit *>(area);
+		return ((plain && plain->isReadOnly() && plain->viewport() == viewport) ||
+		        (rich && rich->isReadOnly() && rich->viewport() == viewport)) &&
+		       QScroller::hasScroller(const_cast<QWidget *>(viewport));
+	}
+
+	// A text takes every press for the beginning of a choice, and went on
+	// choosing under the finger that dragged it. So it has none until the
+	// finger lifts where it was, a tap, or has been still for the time of a
+	// hold, which chooses the word and then more of them.
+	void hold_back(QWidget *text, const QMouseEvent *press)
+	{
+		m_text = text;
+		m_reading = reading::unknown;
+		m_press = { press->type(), press->position(), press->globalPosition(), press->timestamp(), press->source() };
+		m_hold.start();
+	}
+	void forget_text()
+	{
+		m_hold.stop();
+		m_text = nullptr;
+	}
+
+	bool read(QWidget *text, const QMouseEvent *mouse)
+	{
+		const bool lifted = mouse->type() == QEvent::MouseButtonRelease;
+		if (m_reading == reading::choosing) {
+			// Not where the finger is, or a link chosen is opened too.
+			if (lifted) {
+				forget_text();
+				release(text, mouse);
+			}
+			return lifted;
+		}
+		if (m_reading == reading::unknown && (strayed(mouse) || scrolling(text))) {
+			m_reading = reading::passing;
+			m_hold.stop();
+		}
+		if (!lifted)
+			return true;
+		const bool tapped = m_reading == reading::unknown;
+		forget_text();
+		if (tapped) {
+			const QPointer<QWidget> still(text);
+			send(text, m_press.type, Qt::LeftButton, m_press.at);
+			if (still)
+				send(text, QEvent::MouseButtonRelease, Qt::NoButton, mouse->timestamp());
+		}
+		return true;
+	}
+
+	void select_word()
+	{
+		if (m_text->property(k_holds).toBool())
+			return;
+		for (QWidget *at = m_text; at; at = at->isWindow() ? nullptr : at->parentWidget())
+			if (QScroller::hasScroller(at))
+				QScroller::scroller(at)->stop();
+		m_reading = reading::choosing;
+		qCDebug(finger_log, "a finger held on a text: it chooses, and scrolls no more");
+		send(m_text, QEvent::MouseButtonDblClick, Qt::LeftButton, m_press.at);
+	}
+
+	// As the finger's own, by its times: a menu asked by a hold goes by them.
+	void send(QWidget *text, QEvent::Type type, Qt::MouseButtons buttons, quint64 at)
+	{
+		QMouseEvent made(type, m_press.position, m_press.on_screen, m_press.on_screen, Qt::LeftButton, buttons,
+		                 Qt::NoModifier, m_press.source);
+		made.setTimestamp(at);
+		m_letting_go = true;
+		QApplication::sendEvent(text, &made);
 		m_letting_go = false;
 	}
 
@@ -257,11 +366,11 @@ private:
 			return;
 		const QPlainTextEdit *plain = qobject_cast<QPlainTextEdit *>(area);
 		const QTextEdit *rich = qobject_cast<QTextEdit *>(area);
-		const bool to_read = (plain && plain->isReadOnly()) || (rich && rich->isReadOnly());
+		const bool text = (plain && plain->isReadOnly()) || (rich && rich->isReadOnly());
 		const bool list = qobject_cast<QAbstractItemView *>(area);
 		// A combo box's own list opens on a press and shuts on its release,
 		// and with a scroller between it opened to nothing.
-		if ((list || to_read) && !area->window()->inherits("QComboBoxPrivateContainer"))
+		if ((list || text) && !area->window()->inherits("QComboBoxPrivateContainer"))
 			qtkit_scroll_by_finger(area);
 	}
 
@@ -269,6 +378,16 @@ private:
 	QPointF m_lately;
 	QPointF m_from;
 	QPointer<QComboBox> m_combo;
+	struct {
+		QEvent::Type type = QEvent::None;
+		QPointF position;
+		QPointF on_screen;
+		quint64 at = 0;
+		Qt::MouseEventSource source = Qt::MouseEventNotSynthesized;
+	} m_press;
+	QPointer<QWidget> m_text;
+	QTimer m_hold;
+	reading m_reading = reading::unknown;
 	bool m_every_list = false;
 	bool m_one = false;
 	bool m_taken = false;
@@ -497,8 +616,10 @@ void qtkit_scroll_lists_by_finger(QApplication &)
 
 void qtkit_menu_on_hold(QWidget *widget)
 {
-	if (widget)
-		widget->installEventFilter(new hold_filter(widget));
+	if (!widget)
+		return;
+	widget->setProperty(k_holds, true);
+	widget->installEventFilter(new hold_filter(widget));
 }
 
 void qtkit_own_finger(QWidget *widget, bool on)

@@ -595,6 +595,30 @@ def pick(device, words):
 	expect(device.state()["popup"] == 1, f"no list opened: {device.said()}")
 
 
+# The page of a text and a short list, in place of the usual one.
+def text_to_read(device, _):
+	device.start(device.package, "--to-read")
+	x, y, width, height = device.place("reader")
+	def chosen():
+		return [line for line in device.said() if line.startswith("text chosen ") and line != "text chosen 0"]
+	# On the link, which is the first line.
+	device.drag(x + width // 3, y + 60, x + width // 3, y + 60, 80)
+	time.sleep(1)
+	said_once(device, "link there")
+	device.forget()
+	device.drag(x + width // 3, y + height // 2, x + width // 3, y + height // 2, 900)
+	time.sleep(1)
+	expect(chosen(), "held still, no word was chosen")
+	expect(not any(line.startswith("text at") for line in device.said()), "held still, it was scrolled")
+	device.start(device.package, "--to-read")
+	for ms in (300, 1500):
+		device.forget()
+		device.drag(x + width // 2, y + height * 3 // 4, x + width // 2, y + height // 4, ms)
+		time.sleep(1.5)
+		expect(any(line.startswith("text at") for line in device.said()), f"it did not go with a drag of {ms} ms")
+		expect(not chosen(), f"words were chosen by a drag of {ms} ms")
+
+
 # Qt does this itself since 6.12: the status bar and the gesture bar are
 # Android's to draw, over a window that is the whole screen.
 def bar_edges(device):
@@ -866,6 +890,7 @@ for name, case in (
 	("race", race), ("tap", tap_button), ("drag-page", drag_page), ("drag-list", drag_list),
 	("tap-row", tap_row), ("hold-row", hold_row), ("sheet-combo", quick_combo("sheetcombo", sheet=1)),
 	("combo", quick_combo("plaincombo", popup=1)), ("drag-combo", drag_combo), ("edge", edge), ("caret", caret), ("word", word), ("pick", pick),
+	("text", text_to_read),
 	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("choice", choice), ("awake", awake), ("picked", picked), ("read-out", read_out), ("reader-return", reader_return), ("old-reader", old_reader),
 ):
 	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "frozen", "awake", "picked", "read-out", "reader-return", "old-reader") else "finger/" + name] = (case, "")

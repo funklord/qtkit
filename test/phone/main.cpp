@@ -75,6 +75,34 @@ struct early_tap : QObject {
 	bool tapped = false;
 };
 
+// Instead of the page, by a word: a text to read, and a list too short to scroll.
+static QWidget *to_read()
+{
+	QWidget *page = new QWidget;
+	QVBoxLayout *column = new QVBoxLayout(page);
+	QTextBrowser *text = new QTextBrowser;
+	text->setObjectName("reader");
+	text->setOpenLinks(false);
+	QString words = "<p><a href='there'>abcdefghijklmnopqrstuvwxyz abcdefghijklmnopqrstuvwxyz</a></p>";
+	for (int i = 0; i < 200; ++i)
+		words += QString("<p>Permission is granted to whoever reads line %1, which is as long as this</p>").arg(i);
+	text->setHtml(words);
+	QObject::connect(text, &QTextBrowser::anchorClicked, [](const QUrl &to) { SAY("link %s", qPrintable(to.toString())); });
+	QObject::connect(text, &QTextBrowser::selectionChanged,
+	                 [text] { SAY("text chosen %d", int(text->textCursor().selectedText().size())); });
+	QObject::connect(text->verticalScrollBar(), &QScrollBar::valueChanged, [](int v) { SAY("text at %d", v); });
+	column->addWidget(text, 1);
+	QListWidget *few = new QListWidget;
+	few->setObjectName("few");
+	for (int i = 0; i < 4; ++i)
+		few->addItem(QString("one of few %1").arg(i));
+	few->setFixedHeight(220);
+	QObject::connect(few, &QListWidget::itemClicked, [](QListWidgetItem *i) { SAY("few clicked %s", qPrintable(i->text())); });
+	QObject::connect(few, &QListWidget::itemSelectionChanged, [few] { SAY("few chosen %d", int(few->selectedItems().size())); });
+	column->addWidget(few);
+	return page;
+}
+
 int main(int argc, char **argv)
 {
 	// The scroller's own account of a drag is long, and is asked for.
@@ -224,7 +252,7 @@ int main(int argc, char **argv)
 	                 [] { SAY("keyboard %d", int(QGuiApplication::inputMethod()->isVisible())); });
 	QObject::connect(&app, &QGuiApplication::applicationStateChanged, [](Qt::ApplicationState s) { SAY("state %d", int(s)); });
 
-	window.setCentralWidget(middle);
+	window.setCentralWidget(app.arguments().contains("--to-read") ? to_read() : middle);
 	qtkit_back_key back(app, [&] {
 		if (!depth)
 			return false;
@@ -268,7 +296,8 @@ int main(int argc, char **argv)
 		last = now;
 		for (QWidget *w : all) {
 			static const QStringList told = { "qmenu", "sheet", "dialog", "deeper", "left", "right", "p1", "p2", "p3",
-				                          "sheetcombo", "plaincombo", "choice", "list", "field", "read", "pick", "qtkit_sheet_list" };
+				                          "sheetcombo", "plaincombo", "choice", "list", "field", "read", "pick", "qtkit_sheet_list",
+				                          "reader", "few" };
 			if (told.contains(w->objectName()))
 				where(w);
 		}

@@ -24,8 +24,9 @@ class QWidget;
 void qtkit_scroll_by_finger(QAbstractScrollArea *area);
 
 // The same for every list, tree, table and read-only text of the program,
-// as each is first shown, and those to come. A page of controls is asked
-// for by name, above.
+// as each is first shown, and those to come. A finger held still on a text
+// chooses the word and, moved, more of them. A page of
+// controls is asked for by name, above.
 void qtkit_scroll_lists_by_finger(QApplication &application);
 
 // A finger held still on `widget` for half a second and lifted asks for its

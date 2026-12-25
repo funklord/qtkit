@@ -16,6 +16,7 @@
 #include <QScrollBar>
 #include <QScroller>
 #include <QTest>
+#include <QTextBrowser>
 #include <QVBoxLayout>
 
 namespace {
@@ -228,6 +229,59 @@ void test_lists()
 	check(outer.verticalScrollBar()->value() > 30, "the list at its end, the page goes");
 }
 
+void test_text_to_read()
+{
+	QTextBrowser text;
+	text.setOpenLinks(false);
+	QString words = QStringLiteral("<p><a href='there'>abcdefghijklmnopqrstuvwxyz</a></p>");
+	for (int i = 0; i < 200; ++i)
+		words += QStringLiteral("<p>licence words of line %1</p>").arg(i);
+	text.setHtml(words);
+	text.resize(300, 400);
+	text.show();
+	text.activateWindow();
+	int opened = 0, touched = 0;
+	QObject::connect(&text, &QTextBrowser::anchorClicked, [&] { ++opened; });
+	QObject::connect(&text, &QTextBrowser::selectionChanged, [&] { ++touched; });
+	QTest::qWait(50);
+	QWidget *view = text.viewport();
+	const auto chosen = [&] { return text.textCursor().selectedText(); };
+	const QPoint link(60, text.cursorRect().center().y());
+
+	finger(view, link, link, 0);
+	check(opened == 1, "a link in a text is opened by a tap");
+	finger(view, link, link, 0, 900);
+	check(opened == 1 && chosen() == QLatin1String("abcdefghijklmnopqrstuvwxyz"), "held, its word is chosen and it is not");
+	touched = 0;
+	finger(view, QPoint(100, 330), QPoint(100, 130), 20);
+	at_rest(&text);
+	check(text.verticalScrollBar()->value() > 100 && touched == 0, "dragged, the text goes along and nothing is chosen");
+
+	const int before = text.verticalScrollBar()->value();
+	QTest::qWait(QApplication::doubleClickInterval() + 100);
+	QTest::touchEvent(view, screen()).press(1, QPoint(60, 100), view);
+	QTest::qWait(900);
+	for (int i = 1; i <= 10; ++i) {
+		QTest::touchEvent(view, screen()).move(1, QPoint(60, 100 + i * 10), view);
+		QTest::qWait(20);
+	}
+	QTest::touchEvent(view, screen()).release(1, QPoint(60, 200), view);
+	QTest::qWait(50);
+	check(chosen().size() > 30 && text.verticalScrollBar()->value() == before, "held and then moved it chooses more, and stays");
+	QTest::mousePress(view, Qt::LeftButton, Qt::NoModifier, QPoint(20, 60));
+	QTest::mouseMove(view, QPoint(120, 120));
+	QTest::mouseRelease(view, Qt::LeftButton, Qt::NoModifier, QPoint(120, 120));
+	check(chosen().size() > 5 && text.verticalScrollBar()->value() == before, "a mouse chooses as it is dragged");
+
+	int menus = 0;
+	view->setContextMenuPolicy(Qt::DefaultContextMenu);
+	text.setContextMenuPolicy(Qt::CustomContextMenu);
+	QObject::connect(&text, &QWidget::customContextMenuRequested, [&] { ++menus; });
+	qtkit_menu_on_hold(view);
+	finger(view, QPoint(60, 100), QPoint(60, 100), 0, 900);
+	check(menus == 1, "where a hold is for the menu, it is");
+}
+
 void test_combo()
 {
 	QScrollArea area;
@@ -371,6 +425,7 @@ void test_finger()
 	test_scrolling();
 	test_let_go();
 	test_lists();
+	test_text_to_read();
 	test_combo();
 	test_hold();
 	test_two_fingers();
