@@ -63,9 +63,19 @@ public:
 	void withdraw(const QString &key) override;
 	void withdraw_all() override;
 	int live() const override { return int(m_ids.size()); }
-	// A desktop asks nobody: allowed where there is a bus, and else none.
+	// A desktop asks nobody: allowed where something shows them or can be
+	// started to, and else none. Asked of the bus at each call, as at a login
+	// the program may be there before the server is.
 	permission may() const override;
 	void ask_permission() override;
+
+	enum class server {
+		none,    // `why` says what is missing, for a log
+		starts,  // not running, and the bus starts it at the first call
+		running,
+	};
+	// Asks the bus and never the server itself, which may be slow.
+	server served(QString *why = nullptr) const;
 
 	// Whether a bus was there to ask. Decided once, at construction.
 	bool on_bus() const { return m_bus; }

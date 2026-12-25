@@ -32,6 +32,7 @@
 #include "qtkit/qtkit_theme.h"
 
 #include <QApplication>
+#include <QDBusArgument>
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
@@ -395,7 +396,7 @@ struct private_bus {
 		               "<listen>unix:dir=%1</listen><auth>EXTERNAL</auth>"
 		               "<policy context=\"default\"><allow send_destination=\"*\"/>"
 		               "<allow receive_sender=\"*\"/>"
-		               "<allow own=\"*\"/></policy></busconfig>\n")
+		               "<allow own=\"*\"/></policy><servicedir>%1</servicedir></busconfig>\n")
 		               .arg(dir.path())
 		               .toUtf8());
 		file.close();
@@ -686,6 +687,8 @@ void test_notifier_on_a_bus()
 		first.actions = QStringList{ QStringLiteral("default"), QStringLiteral("Open") };
 		first.category = QStringLiteral("im.received");
 		first.urgency = 2;
+		first.picture = QImage(3, 2, QImage::Format_RGB32);
+		first.picture.fill(QColor(200, 30, 10));
 		notifier.show(QStringLiteral("anna"), first);
 		check(wait_until([&] { return notifier.live() == 1; }), "notifier: one is up");
 		check(notifier.capabilities_known() &&
@@ -693,9 +696,25 @@ void test_notifier_on_a_bus()
 		      "notifier: the capabilities are asked before the first Notify");
 		const fake_server::call *call = fake.last("Notify");
 		const QVariantList a = call ? call->arguments : QVariantList();
+		check(notifier.served() == qtkit_desktop_notifier::server::running &&
+		          notifier.may() == qtkit_notifier::permission::allowed,
+		      "notifier: a server that runs is known to");
 		check(a.size() == 8, "notifier: Notify has its eight arguments");
 		if (a.size() == 8) {
 			const QVariantMap hints = qdbus_cast<QVariantMap>(a.at(6));
+			const QDBusArgument sent = hints.value(QStringLiteral("image-data")).value<QDBusArgument>();
+			check(sent.currentSignature() == QLatin1String("(iiibiiay)"), "notifier: a picture goes as the struct it is");
+			if (sent.currentSignature() == QLatin1String("(iiibiiay)")) {
+				int wide = 0, high = 0, row = 0, bits = 0, samples = 0;
+				bool alpha = false;
+				QByteArray pixels;
+				sent.beginStructure();
+				sent >> wide >> high >> row >> alpha >> bits >> samples >> pixels;
+				sent.endStructure();
+				check(wide == 3 && high == 2 && row == 12 && alpha && bits == 8 && samples == 4 && pixels.size() == 24 &&
+				          pixels.startsWith(QByteArray::fromHex("c81e0aff")),
+				      "notifier: with its pixels, red first");
+			}
 			check(a.at(0).toString() == QLatin1String("Test") && a.at(1).toUInt() == 0 &&
 			          a.at(2).toString() == QLatin1String("se.vibes.test") &&
 			          a.at(3).toString() == QLatin1String("Anna"),
@@ -784,6 +803,22 @@ void test_notifier_on_a_bus()
 		server_side.unregisterService(service);
 		qtkit_desktop_notifier notifier(QStringLiteral("Test"), QString(), bus.address);
 		QString why;
+		check(notifier.served(&why) == qtkit_desktop_notifier::server::none && !why.isEmpty() &&
+		          notifier.may() == qtkit_notifier::permission::none,
+		      "notifier: a bus alone shows nobody anything, and it says what is missing");
+		write(bus.dir.filePath(QStringLiteral("notify.service")),
+		      "[D-BUS Service]\nName=org.freedesktop.Notifications\nExec=/bin/true\n");
+		server_side.call(QDBusMessage::createMethodCall(
+		    QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+		    QStringLiteral("org.freedesktop.DBus"), QStringLiteral("ReloadConfig")));
+		check(notifier.served(&why) == qtkit_desktop_notifier::server::starts && why.isEmpty() &&
+		          notifier.may() == qtkit_notifier::permission::allowed,
+		      "notifier: one the bus can start is one there is");
+		QFile::remove(bus.dir.filePath(QStringLiteral("notify.service")));
+		server_side.call(QDBusMessage::createMethodCall(
+		    QStringLiteral("org.freedesktop.DBus"), QStringLiteral("/org/freedesktop/DBus"),
+		    QStringLiteral("org.freedesktop.DBus"), QStringLiteral("ReloadConfig")));
+		why.clear();
 		QObject::connect(&notifier, &qtkit_desktop_notifier::refused,
 		                 [&](const QString &, const QString &said) { why = said; });
 		QElapsedTimer clock;
@@ -814,6 +849,12 @@ int main(int argc, char **argv)
 	if (application.arguments().contains(QLatin1String("--start"))) {
 		test_start(application);
 		std::printf("%d check(s) of one call, %d failure(s)\n", checks_made(), checks_failed());
+		return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
+	}
+	// By itself, while it is worked on: it waits for true time throughout.
+	if (application.arguments().contains(QLatin1String("--finger"))) {
+		test_finger();
+		std::printf("%d check(s) of fingers, %d failure(s)\n", checks_made(), checks_failed());
 		return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
 	}
 	test_scheme_of();
@@ -848,9 +889,3 @@ int main(int argc, char **argv)
 	std::printf("%d check(s), %d failure(s)\n", checks_made(), checks_failed());
 	return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
 }
-	// By itself, while it is worked on: it waits for true time throughout.
-	if (application.arguments().contains(QLatin1String("--finger"))) {
-		test_finger();
-		std::printf("%d check(s) of fingers, %d failure(s)\n", checks_made(), checks_failed());
-		return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
-	}

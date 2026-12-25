@@ -1401,6 +1401,8 @@ alerts.
 | The body escaped only for a server with `body-markup` | raidcfgd | hydra and fuzzypickles always escaped, so a plain-text server showed `&lt;` |
 | Urgency as a byte | raidcfgd | an int goes as `i`, which some servers read as none |
 | A bus of the caller's choosing; the suite's private dbus-daemon and fake server | raidcfgd | the other two could not test a call at all |
+| `served()`: whether a server runs, can be started, or neither and why; `may()` goes by it | diskcfgd, 2026-12-25 | it closes its window only where an alert will be seen, and a bus with no server had answered `allowed`. diskcfgd asked once; here at each call, as a program begun at the login may be there first |
+| A picture, a `QImage`, as `image-data` | diskcfgd, 2026-12-25 | its badge for how bad it is. No larger than 256 px: a server draws an icon, and a photograph is megabytes on the bus |
 | A show for a key whose last call is unanswered waits for that answer | new | all three sent at once, replacing nothing, so two quick shows stacked |
 
 Actions are sent whatever the server says: the specification lets a

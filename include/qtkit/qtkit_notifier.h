@@ -7,6 +7,7 @@
 #ifndef QTKIT_NOTIFIER_H
 #define QTKIT_NOTIFIER_H
 
+#include <QImage>
 #include <QObject>
 #include <QString>
 #include <QStringList>
@@ -23,6 +24,9 @@ struct qtkit_notification {
 	QString category;
 	// 0 low, 1 normal, 2 critical; -1 sends none, leaving the server's.
 	int urgency = -1;
+	// Beside the words, where the desktop's server shows one. Android has the
+	// program's icon there and is given none.
+	QImage picture;
 	// Milliseconds on screen; -1 is the server's policy, 0 until dismissed.
 	int expire_ms = -1;
 };

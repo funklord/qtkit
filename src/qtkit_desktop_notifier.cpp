@@ -5,10 +5,13 @@
 #ifdef QTKIT_HAVE_DBUS
 #include "qtkit_portal_listener.h"
 
+#include <QDBusArgument>
 #include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
+#include <QDBusReply>
 #include <QVariant>
 #include <QVariantMap>
 #endif
@@ -32,6 +35,25 @@ QDBusMessage method(const char *member)
 	                                      QString::fromLatin1(k_path),
 	                                      QString::fromLatin1(k_interface),
 	                                      QString::fromLatin1(member));
+}
+
+// The specification's (iiibiiay): width, height, bytes to a row, whether it has
+// alpha, bits to a sample, samples to a pixel, and the pixels. Streamed, so that
+// it goes as a struct with no type to be registered.
+QDBusArgument as_image_data(const QImage &picture)
+{
+	// A server draws it at an icon's size, and a photograph is megabytes on the bus.
+	constexpr int most = 256;
+	const QImage small = picture.width() > most || picture.height() > most
+	                         ? picture.scaled(most, most, Qt::KeepAspectRatio, Qt::SmoothTransformation)
+	                         : picture;
+	const QImage plain = small.convertToFormat(QImage::Format_RGBA8888);
+	QDBusArgument made;
+	made.beginStructure();
+	made << plain.width() << plain.height() << int(plain.bytesPerLine()) << true << 8 << 4
+	     << QByteArray(reinterpret_cast<const char *>(plain.constBits()), plain.sizeInBytes());
+	made.endStructure();
+	return made;
 }
 #endif
 
@@ -153,6 +175,8 @@ void qtkit_desktop_notifier::send(const QString &key, const qtkit_notification &
 	if (notification.urgency >= 0)
 		hints.insert(QStringLiteral("urgency"),
 		             QVariant::fromValue<uchar>(uchar(qMin(notification.urgency, 2))));
+	if (!notification.picture.isNull())
+		hints.insert(QStringLiteral("image-data"), QVariant::fromValue(as_image_data(notification.picture)));
 	const bool markup = m_capabilities.contains(QStringLiteral("body-markup"));
 
 	QDBusMessage call = method("Notify");
@@ -227,12 +251,41 @@ void qtkit_desktop_notifier::withdraw_all()
 
 qtkit_notifier::permission qtkit_desktop_notifier::may() const
 {
-	return m_bus ? permission::allowed : permission::none;
+	return served() == server::none ? permission::none : permission::allowed;
+}
+
+qtkit_desktop_notifier::server qtkit_desktop_notifier::served(QString *why) const
+{
+	QString missing;
+	server found = server::none;
+#ifdef QTKIT_HAVE_DBUS
+	const QDBusConnection bus(m_connection);
+	QDBusConnectionInterface *asked = m_bus ? bus.interface() : nullptr;
+	const QString name = QString::fromLatin1(k_service);
+	if (!asked) {
+		missing = !m_own_connection && !qtkit_session_bus_present()
+		              ? QStringLiteral("no session bus: DBUS_SESSION_BUS_ADDRESS is not set")
+		              : QStringLiteral("no session bus: it could not be reached");
+	} else if (asked->isServiceRegistered(name)) {
+		found = server::running;
+	} else if (const QDBusReply<QStringList> can = asked->activatableServiceNames();
+	           can.isValid() && can.value().contains(name)) {
+		found = server::starts;
+	} else {
+		missing = QStringLiteral("nothing has the name %1 on the session bus, and nothing can be started for it").arg(name);
+	}
+#else
+	missing = QStringLiteral("built without QtDBus");
+#endif
+	if (why)
+		*why = missing;
+	return found;
 }
 
 void qtkit_desktop_notifier::ask_permission()
 {
-	QMetaObject::invokeMethod(this, [this] { Q_EMIT permission_answered(m_bus); }, Qt::QueuedConnection);
+	QMetaObject::invokeMethod(this, [this] { Q_EMIT permission_answered(may() == permission::allowed); },
+	                          Qt::QueuedConnection);
 }
 
 // Both signals are broadcast to every listener on the bus, with ids that

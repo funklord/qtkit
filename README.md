@@ -163,7 +163,8 @@ and on a wide window lays out exactly as the plain row would.
 an alarm, new messages -- and replaces it rather than stacking another
 when the same thing happens again. It never waits on the notification
 server, so a server that has hung cannot freeze the window, and asks
-nothing where no session bus is named.
+nothing where no session bus is named. It says whether anything is there to
+show one, and takes a picture.
 
 **On Android the same call** shows it there: `qtkit_notifier::of_platform()`
 is the desktop's or Android's, whichever there is. Android asks the person
