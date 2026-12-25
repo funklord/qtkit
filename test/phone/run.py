@@ -541,7 +541,7 @@ def picked(device, _):
 	folder = "/sdcard/Download"
 	device.shell(f"mkdir -p {folder}; rm -f {folder}/qtkit_save*; echo first > {folder}/qtkit_save.txt")
 	device.start_once(device.package, "--save qtkit_save.txt", covered=True)
-	touch(device, 'text="(?i:Save)"[^>]*enabled="true"')
+	press(device, 'text="(?i:Save)"[^>]*enabled="true"')
 	end = time.time() + 30
 	while not (told := [line for line in device.said() if line.startswith("picked ")]):
 		if time.time() > end:
@@ -924,6 +924,16 @@ def touch(device, pattern):
 	device.shell(f"input tap {x} {y}")
 
 
+# A button of a dialog of Android's, which hears nothing while it comes up.
+def press(device, pattern):
+	touch(device, pattern)
+	for _ in range(3):
+		time.sleep(2)
+		if not re.search(r"<node[^>]*" + pattern, device.on_show()):
+			return
+		touch(device, pattern)
+
+
 def open_shade(device):
 	device.shell("input keyevent 3; sleep 1; cmd statusbar expand-notifications")
 	time.sleep(2)
@@ -993,7 +1003,7 @@ def put_notices(device):
 	notices_afresh(device)
 	if asks:
 		device.tap("n_first")
-		touch(device, r'resource-id="[^"]*permission_deny_button"')
+		press(device, r'resource-id="[^"]*permission_deny_button"')
 		wait_said(device, "notice refused one")
 		expect("notices allowed 0" in device.said(), "the refusal was not told")
 		device.forget()
@@ -1004,7 +1014,7 @@ def put_notices(device):
 		notices_afresh(device)
 	device.tap("n_first")
 	if asks:
-		touch(device, r'resource-id="[^"]*permission_allow_button"')
+		press(device, r'resource-id="[^"]*permission_allow_button"')
 		wait_said(device, "notices allowed 1")
 	wait_notices(device, one="First words")
 	device.tap("n_second")
