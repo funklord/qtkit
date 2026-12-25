@@ -529,6 +529,7 @@ def picked(device, _):
 		time.sleep(1)
 	expect("ours 1 read 1" in told[0], f"what was picked could not be written and read: {told[0]}")
 	expect(device.shell(f"cat '{folder}/qtkit_save (1).txt'").strip() == "saved", "it is not in the file")
+	expect(device.shell(f"cat {folder}/qtkit_save.txt").strip() == "first", "the first of the name was written")
 	expect("called qtkit_save (1).txt" in device.said(), "it is not called what the person sees it called")
 	if "qt 1" in told[0]:
 		print("note: Qt opens a name with brackets itself here", flush=True)

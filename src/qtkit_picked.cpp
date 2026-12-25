@@ -70,8 +70,17 @@ QJniObject android_address(const QString &path)
 
 bool qtkit_open_picked(QFile &file, QIODevice::OpenMode mode)
 {
-	if (file.open(mode))
+	if (file.open(mode)) {
+#ifdef Q_OS_ANDROID
+		// Qt asks Android for "w", which leaves the end of a longer file that
+		// was there: 2 kB saved over 10 were 10, eight of them the old one's.
+		if ((mode & QIODevice::Truncate || (mode & (QIODevice::ReadWrite | QIODevice::Append)) == QIODevice::WriteOnly) &&
+		    file.fileName().startsWith(QLatin1String("content:")) && !file.resize(0))
+			qCWarning(picked_log, "%s could not be emptied to be written: %s", qPrintable(file.fileName()),
+			          qPrintable(file.errorString()));
+#endif
 		return true;
+	}
 #ifdef Q_OS_ANDROID
 	const QString path = file.fileName();
 	if (!path.startsWith(QLatin1String("content:")))
@@ -79,10 +88,12 @@ bool qtkit_open_picked(QFile &file, QIODevice::OpenMode mode)
 	QJniEnvironment env;
 	QJniObject resolver = android_resolver();
 	QJniObject uri = android_address(path);
-	// "wt" over what was there: "w" may leave the end of a longer one.
-	const QString how = (mode & QIODevice::WriteOnly)
-	                        ? ((mode & QIODevice::Append) ? QStringLiteral("wa") : QStringLiteral("wt"))
-	                        : QStringLiteral("r");
+	// "wt" over what was there, as for Qt's "w" above.
+	const QString how = !(mode & QIODevice::WriteOnly) ? QStringLiteral("r")
+	                    : mode & QIODevice::Append     ? QStringLiteral("wa")
+	                    : !(mode & QIODevice::ReadOnly) ? QStringLiteral("wt")
+	                    : mode & QIODevice::Truncate   ? QStringLiteral("rwt")
+	                                                   : QStringLiteral("rw");
 	if (!resolver.isValid() || !uri.isValid())
 		return false;
 	QJniObject pfd = resolver.callObjectMethod(
