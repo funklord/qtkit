@@ -1041,9 +1041,13 @@ def put_notices(device):
 	device.shell("input keyevent 3")
 	time.sleep(2)
 	pid = device.shell(f"pidof {device.package}").strip()
-	device.shell(f"am kill {device.package}")
-	time.sleep(2)
-	if device.shell(f"pidof {device.package}").strip() == pid:
+	# It does so only once the program has been behind for a while.
+	for _ in range(15):
+		device.shell(f"am kill {device.package}")
+		time.sleep(2)
+		if device.shell(f"pidof {device.package}").strip() != pid:
+			break
+	else:
 		raise NotSetUp("Android did not end it")
 	device.forget()
 	open_shade(device)
