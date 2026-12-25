@@ -315,7 +315,9 @@ public:
 		QApplication::sendEvent(field, &composing);
 	}
 	int put_away = 0;
-	void hideInputPanel() override { ++put_away; }
+	void hideInputPanel() override { ++put_away; shown = false; }
+	bool shown = false;
+	bool isInputPanelVisible() const override { return shown; }
 	void commit() override
 	{
 		QInputMethodEvent done;
@@ -327,7 +329,7 @@ public:
 
 // How often the keyboard is asked to go later than Qt does by itself, the focus
 // gone from a field to a list, or to another field.
-int put_away_later(bool to_a_field, bool pressed = true)
+int put_away_later(bool to_a_field, bool pressed = true, bool comes_late = false)
 {
 	held_word keyboard;
 	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = &keyboard;
@@ -352,6 +354,10 @@ int put_away_later(bool to_a_field, bool pressed = true)
 		list.setFocus();
 	const int at_once = keyboard.put_away;
 	QTest::qWait(400);
+	if (comes_late) {
+		keyboard.shown = true;
+		keyboard.emitInputPanelVisibleChanged();
+	}
 	QInputMethodPrivate::get(QGuiApplication::inputMethod())->testContext = nullptr;
 	return keyboard.put_away - at_once;
 }
@@ -493,7 +499,9 @@ void test_commit_by_buttons()
 #ifdef HAVE_QT_PRIVATE
 	check(read_by_a_button() == QLatin1String("Hello from ana"), "and what is still being written is read");
 	check(put_away_later(false) == 1 && put_away_later(true) == 0, "the keyboard is asked again over a list, and stays for a field");
-	check(put_away_later(false, false) == 0, "and where nobody pressed anything of Qt's, as in a web page, one up is let be");
+	check(put_away_later(false, true, true) == 2 && put_away_later(true, true, true) == 0,
+	      "and once more where it came up after that");
+	check(put_away_later(false, false, true) == 0, "and where nobody pressed anything of Qt's, as in a web page, one up is let be");
 #endif
 	qtkit_set_finger(-1);
 }

@@ -289,6 +289,15 @@ public:
 			QGuiApplication::inputMethod()->hide();
 		});
 		connect(application, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) { focus_went(now); });
+		// On a slow phone it comes up later still.
+		QInputMethod *keyboard = QGuiApplication::inputMethod();
+		connect(keyboard, &QInputMethod::visibleChanged, this, [this, keyboard] {
+			if (!keyboard->isVisible() || !m_left.isValid() || m_left.elapsed() > k_late_ms || takes_text())
+				return;
+			m_left.invalidate();
+			qCDebug(field_log, "the keyboard came up after the focus had left the text; it is asked to go");
+			keyboard->hide();
+		});
 	}
 
 protected:
@@ -326,6 +335,7 @@ private:
 	// asking puts away whichever is up.
 	static constexpr int k_put_away_ms = 200;
 	static constexpr int k_by_that_ms = 1000;
+	static constexpr int k_late_ms = 2000;
 	static bool takes_text() { return QInputMethod::queryFocusObject(Qt::ImEnabled, QVariant()).toBool(); }
 	void focus_went(const QWidget *now)
 	{
@@ -333,10 +343,13 @@ private:
 		if (!now)
 			return;
 		const bool was = std::exchange(m_text_had, takes_text());
-		if (m_text_had)
+		if (m_text_had) {
 			m_put_away.stop();
-		else if (was && m_worked.isValid() && m_worked.elapsed() < k_by_that_ms)
+			m_left.invalidate();
+		} else if (was && m_worked.isValid() && m_worked.elapsed() < k_by_that_ms) {
 			m_put_away.start();
+			m_left.start();
+		}
 	}
 
 	// A button pressed takes the focus from the field, which puts a phone's
@@ -409,6 +422,7 @@ private:
 	QPointF m_from;
 	QTimer m_put_away;
 	QElapsedTimer m_worked;
+	QElapsedTimer m_left;
 	bool m_text_had = false;
 	Qt::FocusPolicy m_policy = Qt::NoFocus;
 };
