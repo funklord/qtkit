@@ -834,42 +834,83 @@ namespace {
 // Tells a screen reader's selection by what does not come with it: a mouse
 // or a finger selects with a button down, and the keys move the current row
 // before they select.
-class reader_chooser : public QObject, public QAccessible::ActivationObserver {
+class reader_chooser;
+
+// Android says that a reader has come or gone on its own thread, and Qt goes
+// through who wants to know there, with no lock. So there is one, which stays
+// for good, and it only passes the word on.
+class reader_watch : public QObject, public QAccessible::ActivationObserver {
+public:
+	static reader_watch &one()
+	{
+		static reader_watch *made = new reader_watch;
+		return *made;
+	}
+	void accessibilityActiveChanged(bool active) override
+	{
+		QMetaObject::invokeMethod(this, [this, active] { tell(active); }, Qt::QueuedConnection);
+	}
+	QList<reader_chooser *> choosers;
+
+private:
+	reader_watch() { QAccessible::installActivationObserver(this); }
+	void tell(bool active);
+};
+
+class reader_chooser : public QObject {
 public:
 	reader_chooser(QAbstractItemView *view, std::function<void(const QModelIndex &)> act)
 	    : QObject(view), m_view(view), m_act(std::move(act)), m_current(view->currentIndex())
 	{
 		QItemSelectionModel *rows = view->selectionModel();
-		connect(rows, &QItemSelectionModel::currentChanged, this, [this](const QModelIndex &now) {
+		m_heard << connect(rows, &QItemSelectionModel::currentChanged, this, [this](const QModelIndex &now) {
 			m_current = now;
 			if (!same_row(now, m_last))
 				m_last = QPersistentModelIndex();
 		});
-		connect(rows, &QItemSelectionModel::selectionChanged, this,
-		        [this](const QItemSelection &on, const QItemSelection &) { selected(on); });
-		QAccessible::installActivationObserver(this);
-		accessibilityActiveChanged(QAccessible::isActive());
+		m_heard << connect(rows, &QItemSelectionModel::selectionChanged, this,
+		                   [this](const QItemSelection &on, const QItemSelection &) { selected(on); });
+		QList<reader_chooser *> &all = reader_watch::one().choosers;
+		for (reader_chooser *before : QList(all))
+			if (before->m_view == view)
+				before->retire();
+		all.append(this);
+		reader_there(QAccessible::isActive());
 	}
-	~reader_chooser() override { QAccessible::removeActivationObserver(this); }
+	~reader_chooser() override { reader_watch::one().choosers.removeOne(this); }
 
 	// Of a tree whose rows are chosen whole, Qt has a cell chosen by its row
 	// within its parent, taken for its place among all the rows on show: in one
 	// with a branch open that is another row. Chosen by the cell it is the right
 	// one, and the rest of its row is chosen here. Only while a reader is
 	// there, as the arrow keys go from cell to cell then.
-	void accessibilityActiveChanged(bool active) override
+	void reader_there(bool active)
 	{
-		if (!active || !qobject_cast<QTreeView *>(m_view) ||
+		// Of the view and not of this, as another is made with a new model.
+		constexpr const char *whole = "qtkit_whole_rows";
+		m_whole_rows = m_view->property(whole).toBool();
+		if (!active || m_whole_rows || !qobject_cast<QTreeView *>(m_view) ||
 		    m_view->selectionMode() != QAbstractItemView::SingleSelection ||
 		    m_view->selectionBehavior() != QAbstractItemView::SelectRows)
 			return;
 		qCDebug(sheet_log, "\"%s\" has its rows chosen by their cells, for a screen reader",
 		        qPrintable(m_view->objectName()));
 		m_view->setSelectionBehavior(QAbstractItemView::SelectItems);
+		m_view->setProperty(whole, true);
 		m_whole_rows = true;
 	}
 
 private:
+	// Not deleted here: it may be what it did that made the new one.
+	void retire()
+	{
+		for (const QMetaObject::Connection &each : m_heard)
+			disconnect(each);
+		m_retired = true;
+		reader_watch::one().choosers.removeOne(this);
+		deleteLater();
+	}
+
 	static bool same_row(const QModelIndex &a, const QModelIndex &b)
 	{
 		return a.isValid() && b.isValid() && a.row() == b.row() && a.parent() == b.parent();
@@ -908,6 +949,8 @@ private:
 	void settle()
 	{
 		m_waiting = false;
+		if (m_retired)
+			return;
 		QItemSelectionModel *rows = m_view->selectionModel();
 		const QModelIndex picked = m_row;
 		// The row it chose last, again: a selection widened to the row by
@@ -937,7 +980,15 @@ private:
 	bool m_waiting = false;
 	bool m_whole_rows = false;
 	bool m_widening = false;
+	bool m_retired = false;
+	QList<QMetaObject::Connection> m_heard;
 };
+
+void reader_watch::tell(bool active)
+{
+	for (reader_chooser *each : std::as_const(choosers))
+		each->reader_there(active);
+}
 
 }
 

@@ -440,7 +440,7 @@ void test_filled_under()
 }
 
 // A row within a branch, of a tree that chooses whole rows.
-QString read_in_a_tree(bool ours)
+QString read_in_a_tree(bool ours, bool twice = false)
 {
 	QTreeWidget tree;
 	tree.setColumnCount(2);
@@ -457,6 +457,10 @@ QString read_in_a_tree(bool ours)
 	QTest::qWait(20);
 	// As a reader that comes while the program runs.
 	QAccessible::setActive(true);
+	QApplication::processEvents();
+	// As for a model given anew.
+	if (twice)
+		qtkit_choose_by_screen_reader(&tree, [&](const QModelIndex &row) { chosen += row.data().toString(); });
 	read_and_choose(&tree, 2);
 	QStringList selected;
 	for (const QModelIndex &each : tree.selectionModel()->selectedIndexes())
@@ -477,6 +481,7 @@ void test_reader_in_a_tree()
 {
 	check(read_in_a_tree(false) == QLatin1String("first"), "Qt has a reader choose another row of a tree with a branch open");
 	check(read_in_a_tree(true) == QLatin1String("second"), "now the one it is on, once, and a key chooses for nobody");
+	check(read_in_a_tree(true, true) == QLatin1String("second"), "and so where the call is made again");
 	QAccessible::setActive(false);
 }
 
