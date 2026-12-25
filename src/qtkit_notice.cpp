@@ -2,10 +2,10 @@
 
 #include "qtkit/qtkit_notice.h"
 
+#include "qtkit/qtkit_announce.h"
 #include "qtkit/qtkit_flow_layout.h"
 #include "qtkit/qtkit_wrapping_label.h"
 
-#include <QAccessible>
 #include <QBoxLayout>
 #include <QEvent>
 #include <QPushButton>
@@ -144,6 +144,5 @@ void qtkit_notice_bar::show_text(const QString &text, const QList<qtkit_notice_a
 		return;
 	// A message box is read out as it opens, and this has no such moment.
 	setAccessibleName(text);
-	QAccessibleEvent alert(this, QAccessible::Alert);
-	QAccessible::updateAccessibility(&alert);
+	qtkit_announce(this, text);
 }

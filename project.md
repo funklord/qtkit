@@ -476,8 +476,27 @@ and fuzznet's `gui/notice_line.h`, written after it.
 | `said`, for a log | fuzznet | |
 | Plain and selectable text | fuzznet | fuzzypickles' was plain |
 | The note's colours by role | new | fuzzypickles copied them when it was made, and kept a light note on a desktop turned dark |
-| Read out as it appears | new | a message box is, as it opens |
+| Read out as it appears | new | a message box is, as it opens. By `qtkit_announce()` since 2026-12-25 (see *Read out*): it was silent until then |
 | Tab goes to the actions and then to Dismiss | fuzzypickles' look at itself, 2026-12-24 | made after the page, the actions came after all of it, and the one that answers the question last |
+
+## Read out {#read-out}
+
+Status: settled 2026-12-25
+Decides: announce
+
+`include/qtkit/qtkit_announce.h`, from fuzznet's `gui/announce.h` and beerssh's
+terminal. The notice bar raised `QAccessible::Alert`, and fuzznet and fuzzypickles
+took it from there, taking it to be heard. **Nobody hears one**: Qt leaves it out
+on Linux (`atspiadaptor.cpp`, among the events ignored) and on Android
+(`qandroidplatformaccessibility.cpp`), and on Windows plays a sound for it (Qt
+6.12's source). `QAccessibleAnnouncementEvent`, which beerssh uses and Qt has from
+6.8, is passed on by all three. Before 6.8 there is only the alert.
+
+- A line's words once they have stood 0.4 s, by its being painted: fuzznet's, a
+  label saying nothing as its words change. The same words after others are
+  said again, where fuzznet's are not: the second try failed as the first did.
+- Nothing is announced of what stood there as the window opened: a reader
+  finds that by itself.
 
 ## Navigation {#navigation}
 

@@ -1,6 +1,7 @@
 #include "page_checks.h"
 
 #include "check.h"
+#include "qtkit/qtkit_announce.h"
 #include "qtkit/qtkit_button.h"
 #include "qtkit/qtkit_find_bar.h"
 #include "qtkit/qtkit_focus.h"
@@ -11,6 +12,7 @@
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_wait_bar.h"
 
+#include <QAccessible>
 #include <QApplication>
 #include <QLineEdit>
 #include <QHelpEvent>
@@ -32,6 +34,66 @@
 #include <functional>
 
 namespace {
+
+QStringList announced;
+
+// Qt has a screen reader's part played by this. An alert counts for nothing,
+// as it does on Linux and Android.
+void hear(QAccessibleEvent *event)
+{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	if (event->type() == QAccessible::Announcement)
+		announced << static_cast<QAccessibleAnnouncementEvent *>(event)->message();
+#else
+	if (event->type() == QAccessible::Alert)
+		announced << event->accessibleInterface()->text(QAccessible::Name);
+#endif
+}
+
+void test_announce()
+{
+	const QAccessible::UpdateHandler before = QAccessible::installUpdateHandler(hear);
+	announced.clear();
+	{
+		QWidget host;
+		QVBoxLayout column(&host);
+		QLabel *line = new QLabel(QStringLiteral("Ready"));
+		qtkit_notice_bar *bar = new qtkit_notice_bar;
+		column.addWidget(line);
+		column.addWidget(bar);
+		qtkit_announce_changes(line);
+		qtkit_announce_changes(line);
+		host.show();
+		QTest::qWait(600);
+		check(announced.isEmpty(), "what stood there already is not news");
+		bar->say(QStringLiteral("Saved"));
+		check(announced == QStringList{ QStringLiteral("Saved") }, "a notice is read out");
+		announced.clear();
+		for (int part = 1; part <= 5; ++part) {
+			line->setText(QStringLiteral("%1 of 5").arg(part));
+			QTest::qWait(30);
+		}
+		check(announced.isEmpty(), "a progress is not read out at each step");
+		QTest::qWait(700);
+		check(announced == QStringList{ QStringLiteral("5 of 5") }, "but where it stops, and once");
+		announced.clear();
+		line->setText(QStringLiteral("Trying"));
+		QTest::qWait(30);
+		line->setText(QStringLiteral("5 of 5"));
+		QTest::qWait(700);
+		check(announced == QStringList{ QStringLiteral("5 of 5") }, "the same answer to another try is said again");
+		announced.clear();
+		line->setText(QStringLiteral("<b>No</b> answer"));
+		QTest::qWait(700);
+		check(announced == QStringList{ QStringLiteral("No answer") }, "a rich text without its marks");
+		announced.clear();
+		line->hide();
+		line->setText(QStringLiteral("unseen"));
+		QTest::qWait(600);
+		check(announced.isEmpty(), "a line nobody sees says nothing");
+	}
+	QAccessible::installUpdateHandler(before);
+}
 
 void test_notice()
 {
@@ -533,6 +595,7 @@ void test_buttons()
 void test_page()
 {
 	test_notice();
+	test_announce();
 	test_find();
 	test_find_by_finger();
 	test_wait();
