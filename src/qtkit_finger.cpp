@@ -276,6 +276,16 @@ private:
 		}
 		if (!lifted)
 			return true;
+		// Held, by the times the finger has, and the program too busy to see it
+		// before the lift: taken for a tap it opened the link it was on.
+		if (m_reading == reading::unknown && mouse->timestamp() >= m_press.at + k_hold_ms) {
+			select_word();
+			if (m_reading == reading::choosing) {
+				forget_text();
+				release(text, mouse);
+				return true;
+			}
+		}
 		const bool tapped = m_reading == reading::unknown;
 		forget_text();
 		if (tapped) {

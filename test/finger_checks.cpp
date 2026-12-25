@@ -16,6 +16,7 @@
 #include <QScrollBar>
 #include <QScroller>
 #include <QTest>
+#include <QThread>
 #include <QTextBrowser>
 #include <QVBoxLayout>
 
@@ -276,6 +277,15 @@ void test_text_to_read()
 	check(opened == 1, "a link in a text is opened by a tap");
 	finger(view, link, link, 0, 900);
 	check(opened == 1 && chosen() == QLatin1String("abcdefghijklmnopqrstuvwxyz"), "held, its word is chosen and it is not");
+	QTextCursor none = text.textCursor();
+	none.clearSelection();
+	text.setTextCursor(none);
+	QTest::touchEvent(view, screen()).press(1, link, view);
+	QThread::msleep(700);
+	QTest::touchEvent(view, screen()).release(1, link, view).commit(false);
+	QTest::qWait(20);
+	check(opened == 1 && chosen() == QLatin1String("abcdefghijklmnopqrstuvwxyz"),
+	      "and so where the program saw no more of it than the lift");
 	touched = 0;
 	finger(view, QPoint(100, 330), QPoint(100, 130), 20);
 	at_rest(&text);
