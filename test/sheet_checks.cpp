@@ -341,6 +341,23 @@ int windows()
 	return shown;
 }
 
+// Typed in the window: nothing is offered in a list of its own.
+void test_typed_choice()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	qtkit_choice_edit *choice = new qtkit_choice_edit({ QStringLiteral("eth0"), QStringLiteral("eth1") });
+	column.addWidget(choice);
+	window.show();
+	window.activateWindow();
+	choice->lineEdit()->setFocus();
+	QTest::qWait(20);
+	const int before = windows();
+	QTest::keyClicks(choice->lineEdit(), QStringLiteral("eth"));
+	QTest::qWait(20);
+	check(windows() == before && choice->text() == QLatin1String("eth"), "a name typed opens no window");
+}
+
 }
 
 void test_sheet(QApplication &application)
@@ -374,6 +391,7 @@ void test_sheet(QApplication &application)
 
 	qtkit_set_in_window(true);
 	test_choice_edit();
+	test_typed_choice();
 	test_values();
 	test_described();
 	test_own_menus();

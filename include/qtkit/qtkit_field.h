@@ -22,7 +22,8 @@ class QMimeData;
 // A value typed, or chosen from the names there are -- an interface, a
 // stored secret -- where a bare line asks for their spelling to be known.
 // Anything else typed stands: a pattern, a name not made yet. On a phone the
-// names are a sheet in the window (qtkit_sheet.h).
+// names are a sheet in the window (qtkit_sheet.h), and only there: a list under
+// the field as one types would be a window more.
 class qtkit_choice_edit : public qtkit_combo_box {
 	Q_OBJECT
 

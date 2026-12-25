@@ -41,7 +41,12 @@ qtkit_choice_edit::qtkit_choice_edit(const QStringList &choices, QWidget *parent
 	setInsertPolicy(QComboBox::NoInsert);
 	// Offered in a list. Qt's own completes in the line: "eth" typed was
 	// "eth0" by the time it was read.
-	completer()->setCompletionMode(QCompleter::PopupCompletion);
+	// That list is a window, which a phone is not to have: the names are a
+	// sheet there, and as one types nothing is offered.
+	if (qtkit_in_window())
+		setCompleter(nullptr);
+	else
+		completer()->setCompletionMode(QCompleter::PopupCompletion);
 	set_choices(choices);
 }
 
