@@ -151,7 +151,7 @@ bool qtkit_back_key::taken(bool press, bool repeat)
 	m_ours = ours;
 	if (!ours) {
 		qCDebug(back_log, "Back, and nothing open nor anything to go back from: the program is left");
-		emit leaving();
+		Q_EMIT leaving();
 #ifdef Q_OS_ANDROID
 		// Qt would have, and no longer hears of it.
 		if (m_taken) {

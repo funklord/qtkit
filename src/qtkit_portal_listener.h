@@ -37,8 +37,8 @@ public:
 			    SLOT(changed(QString, QString, QDBusVariant)));
 	}
 
-private slots:
-	void changed(const QString &space, const QString &key, const QDBusVariant &)
+private:
+	Q_SLOT void changed(const QString &space, const QString &key, const QDBusVariant &)
 	{
 		// The portal reports every setting on this desktop; one matters.
 		if (space == QLatin1String("org.freedesktop.appearance") &&

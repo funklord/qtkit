@@ -202,7 +202,7 @@ qtkit_notifier::permission qtkit_android_notifier::may() const
 
 void qtkit_android_notifier::show(const QString &key, const qtkit_notification &notification)
 {
-	emit asked(key, notification.summary, notification.actions);
+	Q_EMIT asked(key, notification.summary, notification.actions);
 	const permission now = may();
 	if (now == permission::allowed) {
 		put(key, notification);
@@ -212,7 +212,7 @@ void qtkit_android_notifier::show(const QString &key, const qtkit_notification &
 		return;
 	if (now == permission::refused && !m_asking) {
 		qCInfo(notifier_log, "not shown: the program's notifications are off in Android");
-		emit refused(key, tr("notifications are turned off in Android's settings"));
+		Q_EMIT refused(key, tr("notifications are turned off in Android's settings"));
 		return;
 	}
 	const auto same = std::find_if(m_waiting.begin(), m_waiting.end(), [&](const auto &one) { return one.first == key; });
@@ -224,7 +224,7 @@ void qtkit_android_notifier::show(const QString &key, const qtkit_notification &
 		return;
 	if (isSignalConnected(QMetaMethod::fromSignal(&qtkit_notifier::permission_wanted))) {
 		qCInfo(notifier_log, "one waits: the program is to say why, and then Android asks");
-		emit permission_wanted(key);
+		Q_EMIT permission_wanted(key);
 	} else {
 		ask_permission();
 	}
@@ -236,11 +236,11 @@ void qtkit_android_notifier::put(const QString &key, const qtkit_notification &n
 	const QString why = post(key, notification, name, description);
 	if (!why.isEmpty()) {
 		qCWarning(notifier_log, "not shown: %s", qPrintable(why));
-		emit refused(key, why);
+		Q_EMIT refused(key, why);
 		return;
 	}
 	m_up[key].start();
-	emit delivered(key, 0);
+	Q_EMIT delivered(key, 0);
 }
 
 void qtkit_android_notifier::withdraw(const QString &key)
@@ -275,7 +275,7 @@ void qtkit_android_notifier::answer(bool allowed)
 {
 	m_asking = false;
 	qCInfo(notifier_log, "notifications %s; %d waited", allowed ? "allowed" : "not allowed", int(m_waiting.size()));
-	emit permission_answered(allowed);
+	Q_EMIT permission_answered(allowed);
 	put_waiting(allowed);
 }
 
@@ -286,7 +286,7 @@ void qtkit_android_notifier::put_waiting(bool allowed)
 		if (allowed)
 			put(key, notification);
 		else
-			emit refused(key, tr("notifications were not allowed"));
+			Q_EMIT refused(key, tr("notifications were not allowed"));
 	}
 }
 
@@ -298,7 +298,7 @@ void qtkit_android_notifier::told(const QString &key, const QString &action)
 		act(key, action);
 	// Not where what was done has shown one of that key again.
 	if (ours && !m_up.contains(key))
-		emit closed(key);
+		Q_EMIT closed(key);
 }
 
 // Android puts several of a program's together, and a tap on them takes all away
@@ -317,7 +317,7 @@ void qtkit_android_notifier::look_again()
 	for (const QString &key : std::as_const(gone)) {
 		qCInfo(notifier_log, "one is gone and nothing said so");
 		m_up.remove(key);
-		emit closed(key);
+		Q_EMIT closed(key);
 	}
 }
 

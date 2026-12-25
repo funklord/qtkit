@@ -39,7 +39,7 @@ public:
 	// qtkit_back_key is there to ask.
 	void dismiss();
 
-signals:
+Q_SIGNALS:
 	// `anew` where the words or the capitals changed: from where one stands,
 	// and not on to the next. Empty words are to show nothing found.
 	void search(const QString &text, bool forward, bool anew);

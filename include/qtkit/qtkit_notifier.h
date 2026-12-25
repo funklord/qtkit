@@ -68,7 +68,7 @@ public:
 	// arrives as, and what a suite calls directly.
 	void act(const QString &key, const QString &action);
 
-signals:
+Q_SIGNALS:
 	// Every show, whatever comes of it: what a suite observes in place of the
 	// popup.
 	void asked(const QString &key, const QString &summary, const QStringList &actions);

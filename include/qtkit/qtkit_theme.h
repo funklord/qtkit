@@ -103,11 +103,11 @@ public:
 	// The scheme this choice resolves to now, without applying it.
 	qtkit_scheme resolve() const;
 
-public slots:
+public:
 	// Ask again and apply if the answer changed. Cheap when it has not.
-	void reapply();
+	Q_SLOT void reapply();
 
-signals:
+Q_SIGNALS:
 	void applied_changed(qtkit_scheme scheme);
 
 private:

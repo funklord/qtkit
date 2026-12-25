@@ -43,7 +43,7 @@ void qtkit_notice_bar::say(const QString &text)
 {
 	show_text(text, {}, false);
 	if (!text.isEmpty())
-		emit said(text);
+		Q_EMIT said(text);
 }
 
 void qtkit_notice_bar::say_from_refresh(const QString &text)

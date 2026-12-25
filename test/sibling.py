@@ -16,6 +16,11 @@ to watch the build itself fail against a tree from before the prefix.
 And refuses a function that takes the QApplication and is not called by
 qtkit_start(): a mend that every program would have to hear of and add.
 
+The consumer is built without Qt's keywords, and takes in every header of
+qtkit's: `signals:` and `emit` are no words to a program that has
+QT_NO_KEYWORDS, and it could include six of them only by a copy of what they
+declare (fuzznet, 2026-12-25).
+
 Usage: sibling.py QTKIT_ROOT OUT_DIR [--build-only]
 """
 
@@ -67,7 +72,7 @@ def main():
 		write(header,
 		      "#pragma once\n#include <QObject>\n"
 		      "class sibling_%s : public QObject {\n\tQ_OBJECT\n"
-		      "public:\n\tint value() const;\nsignals:\n\tvoid changed();\n};\n" % name)
+		      "public:\n\tint value() const;\nQ_SIGNALS:\n\tvoid changed();\n};\n" % name)
 		write(source,
 		      '#include "sibling/%s.h"\n'
 		      "int sibling_%s::value() const { return %d; }\n" % (name, name, len(name)))
@@ -85,9 +90,8 @@ def main():
 	    % (n, len(n), n, n) for n in names)
 	write(os.path.join(out, "main.cpp"),
 	      "".join('#include "sibling/%s.h"\n' % n for n in names) +
-	      '#include "qtkit/qtkit_flow_layout.h"\n#include "qtkit/qtkit_icons.h"\n'
-	      '#include "qtkit/qtkit_theme.h"\n'
-	      '#include "qtkit/qtkit_desktop_notifier.h"\n'
+	      "".join('#include "qtkit/%s"\n' % os.path.basename(p)
+	              for p in listed if p.startswith("include/")) +
 	      "#include <QByteArray>\n#include <QColor>\n#include <cstdio>\n"
 	      "int main()\n{\n\tbool ok = true;\n" + checks +
 	      "\tok = ok && qtkit_scheme_of(QColor(Qt::black), QColor(Qt::white)) == qtkit_scheme::dark;\n"
@@ -101,7 +105,7 @@ def main():
 
 	write(os.path.join(out, "consumer.pro"),
 	      "TEMPLATE = app\nTARGET = consumer\nCONFIG += console\nCONFIG -= app_bundle\n"
-	      "QT += dbus\n"
+	      "CONFIG += no_keywords\nQT += dbus\n"
 	      "include(sibling/sibling.pri)\n"
 	      "include(%s)\n"
 	      "SOURCES += main.cpp\n" % os.path.join(root, "qtkit.pri"))

@@ -75,6 +75,11 @@ sibling holding every one of qtkit's names less the prefix. Renaming
 `qtkit_theme.cpp` back made both fail -- the name check, and with it
 skipped, the link.
 
+That consumer is built without Qt's keywords and takes in every header, so
+headers and sources say `Q_SIGNALS`, `Q_SLOT` and `Q_EMIT`: fuzznet builds
+with `QT_NO_KEYWORDS`, and had to copy a declaration by hand to use a header
+that said `signals:` (2026-12-25).
+
 The old names `theme.h`, `flow_layout.h` and `icons.h` were kept as
 forwarding headers until no tree's master included them, and went on
 2026-12-20; a tree still pinned before that builds as it did, and one

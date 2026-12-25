@@ -42,11 +42,11 @@ public:
 	QSize sizeHint() const override;
 	QSize minimumSizeHint() const override;
 
-public slots:
+public:
 	// Brought into sight as well.
-	void set_current_index(int index);
+	Q_SLOT void set_current_index(int index);
 
-signals:
+Q_SIGNALS:
 	void current_changed(int index);
 
 protected:
@@ -86,10 +86,10 @@ public:
 	QToolButton *button_for(int section) const;
 	QSize minimumSizeHint() const override;
 
-public slots:
-	void set_current_section(int section);
+public:
+	Q_SLOT void set_current_section(int section);
 
-signals:
+Q_SIGNALS:
 	// Somebody chose it, and not set_current_section().
 	void section_chosen(int section);
 

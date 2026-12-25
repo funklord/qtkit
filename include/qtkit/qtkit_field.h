@@ -91,7 +91,7 @@ public:
 	QSize sizeHint() const override;
 	QSize minimumSizeHint() const override;
 
-signals:
+Q_SIGNALS:
 	// Return, or a phone's Send.
 	void sent();
 	// A person's change, and not setText()'s.
@@ -136,7 +136,7 @@ public:
 	// Null for a word with none.
 	QCheckBox *box(const QString &word) const;
 
-signals:
+Q_SIGNALS:
 	// Somebody ticked or cleared one, and not set_chosen().
 	void edited();
 

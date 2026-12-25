@@ -39,7 +39,7 @@ public:
 	explicit qtkit_back_key(QApplication &application, std::function<bool()> step = {});
 	~qtkit_back_key() override;
 
-signals:
+Q_SIGNALS:
 	// Back, and nothing to go back from. What leaves the program comes after.
 	void leaving();
 

@@ -129,7 +129,7 @@ public:
 	bool is_open() const;
 	void set_open(bool open);
 
-signals:
+Q_SIGNALS:
 	void toggled(bool open);
 
 private:

@@ -74,9 +74,9 @@ public:
 	bool capabilities_known() const { return m_capabilities_known; }
 	QStringList capabilities() const { return m_capabilities; }
 
-private slots:
-	void on_action_invoked(uint id, const QString &action);
-	void on_closed(uint id, uint reason);
+private:
+	Q_SLOT void on_action_invoked(uint id, const QString &action);
+	Q_SLOT void on_closed(uint id, uint reason);
 
 private:
 	struct pending {

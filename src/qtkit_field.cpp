@@ -127,7 +127,7 @@ void qtkit_line_box::keyPressEvent(QKeyEvent *event)
 	const bool enter = event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter;
 	if (enter && !(event->modifiers() & Qt::ShiftModifier)) {
 		event->accept();
-		emit sent();
+		Q_EMIT sent();
 		return;
 	}
 	QPlainTextEdit::keyPressEvent(event);
@@ -202,7 +202,7 @@ void qtkit_line_box::changed()
 	}
 	grow();
 	if (!m_setting)
-		emit edited();
+		Q_EMIT edited();
 }
 
 qtkit_word_checks::qtkit_word_checks(const QStringList &words, QWidget *parent)

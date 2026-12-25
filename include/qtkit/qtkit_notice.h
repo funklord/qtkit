@@ -46,7 +46,7 @@ public:
 	bool offering() const { return !m_actions.isEmpty(); }
 	QSize minimumSizeHint() const override;
 
-signals:
+Q_SIGNALS:
 	// Something was said of what a person did: for a log. Not a refresh's
 	// words, nor an offer.
 	void said(const QString &text);

@@ -33,5 +33,5 @@ void qtkit_notifier::name_kind(int, const QString &, const QString &) {}
 
 void qtkit_notifier::act(const QString &key, const QString &action)
 {
-	emit acted(key, action);
+	Q_EMIT acted(key, action);
 }

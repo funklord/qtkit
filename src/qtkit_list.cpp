@@ -209,7 +209,7 @@ private:
 				return;
 			qCDebug(list_log, "the list was remade during a %s on \"%s\"; taken as the %s it is", what,
 			        qPrintable(name), what);
-			emit (m_view->*tell)(m_view->indexAt(at));
+			Q_EMIT (m_view->*tell)(m_view->indexAt(at));
 		});
 	}
 

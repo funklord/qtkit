@@ -60,11 +60,11 @@ qtkit_find_bar::qtkit_find_bar(QWidget *parent)
 	connect(m_field, &QLineEdit::textChanged, this, [this](const QString &text) {
 		if (text.isEmpty())
 			m_count->clear();
-		emit search(text, true, true);
+		Q_EMIT search(text, true, true);
 	});
 	connect(m_case, &QToolButton::toggled, this, [this] {
 		if (!text().isEmpty())
-			emit search(text(), true, true);
+			Q_EMIT search(text(), true, true);
 	});
 	connect(back, &QToolButton::clicked, this, [this] { go(false); });
 	connect(on, &QToolButton::clicked, this, [this] { go(true); });
@@ -112,7 +112,7 @@ void qtkit_find_bar::begin()
 	});
 #endif
 	if (!text().isEmpty())
-		emit search(text(), true, true);
+		Q_EMIT search(text(), true, true);
 }
 
 QString qtkit_find_bar::text() const
@@ -146,13 +146,13 @@ void qtkit_find_bar::clear_result()
 void qtkit_find_bar::go(bool forward)
 {
 	if (!text().isEmpty())
-		emit search(text(), forward, false);
+		Q_EMIT search(text(), forward, false);
 }
 
 void qtkit_find_bar::dismiss()
 {
 	hide();
-	emit dismissed();
+	Q_EMIT dismissed();
 }
 
 void qtkit_find_bar::keyPressEvent(QKeyEvent *event)

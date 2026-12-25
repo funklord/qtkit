@@ -403,7 +403,7 @@ void qtkit_theme::reapply()
 		return;
 	apply(want);
 	m_applied = want;
-	emit applied_changed(want);
+	Q_EMIT applied_changed(want);
 }
 
 void qtkit_theme::apply(qtkit_scheme scheme)

@@ -275,7 +275,7 @@ constexpr int k_back_role = Qt::UserRole + 2;
 void fill(row_list *list, QMenu *menu, const QMenu *from)
 {
 	list->clear();
-	emit menu->aboutToShow();
+	Q_EMIT menu->aboutToShow();
 	if (from)
 		list->add(QIcon(), QStringLiteral("\u2039 ") + name_of(from))->setData(k_back_role, true);
 	for (QAction *action : menu->actions()) {
@@ -346,7 +346,7 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 		// One made for this use frees itself as it closes, and was never
 		// opened.
 		if (owner) {
-			emit owner->aboutToHide();
+			Q_EMIT owner->aboutToHide();
 			if (owner && owner->testAttribute(Qt::WA_DeleteOnClose))
 				owner->deleteLater();
 		}
@@ -787,9 +787,9 @@ bool qtkit_combo_sheet(QComboBox *combo)
 			chosen = now;
 		}
 		still->setCurrentIndex(chosen);
-		emit still->activated(chosen);
+		Q_EMIT still->activated(chosen);
 		if (still)
-			emit still->textActivated(still->itemText(chosen));
+			Q_EMIT still->textActivated(still->itemText(chosen));
 	});
 	const QAbstractItemModel *model = combo->model();
 	// What stands in one that is typed in may be none of them, and Qt's current

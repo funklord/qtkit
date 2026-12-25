@@ -116,7 +116,7 @@ void qtkit_desktop_notifier::start(const QString &connection_name, bool connecte
 
 void qtkit_desktop_notifier::show(const QString &key, const qtkit_notification &notification)
 {
-	emit asked(key, notification.summary, notification.actions);
+	Q_EMIT asked(key, notification.summary, notification.actions);
 	if (!m_bus)
 		return;
 	if (!m_capabilities_known) {
@@ -169,14 +169,14 @@ void qtkit_desktop_notifier::send(const QString &key, const qtkit_notification &
 		const QDBusPendingReply<uint> reply = *done;
 		const pending state = m_pending.take(key);
 		if (reply.isError()) {
-			emit refused(key, reply.error().name() + QStringLiteral(": ") +
+			Q_EMIT refused(key, reply.error().name() + QStringLiteral(": ") +
 			                      reply.error().message());
 		} else if (state.withdrawn) {
 			m_ids.remove(key);
 			close(reply.value());
 		} else {
 			m_ids.insert(key, reply.value());
-			emit delivered(key, reply.value());
+			Q_EMIT delivered(key, reply.value());
 		}
 		if (state.has_next && !state.withdrawn)
 			send(key, state.next);
@@ -232,7 +232,7 @@ qtkit_notifier::permission qtkit_desktop_notifier::may() const
 
 void qtkit_desktop_notifier::ask_permission()
 {
-	QMetaObject::invokeMethod(this, [this] { emit permission_answered(m_bus); }, Qt::QueuedConnection);
+	QMetaObject::invokeMethod(this, [this] { Q_EMIT permission_answered(m_bus); }, Qt::QueuedConnection);
 }
 
 // Both signals are broadcast to every listener on the bus, with ids that
@@ -251,5 +251,5 @@ void qtkit_desktop_notifier::on_closed(uint id, uint reason)
 	if (key.isEmpty())
 		return;
 	m_ids.remove(key);
-	emit closed(key);
+	Q_EMIT closed(key);
 }

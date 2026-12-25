@@ -375,7 +375,7 @@ qtkit_fold::qtkit_fold(const QString &title, QWidget *parent) : QWidget(parent)
 	connect(m_heading, &QToolButton::toggled, this, [this](bool open) {
 		m_heading->setArrowType(open ? Qt::DownArrow : Qt::RightArrow);
 		m_body->setVisible(open);
-		emit toggled(open);
+		Q_EMIT toggled(open);
 	});
 }
 

@@ -141,8 +141,8 @@ bool qtkit_fill_combo(QComboBox *combo, const QList<qtkit_combo_item> &items, st
 	}
 	if (combo->currentIndex() != row || combo->itemData(combo->currentIndex()) != data ||
 	    combo->itemText(combo->currentIndex()) != chosen_text)
-		emit combo->currentIndexChanged(combo->currentIndex());
+		Q_EMIT combo->currentIndexChanged(combo->currentIndex());
 	if (combo->currentText() != text)
-		emit combo->currentTextChanged(combo->currentText());
+		Q_EMIT combo->currentTextChanged(combo->currentText());
 	return true;
 }

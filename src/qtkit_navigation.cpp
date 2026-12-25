@@ -265,7 +265,7 @@ void qtkit_tab_strip::set_current_index(int index)
 	m_tabs.at(index)->setChecked(true);
 	m_scroll->ensureWidgetVisible(m_tabs.at(index));
 	if (changed)
-		emit current_changed(index);
+		Q_EMIT current_changed(index);
 }
 
 void qtkit_tab_strip::fit()
@@ -329,7 +329,7 @@ void qtkit_bottom_bar::add_section(const QIcon &icon, const QString &label, int 
 	fit();
 	connect(button, &QToolButton::clicked, this, [this, section] {
 		set_current_section(section);
-		emit section_chosen(section);
+		Q_EMIT section_chosen(section);
 	});
 }
 
