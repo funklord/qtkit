@@ -5,11 +5,14 @@
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_style.h"
 
+#include <QGuiApplication>
 #include <QHBoxLayout>
+#include <QInputMethod>
 #include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QStyle>
+#include <QTimer>
 #include <QToolButton>
 
 qtkit_find_bar::qtkit_find_bar(QWidget *parent)
@@ -100,6 +103,14 @@ void qtkit_find_bar::begin()
 	show();
 	m_field->setFocus();
 	m_field->selectAll();
+#ifdef Q_OS_ANDROID
+	// Android brings its keyboard up for a finger on the field, and this was
+	// asked for by a button or a menu, which has the focus until it is gone.
+	QTimer::singleShot(150, m_field, [field = m_field] {
+		if (field->hasFocus())
+			QGuiApplication::inputMethod()->show();
+	});
+#endif
 	if (!text().isEmpty())
 		emit search(text(), true, true);
 }

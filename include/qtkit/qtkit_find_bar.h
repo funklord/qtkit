@@ -35,6 +35,10 @@ public:
 	// For a page of which nothing is known yet: the last one's count is not it.
 	void clear_result();
 
+	// Hidden, and dismissed() said: by Escape, its own button, and Back where
+	// qtkit_back_key is there to ask.
+	void dismiss();
+
 signals:
 	// `anew` where the words or the capitals changed: from where one stands,
 	// and not on to the next. Empty words are to show nothing found.
@@ -49,7 +53,6 @@ protected:
 private:
 	void fit_finger();
 	void go(bool forward);
-	void dismiss();
 
 	QLineEdit *m_field;
 	QToolButton *m_case;

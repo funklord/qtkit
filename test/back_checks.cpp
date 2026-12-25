@@ -2,6 +2,7 @@
 
 #include "check.h"
 #include "qtkit/qtkit_back_key.h"
+#include "qtkit/qtkit_find_bar.h"
 
 #include <QApplication>
 #include <QDialog>
@@ -56,6 +57,14 @@ void test_back(QApplication &application)
 	check(!back(&window) && steps == 1 && leaves == 1, "with nothing open a Back leaves");
 	deeper = true;
 	check(back(&window) && leaves == 1, "the program's own step back does not");
+
+	qtkit_find_bar bar(&window);
+	int dismissed = 0;
+	QObject::connect(&bar, &qtkit_find_bar::dismissed, [&] { ++dismissed; });
+	bar.begin();
+	window.activateWindow();
+	QTest::qWait(20);
+	check(back(&window) && bar.isHidden() && dismissed == 1 && leaves == 1, "a find bar is closed, and the program stays");
 
 	steps = 0;
 	QMenu menu(&window);

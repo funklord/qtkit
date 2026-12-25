@@ -901,6 +901,8 @@ Decides: find-bar
 | No word before the field | beerssh | hydra's "Find:" takes a phone's room |
 | Return kept from the window | new | a dialog's default button had it as well |
 | A finger's height by the bar itself, where `qtkit_set_touch()` is on | beerssh | the style does it, and beerssh has its own: they stood 23 to 28 pixels. 40 wide and not 48, or four of them leave a phone no room for the words |
+| Back closes it, by `qtkit_back_key` itself | hydra, 2026-12-24 | Back left the program past it. hydra and beerssh each have it in their own step |
+| The keyboard asked for as it opens, on Android | hydra, 2026-12-24 | Android brings it up for a finger on a field, and Find comes from a menu |
 
 ## Waiting {#waiting}
 

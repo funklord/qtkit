@@ -2,6 +2,7 @@
 
 #include "qtkit/qtkit_back_key.h"
 
+#include "qtkit/qtkit_find_bar.h"
 #include "qtkit/qtkit_sheet.h"
 
 #include <QApplication>
@@ -187,6 +188,14 @@ bool qtkit_back_key::went_back()
 		sheet->close();
 		return true;
 	}
+	// Over what it finds in, a dialog's page or the window's: Back went past it
+	// and out of the program (hydra, 2026-12-24).
+	if (const QWidget *window = QApplication::activeWindow())
+		for (qtkit_find_bar *bar : window->findChildren<qtkit_find_bar *>())
+			if (bar->isVisible()) {
+				bar->dismiss();
+				return true;
+			}
 	if (QWidget *modal = QApplication::activeModalWidget()) {
 		if (QDialog *dialog = qobject_cast<QDialog *>(modal))
 			dialog->reject();
