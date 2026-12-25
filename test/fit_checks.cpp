@@ -148,6 +148,14 @@ void test_form_area()
 	QApplication::processEvents();
 	check(dialog.sizeHint().height() <= area.screen()->availableGeometry().height() * 9 / 10,
 	      "nor the dialog, with a note and buttons under it");
+	QDialog both;
+	QVBoxLayout halves(&both);
+	qtkit_form_area upper(fill(new QWidget)), lower(fill(new QWidget));
+	halves.addWidget(&upper);
+	halves.addWidget(&lower);
+	both.show();
+	QApplication::processEvents();
+	check(both.sizeHint().height() <= both.screen()->availableGeometry().height(), "two forms in one dialog ask of each other once");
 }
 
 void test_placing()

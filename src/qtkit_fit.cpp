@@ -12,6 +12,7 @@
 #include <QPainter>
 #include <QPointer>
 #include <QPushButton>
+#include <QScopedValueRollback>
 #include <QScreen>
 #include <QScrollBar>
 #include <QStyle>
@@ -194,8 +195,11 @@ qtkit_form_area::qtkit_form_area(QWidget *form, QWidget *parent) : QScrollArea(p
 QSize qtkit_form_area::sizeHint() const
 {
 	const QWidget *form = widget();
-	if (!form)
+	// Asked what is beside it, another of these in the window asks this one.
+	static bool asking = false;
+	if (!form || asking)
 		return QScrollArea::sizeHint();
+	const QScopedValueRollback<bool> once(asking, true);
 	const QSize wanted = form->sizeHint().expandedTo(form->minimumSizeHint());
 	const int frame = 2 * frameWidth();
 	// Room for the bar down the side, there or not: where it comes it would
