@@ -595,6 +595,15 @@ void test_fill_combo()
 	check(qtkit_fill_combo(&combo, { one("aaron", 3), one("alice", 1), one("Bob", 2) }) && combo.currentIndex() == 2 &&
 	          combo.currentText() == QLatin1String("Bob") && told == 1,
 	      "with one more, who was chosen stays so, by the data and not the row");
+	combo.setEditable(true);
+	combo.lineEdit()->setFocus();
+	window.activateWindow();
+	QTest::qWait(20);
+	combo.lineEdit()->setText(QStringLiteral("wlan9"));
+	combo.lineEdit()->setCursorPosition(2);
+	check(!qtkit_fill_combo(&combo, { one("alice", 1) }) && combo.lineEdit()->cursorPosition() == 2 &&
+	          combo.currentText() == QLatin1String("wlan9"), "and nothing under somebody writing");
+	combo.setEditable(false);
 	combo.showPopup();
 	QTest::qWait(20);
 	check(!qtkit_fill_combo(&combo, { one("alice", 1) }) && combo.count() == 3, "nothing is changed under an open list");

@@ -58,7 +58,8 @@ void qtkit_commit_by_buttons(QApplication &application);
 // in a narrow field was read by its tail. Only while the field has no focus,
 // and where setText() left the cursor: it is back at the end when the program
 // or the Tab key gives the field the focus. Not the line of a combo box or a
-// spin box, and none with the property `qtkit_show_end`.
+// spin box, and none with the property `qtkit_show_end`. insert() after setText()
+// writes at the beginning, then, unless end(false) comes between.
 void qtkit_show_beginnings(QApplication &application);
 
 // `field`, a line, an editable combo box or a page to write on, takes what is

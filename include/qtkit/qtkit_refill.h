@@ -54,8 +54,9 @@ struct qtkit_combo_item {
 
 // A combo box's entries as they are now, for a program that looks every few
 // seconds. The same as before are left alone, and so is everything while its
-// list or sheet is open: filled anew that went back to the first row under
-// somebody walking down it, and the row they took was another. The next look
+// list or sheet is open or somebody writes in it: filled anew that went back to
+// the first row under somebody walking down it, and the row they took was
+// another. The next look
 // fills it. `chosen` is the row to choose, -1 for none; not told, what was
 // chosen stays so, by its data where it has any and else by its text, and the
 // first is where it is gone. The combo box says that its choice has changed

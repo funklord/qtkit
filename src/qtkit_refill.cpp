@@ -8,6 +8,7 @@
 #include <QAbstractScrollArea>
 #include <QApplication>
 #include <QComboBox>
+#include <QLineEdit>
 #include <QLoggingCategory>
 #include <QMouseEvent>
 #include <QSignalBlocker>
@@ -110,6 +111,12 @@ bool qtkit_fill_combo(QComboBox *combo, const QList<qtkit_combo_item> &items, st
 	if (same && (!chosen || *chosen == row))
 		return false;
 	const QString text = combo->currentText(), chosen_text = combo->itemText(row);
+	// Emptying it puts the cursor at the end, and ends a phone's word.
+	if (!chosen && combo->isEditable() && combo->lineEdit()->hasFocus() && text != chosen_text) {
+		qCDebug(refill_log, "\"%s\" is being written in; its %d entries wait for the next look",
+		        qPrintable(combo->objectName()), int(items.size()));
+		return false;
+	}
 	const QVariant data = combo->itemData(row);
 	{
 		const QSignalBlocker quiet(combo);
