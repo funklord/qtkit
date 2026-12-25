@@ -7,6 +7,7 @@
 #include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_navigation.h"
 #include "qtkit/qtkit_notice.h"
+#include "qtkit/qtkit_refill.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_wait_bar.h"
 
@@ -16,6 +17,7 @@
 #include <QImage>
 #include <QLabel>
 #include <QListWidget>
+#include <QMenu>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
@@ -26,6 +28,8 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 #include <QWhatsThis>
+
+#include <functional>
 
 namespace {
 
@@ -424,6 +428,61 @@ void test_focus(QApplication &application)
 	tried("ours are framed when come to by Tab, and not by a pointer", true);
 }
 
+// A list filled anew between a press and its release, and under a menu.
+void test_refill()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	QListWidget list;
+	column.addWidget(&list);
+	int news = 0;
+	QStringList clicked;
+	const auto fill = [&] {
+		list.clear();
+		if (++news > 1)
+			list.addItem(QStringLiteral("a newcomer"));
+		list.addItem(QStringLiteral("bob"));
+	};
+	QObject::connect(&list, &QListWidget::itemClicked, [&](QListWidgetItem *item) { clicked << item->text(); });
+	fill();
+	window.show();
+	QTest::qWait(20);
+	const QPoint bob = list.visualItemRect(list.item(0)).center();
+	const auto tap = [&](const std::function<void()> &meanwhile) {
+		QTest::mousePress(list.viewport(), Qt::LeftButton, {}, bob);
+		meanwhile();
+		QTest::mouseRelease(list.viewport(), Qt::LeftButton, {}, bob);
+	};
+	tap(fill);
+	check(clicked.isEmpty() || clicked.last() != QLatin1String("bob"), "a list filled under a press loses the tap");
+
+	news = 0;
+	clicked.clear();
+	fill();
+	qtkit_refill refill(&list, fill);
+	refill.ask();
+	check(news == 2, "asked with nobody at it, it is filled at once");
+	news = 0;
+	fill();
+	tap([&] {
+		refill.ask();
+		refill.ask();
+	});
+	check(clicked == QStringList{ QStringLiteral("bob") } && news == 1, "pressed, the row is the one pressed");
+	QTest::qWait(150);
+	check(news == 2, "and it is filled after, once");
+
+	QMenu menu;
+	menu.addAction(QStringLiteral("Call"));
+	menu.popup(window.mapToGlobal(QPoint(5, 5)));
+	refill.ask();
+	QTest::qWait(150);
+	check(news == 2, "nor is it under a row's menu");
+	menu.close();
+	QTest::qWait(150);
+	check(news == 3, "but once that is closed");
+}
+
 void test_buttons()
 {
 	QPushButton button(QStringLiteral("FX"));
@@ -480,5 +539,6 @@ void test_page()
 	test_strip();
 	test_bottom();
 	test_buttons();
+	test_refill();
 	test_focus(*qApp);
 }

@@ -388,6 +388,20 @@ And the place kept no longer opens a branch folded over the current row, which
 diskcfgd had met in its own refill and mended there: a tree opens what is over
 a row it goes to.
 
+**Not filled under a press** (`qtkit_refill`, 2026-12-25), from fuzznet's
+`fzn_press_hold` and fuzzypickles' `main_window::finger_down()`. A list filled
+between a press and its release lost one tap in fourteen on fuzzypickles' list
+of conversations, and with a row's menu open "Share my location", chosen for one
+person, was done for whoever had moved to that row.
+
+| Part | Taken from | Why, and what the other did |
+|---|---|---|
+| A piece to a view, given what fills it | fuzznet | fuzzypickles asks in each of its three refreshes |
+| A menu or a sheet open holds it as well | fuzzypickles | fuzznet's was a press alone, and its view was the one with the menu |
+| Ten seconds for a press with no release | fuzzypickles | fuzznet's three are less than a slow hold for a menu |
+| Its own popup does not hold it | new | a list in a drop-down would never fill |
+| Whatever ends it, looked for every 50 ms while something is owed | new | a menu, a combo box's list and a sheet each end in their own way |
+
 fuzznet's `fzn_keep_answer`, which keeps the answer on a view's status line
 across a refresh, knows how its views talk and stays there.
 

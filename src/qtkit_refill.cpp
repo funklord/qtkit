@@ -1,0 +1,83 @@
+// qtkit_refill.cpp -- see include/qtkit/qtkit_refill.h.
+
+#include "qtkit/qtkit_refill.h"
+
+#include "qtkit/qtkit_sheet.h"
+
+#include <QAbstractScrollArea>
+#include <QApplication>
+#include <QLoggingCategory>
+#include <QMouseEvent>
+
+namespace {
+
+Q_LOGGING_CATEGORY(refill_log, "qtkit.refill", QtInfoMsg)
+
+constexpr int longest_press = 10000;
+
+}
+
+qtkit_refill::qtkit_refill(QWidget *view, std::function<void()> fill)
+    : QObject(view), m_view(view), m_fill(std::move(fill))
+{
+	QAbstractScrollArea *area = qobject_cast<QAbstractScrollArea *>(view);
+	(area ? area->viewport() : view)->installEventFilter(this);
+	// Looked at rather than told of: a menu, a combo box's list and a sheet
+	// each end in a way of their own, and only while something is owed.
+	m_owed.setInterval(50);
+	connect(&m_owed, &QTimer::timeout, this, [this] {
+		if (held())
+			return;
+		m_owed.stop();
+		m_fill();
+	});
+}
+
+bool qtkit_refill::held() const
+{
+	if (m_pressed.isValid() && m_pressed.elapsed() < longest_press)
+		return true;
+	// A list that is itself in the popup or the sheet is not kept by it.
+	const QWidget *popup = QApplication::activePopupWidget(), *sheet = qtkit_open_sheet();
+	return (popup && popup != m_view->window()) || (sheet && sheet != m_view && !sheet->isAncestorOf(m_view));
+}
+
+void qtkit_refill::ask()
+{
+	if (held()) {
+		if (!m_owed.isActive())
+			qCDebug(refill_log, "%s is not filled again before it is let go of", m_view->metaObject()->className());
+		m_owed.start();
+		return;
+	}
+	m_owed.stop();
+	m_fill();
+}
+
+bool qtkit_refill::eventFilter(QObject *watched, QEvent *event)
+{
+	switch (event->type()) {
+	case QEvent::MouseButtonPress:
+	case QEvent::MouseButtonDblClick:
+	case QEvent::TouchBegin:
+		m_pressed.start();
+		break;
+	case QEvent::MouseButtonRelease:
+		if (static_cast<QMouseEvent *>(event)->buttons() != Qt::NoButton)
+			break;
+		Q_FALLTHROUGH();
+	case QEvent::TouchEnd:
+	case QEvent::TouchCancel:
+	case QEvent::Hide:
+		// The view has yet to take the release, and a program that fills on
+		// each click asks within it.
+		QTimer::singleShot(0, this, [this, began = m_pressed] {
+			if (began == m_pressed)
+				m_pressed.invalidate();
+		});
+		break;
+	default:
+		break;
+	}
+	return QObject::eventFilter(watched, event);
+}
