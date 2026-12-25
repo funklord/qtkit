@@ -41,6 +41,7 @@
 #include <QVBoxLayout>
 #include <QWindow>
 
+#include <deque>
 #include <memory>
 
 namespace {
@@ -356,6 +357,64 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 	(*list)->setFocus(Qt::PopupFocusReason);
 }
 
+// QMenu::internalDelayedPopup() shows the submenu and goes on with the pointer
+// to it, which closing the menu before it has cleared meanwhile. The touch
+// itself is let by: with a menu open Qt makes no use of it, and a mouse's
+// events of it.
+class tap_holder : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		switch (event->type()) {
+		case QEvent::Show:
+			// Said just before the window is, in the one call. What is queued
+			// here is not run by that, as a tap is.
+			if (!event->spontaneous() && qobject_cast<QMenu *>(watched)) {
+				m_showing = true;
+				QMetaObject::invokeMethod(this, &tap_holder::give, Qt::QueuedConnection);
+			}
+			return false;
+		case QEvent::MouseButtonPress:
+		case QEvent::MouseButtonRelease:
+		case QEvent::MouseButtonDblClick:
+		case QEvent::MouseMove:
+			if (!m_showing || !watched->isWindowType())
+				return false;
+			if (event->type() != QEvent::MouseMove)
+				qCDebug(sheet_log, "a %s while a menu is being shown is held until it is",
+				        event->type() == QEvent::MouseButtonRelease ? "release" : "press");
+			m_held.push_back({ watched, std::unique_ptr<QEvent>(event->clone()) });
+			return true;
+		default:
+			return false;
+		}
+	}
+
+private:
+	struct held {
+		QPointer<QObject> window;
+		std::unique_ptr<QEvent> event;
+	};
+
+	void give()
+	{
+		m_showing = false;
+		// One of them may open the next menu, which holds the rest.
+		while (!m_held.empty() && !m_showing) {
+			const held next = std::move(m_held.front());
+			m_held.pop_front();
+			if (next.window)
+				QCoreApplication::sendEvent(next.window, next.event.get());
+		}
+	}
+
+	bool m_showing = false;
+	std::deque<held> m_held;
+};
+
 // The menus Qt makes by itself, for the widgets it makes them for.
 class menu_keeper : public QObject {
 public:
@@ -602,6 +661,12 @@ QAction *qtkit_exec_menu(QMenu *menu, QWidget *context, const QPoint &global)
 	if (!done)
 		loop.exec();
 	return result;
+}
+
+void qtkit_hold_taps_for_menus(QApplication &application)
+{
+	if (qtkit_once(application, "qtkit_hold_taps_for_menus"))
+		application.installEventFilter(new tap_holder(&application));
 }
 
 void qtkit_menus_in_window(QApplication &application)

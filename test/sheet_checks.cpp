@@ -37,6 +37,9 @@
 #include <QVBoxLayout>
 #include <QWindow>
 
+#include <functional>
+#include <utility>
+
 namespace {
 
 QListWidget *list_in(QWidget *window)
@@ -385,10 +388,74 @@ void test_margin()
 		qtkit_open_sheet()->close();
 }
 
+// Does `act` as the platform is about to show the window of `menu`: where
+// Android has what is queued handled.
+class within_show : public QObject {
+public:
+	within_show(QMenu *menu, std::function<void()> act) : m_menu(menu), m_act(std::move(act)) { qApp->installEventFilter(this); }
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::Show && watched->isWindowType() && watched == m_menu->windowHandle() && m_act)
+			std::exchange(m_act, nullptr)();
+		return false;
+	}
+
+private:
+	QMenu *m_menu;
+	std::function<void()> m_act;
+};
+
+
+}
+
+// Without the mend this ends the program, in Qt.
+void test_tap_as_a_submenu_opens(QApplication &application)
+{
+	qtkit_hold_taps_for_menus(application);
+	QWidget window;
+	window.resize(300, 300);
+	window.show();
+	QTest::qWait(20);
+	QMenu menu(&window);
+	QMenu *more = menu.addMenu(QStringLiteral("More"));
+	int chosen = 0;
+	QAction *deep = more->addAction(QStringLiteral("Deep"), [&] { ++chosen; });
+	const auto tap = [&](const QPoint &at) {
+		for (const QEvent::Type type : { QEvent::MouseButtonPress, QEvent::MouseButtonRelease }) {
+			QWindow *on = menu.windowHandle();
+			QMouseEvent event(type, on->mapFromGlobal(at), at, Qt::LeftButton,
+			                  type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+			QApplication::sendEvent(on, &event);
+		}
+	};
+	const QPoint beside = window.mapToGlobal(QPoint(290, 290));
+	menu.popup(window.mapToGlobal(QPoint(0, 0)));
+	QTest::qWait(20);
+	{
+		within_show early(more, [&] { tap(beside); });
+		menu.setActiveAction(more->menuAction());
+	}
+	check(more->isVisible(), "a tap beside a submenu as it comes up waits until it has");
+	QTest::qWait(50);
+	check(!more->isVisible() && !menu.isVisible() && chosen == 0, "and closes the menus then");
+
+	menu.popup(window.mapToGlobal(QPoint(0, 0)));
+	QTest::qWait(20);
+	{
+		within_show early(more, [&] {
+			tap(more->mapToGlobal(more->actionGeometry(deep).center()));
+		});
+		menu.setActiveAction(more->menuAction());
+	}
+	QTest::qWait(50);
+	check(chosen == 1 && !menu.isVisible(), "one on an entry of it chooses that, once");
 }
 
 void test_sheet(QApplication &application)
 {
+	test_tap_as_a_submenu_opens(application);
 	QWidget window;
 	QVBoxLayout column(&window);
 	QMenuBar bar;

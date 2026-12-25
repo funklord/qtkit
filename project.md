@@ -654,6 +654,18 @@ at the window's resize alone, it was left in mid-screen as the keyboard went,
 in fuzzypickles, whose window keeps its size and has the keyboard as its
 layout's bottom margin. Placed at each layout request as well.
 
+**A tap that comes as one of Qt's menus is being shown waits until it is**
+(`qtkit_hold_taps_for_menus`, 2026-12-25). beerssh ended once with a null
+pointer in `QMenu`, a tap on a submenu's entry on a busy machine. Read in Qt
+6.12: `internalDelayedPopup()` shows the submenu and then uses `activeMenu`
+without asking whether it is still there; on Android `QPlatformWindow::setVisible()`
+has what is queued handled within the show, and a tap beside the menus closes
+both, which clears it. The suite does that and Qt ends the program; on the
+emulator `make test-phone`, `submenu`, and `submenu-as-qt` to see it end. The
+mouse's events alone are held, by the show event, and given by a queued call,
+which that flush does not run. What closes the menus in there otherwise, a
+second Back say, is not held.
+
 **A program's own `QMenu::exec`, `setMenu` and `QDialog` still make
 windows**. Nothing here finds them: the guard below makes them safe.
 

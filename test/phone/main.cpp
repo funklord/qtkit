@@ -19,6 +19,8 @@
 #include "qtkit/qtkit_theme.h"
 #include "qtkit/qtkit_value_guard.h"
 
+#include <qpa/qwindowsysteminterface.h>
+
 #include <algorithm>
 #include <cstring>
 
@@ -53,6 +55,26 @@ struct watcher : QObject {
 	QPointer<QWidget> sheet;
 };
 
+struct early_tap : QObject {
+	explicit early_tap(QMenu *on) : menu(on) {}
+	bool eventFilter(QObject *o, QEvent *e) override
+	{
+		if (e->type() == QEvent::Show && o->isWindowType() && o == menu->windowHandle() && !tapped) {
+			tapped = true;
+			// Beside both menus, which closes them.
+			const QPointF at(4, 4);
+			for (const QEvent::Type type : { QEvent::MouseButtonPress, QEvent::MouseButtonRelease })
+				QWindowSystemInterface::handleMouseEvent<QWindowSystemInterface::AsynchronousDelivery>(
+				    nullptr, at, at, type == QEvent::MouseButtonPress ? Qt::LeftButton : Qt::NoButton,
+				    Qt::LeftButton, type);
+			SAY("tapped early");
+		}
+		return false;
+	}
+	QMenu *menu;
+	bool tapped = false;
+};
+
 int main(int argc, char **argv)
 {
 	// The scroller's own account of a drag is long, and is asked for.
@@ -68,6 +90,7 @@ int main(int argc, char **argv)
 	without.setFlag(qtkit_mend_follow_display_size, app.arguments().contains("--display-as-qt"));
 	without.setFlag(qtkit_mend_go_on_behind, app.arguments().contains("--behind-as-qt"));
 	without.setFlag(qtkit_mend_commit_by_buttons, app.arguments().contains("--focus-as-qt"));
+	without.setFlag(qtkit_mend_hold_taps_for_menus, app.arguments().contains("--taps-as-qt"));
 	qtkit_start(app, without);
 	watcher watch;
 
@@ -284,6 +307,18 @@ int main(int argc, char **argv)
 			SAY("asking");
 			box.exec();
 			SAY("answered %s", box.clickedButton() == keep ? "keep" : "else");
+		});
+	}
+	// A tap queued as a submenu's window is shown, which Qt handles in there.
+	QMenu deep(&window);
+	QMenu *deeper = fill(deep.addMenu("More"));
+	early_tap early(deeper);
+	if (app.arguments().contains("--submenu")) {
+		app.installEventFilter(&early);
+		QTimer::singleShot(3000, &window, [&] { deep.popup(window.mapToGlobal(QPoint(60, 300))); });
+		QTimer::singleShot(5000, &window, [&] {
+			deep.setActiveAction(deeper->menuAction());
+			SAY("submenu opened %d", int(deeper->isVisible()));
 		});
 	}
 	return app.exec();

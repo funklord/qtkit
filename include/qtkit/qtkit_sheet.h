@@ -37,6 +37,12 @@ void qtkit_set_in_window(bool on);
 void qtkit_popup_menu(QMenu *menu, QWidget *context, const QPoint &global);
 // As QMenu::exec(): the action chosen, which has been triggered, or null.
 QAction *qtkit_exec_menu(QMenu *menu, QWidget *context, const QPoint &global);
+// A tap or a click that comes while one of Qt's menus is being shown is given
+// to it once it is. On Android showing a window has what is queued handled
+// within it: a tap that closed the menus as a submenu came up left Qt with a
+// null pointer to the submenu it was opening, and the program ended (beerssh,
+// 2026-12-24). Called once, in main().
+void qtkit_hold_taps_for_menus(QApplication &application);
 // The menus Qt opens by itself, in the window too: a field's Cut, Copy and
 // Paste, a text's, a label's Copy, and Qt::ActionsContextMenu. And no
 // tooltips. Called once, in main(). A widget with a menu of its own by its

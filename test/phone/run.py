@@ -739,6 +739,22 @@ def question(words):
 	return case
 
 
+# A tap that closes the menus, handled as a submenu's window is being shown.
+def submenu(words):
+	def case(device, _):
+		device.start(device.package, words)
+		time.sleep(7)
+		state = device.state(12)
+		expect(state, "it ended as the submenu opened")
+		expect(state["popup"] == 0, "the tap did not close the menus")
+		with open(device.log_path, "rb") as log:
+			log.seek(device.start_mark)
+			told = log.read()
+		if b"PROBE tapped early" not in told or b"PROBE submenu opened" not in told:
+			raise NotSetUp("no tap came as the submenu opened")
+	return case
+
+
 # --- Under a screen reader ----------------------------------------------
 
 TALKBACK = "com.google.android.marvin.talkback"
@@ -856,8 +872,10 @@ for name, case in (
 
 CASES["key/question"] = (question("--ask"), "key")
 CASES["swipe/question"] = (question("--ask"), "swipe")
+CASES["submenu"] = (submenu("--submenu"), "")
 # What Qt does by itself, to see that they are put to the question.
-AS_QT = {"key/question-as-qt": (question("--ask --box-as-qt"), "key")}
+AS_QT = {"key/question-as-qt": (question("--ask --box-as-qt"), "key"),
+         "submenu-as-qt": (submenu("--submenu --taps-as-qt"), "")}
 CASES.update(AS_QT)
 
 

@@ -50,4 +50,6 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		qtkit_commit_by_buttons(application);
 	if (!(without & qtkit_mend_show_focus))
 		qtkit_show_focus(application);
+	if (!(without & qtkit_mend_hold_taps_for_menus))
+		qtkit_hold_taps_for_menus(application);
 }
