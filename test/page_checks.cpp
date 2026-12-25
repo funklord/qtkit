@@ -321,14 +321,17 @@ void test_strip()
 
 void test_bottom()
 {
-	qtkit_bottom_bar bar;
+	// In a window, whose layout has it no wider than the window is.
+	QWidget host;
+	qtkit_bottom_bar &bar = *new qtkit_bottom_bar(&host);
+	host.show();
 	QPixmap dot(24, 24);
 	dot.fill(Qt::red);
 	for (int section : { 3, 0, 4 })
 		bar.add_section(QIcon(dot), QStringLiteral("Connection %1").arg(section), section);
 	int chosen = -1;
 	QObject::connect(&bar, &qtkit_bottom_bar::section_chosen, [&](int section) { chosen = section; });
-	bar.resize(360, bar.sizeHint().height());
+	bar.resize(700, bar.sizeHint().height());
 	bar.show();
 	check(bar.sizeHint().height() < 48, "under a mouse a line of icon and word");
 	bar.set_current_section(4);
@@ -338,8 +341,17 @@ void test_bottom()
 	bar.set_current_section(1);
 	check(bar.current_section() == -1, "a section with no button lights none");
 
+	const auto beside = [&] { return bar.button_for(0)->toolButtonStyle() == Qt::ToolButtonTextBesideIcon; };
+	check(beside() && bar.minimumSizeHint().width() < 200, "the word beside its icon where there is the width");
+	bar.resize(240, bar.height());
+	QTest::qWait(20);
+	check(!beside() && bar.sizeHint().height() >= 64, "under it where the words would be cut");
+	bar.resize(700, bar.height());
+	check(beside(), "and beside it again");
+
 	qtkit_set_finger(1);
 	qtkit_set_touch(true);
+	QTest::qWait(20);
 	check(bar.sizeHint().height() >= 64 && bar.button_for(0)->minimumSizeHint().width() >= 48,
 	      "and for a finger 64 pixels");
 	bar.resize(360, 64);

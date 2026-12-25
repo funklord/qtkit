@@ -67,7 +67,8 @@ private:
 };
 
 // The sections of a program along the bottom of a phone, where the thumb
-// is: an icon over a word for each, five at most. Each button stands for a
+// is: an icon over a word for each, five at most; beside it where a mouse has
+// the width. Each button stands for a
 // section, a number of the program's own, so they may be in another order
 // than the pages; a section with no button leaves none of them lit.
 class qtkit_bottom_bar : public QWidget {
@@ -83,6 +84,7 @@ public:
 	// -1 where the section shown has no button.
 	int current_section() const;
 	QToolButton *button_for(int section) const;
+	QSize minimumSizeHint() const override;
 
 public slots:
 	void set_current_section(int section);
@@ -91,7 +93,13 @@ signals:
 	// Somebody chose it, and not set_current_section().
 	void section_chosen(int section);
 
+protected:
+	void resizeEvent(QResizeEvent *event) override;
+	void changeEvent(QEvent *event) override;
+
 private:
+	void fit();
+
 	QHBoxLayout *m_row;
 	QList<QToolButton *> m_buttons;
 	QList<int> m_sections;

@@ -80,11 +80,26 @@ public:
 	}
 	QSize sizeHint() const override
 	{
-		return qtkit_touch() ? QSize(64, 64) : QToolButton::sizeHint();
+		return m_over ? QSize(64, 64) : QToolButton::sizeHint();
 	}
 	QSize minimumSizeHint() const override
 	{
-		return qtkit_touch() ? QSize(qtkit_style::k_target, 64) : QToolButton::minimumSizeHint();
+		return m_over ? QSize(qtkit_style::k_target, 64) : QToolButton::minimumSizeHint();
+	}
+	// With the word beside the icon, whole and in bold.
+	int beside_width() const
+	{
+		return 22 + fontMetrics().horizontalAdvance(text() + QLatin1Char(' ')) + 16;
+	}
+	// In a window narrow for a mouse too: beside its icon a word was cut in
+	// the middle, and Content and Connection were both "Co...n".
+	void set_narrow(bool narrow)
+	{
+		if (m_narrow == narrow)
+			return;
+		m_narrow = narrow;
+		fit();
+		updateGeometry();
 	}
 
 protected:
@@ -97,7 +112,7 @@ protected:
 
 	void paintEvent(QPaintEvent *event) override
 	{
-		if (!qtkit_touch()) {
+		if (!m_over) {
 			QToolButton::paintEvent(event);
 			return;
 		}
@@ -130,9 +145,9 @@ protected:
 private:
 	void fit()
 	{
-		const bool touch = qtkit_touch();
-		setToolButtonStyle(touch ? Qt::ToolButtonTextUnderIcon : Qt::ToolButtonTextBesideIcon);
-		setIconSize(touch ? QSize(24, 24) : QSize(22, 22));
+		m_over = qtkit_touch() || m_narrow;
+		setToolButtonStyle(m_over ? Qt::ToolButtonTextUnderIcon : Qt::ToolButtonTextBesideIcon);
+		setIconSize(m_over ? QSize(24, 24) : QSize(22, 22));
 	}
 
 	// As large as the person's text and no larger than has room: five share
@@ -149,6 +164,9 @@ private:
 		}
 		return word;
 	}
+
+	bool m_narrow = false;
+	bool m_over = false; // the icon over the word
 };
 
 }
@@ -308,6 +326,7 @@ void qtkit_bottom_bar::add_section(const QIcon &icon, const QString &label, int 
 	m_row->addWidget(button, 1);
 	m_buttons << button;
 	m_sections << section;
+	fit();
 	connect(button, &QToolButton::clicked, this, [this, section] {
 		set_current_section(section);
 		emit section_chosen(section);
@@ -318,6 +337,40 @@ void qtkit_bottom_bar::set_label(int section, const QString &label)
 {
 	if (QToolButton *button = button_for(section))
 		button->setText(label);
+	fit();
+}
+
+QSize qtkit_bottom_bar::minimumSizeHint() const
+{
+	// As narrow as with the icons over the words, whichever it is now, or a
+	// window could never be made so narrow that they went there.
+	const QMargins round = m_row->contentsMargins();
+	return QSize(count() * qtkit_style::k_target + round.left() + round.right(), QWidget::minimumSizeHint().height());
+}
+
+void qtkit_bottom_bar::resizeEvent(QResizeEvent *event)
+{
+	QWidget::resizeEvent(event);
+	fit();
+}
+
+void qtkit_bottom_bar::changeEvent(QEvent *event)
+{
+	QWidget::changeEvent(event);
+	if (event->type() == QEvent::StyleChange || event->type() == QEvent::FontChange)
+		fit();
+}
+
+void qtkit_bottom_bar::fit()
+{
+	int widest = 0;
+	for (const QToolButton *button : std::as_const(m_buttons))
+		widest = qMax(widest, static_cast<const section_button *>(button)->beside_width());
+	const QMargins round = m_row->contentsMargins();
+	// All or none: they share the width evenly.
+	const bool narrow = widest * count() > width() - round.left() - round.right();
+	for (QToolButton *button : std::as_const(m_buttons))
+		static_cast<section_button *>(button)->set_narrow(narrow);
 }
 
 int qtkit_bottom_bar::current_section() const

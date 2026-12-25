@@ -476,6 +476,11 @@ and `gui/src/fzp_bottom_nav`, the one copy of each. Their sizes follow
 `QTabWidget` by one call, which was the window's; its scroll bar under the
 tabs rather than over them; and a mouse's wheel takes it along.
 
+**The bar in a narrow window with a mouse** (2026-12-25) has its icons over the
+words, as for a finger, as soon as one word would not fit beside its icon: Qt
+cuts a button's word in the middle, and at 360 pixels fuzzypickles' Content and
+Connection were "Co...nt" and "Co...on".
+
 ## Buttons {#buttons}
 
 Status: settled 2026-12-17
