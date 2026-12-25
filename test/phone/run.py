@@ -726,6 +726,19 @@ def choice(device, _):
 	said_once(device, "choice is red")
 
 
+# A question with buttons, which is answered by Back as by Escape.
+def question(words):
+	def case(device, back):
+		device.start(device.package, words)
+		device.wait_for(modal=1)
+		time.sleep(1)
+		go_back(device, back)
+		time.sleep(1)
+		expect(device.state()["modal"] == 0 and "answered keep" in device.said(), f"it stands: {device.said()}")
+		expect(not device.left(), "the program was left")
+	return case
+
+
 # --- Under a screen reader ----------------------------------------------
 
 TALKBACK = "com.google.android.marvin.talkback"
@@ -839,6 +852,13 @@ for name, case in (
 	("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh), ("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("choice", choice), ("awake", awake), ("picked", picked), ("read-out", read_out), ("reader-return", reader_return), ("old-reader", old_reader),
 ):
 	CASES[name if name in ("race", "bars", "sheet-bars", "text-size", "text-fresh", "menu-key", "night", "display", "behind", "frozen", "awake", "picked", "read-out", "reader-return", "old-reader") else "finger/" + name] = (case, "")
+
+
+CASES["key/question"] = (question("--ask"), "key")
+CASES["swipe/question"] = (question("--ask"), "swipe")
+# What Qt does by itself, to see that they are put to the question.
+AS_QT = {"key/question-as-qt": (question("--ask --box-as-qt"), "key")}
+CASES.update(AS_QT)
 
 
 def run(device, package, chosen):
@@ -974,7 +994,7 @@ def main():
 			for path in options.packages:
 				package = "org.qtproject.example." + os.path.basename(path).removesuffix(".apk")
 				# Those an older Android alone can fail are asked for by name.
-				chosen = options.cases or [name for name in CASES if name != "old-reader"]
+				chosen = options.cases or [name for name in CASES if name != "old-reader" and name not in AS_QT]
 				failed += run(device, package, chosen)
 				# It goes on behind, and its beats would be taken for the next's.
 				device.shell(f"am force-stop {package}")

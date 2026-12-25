@@ -731,6 +731,8 @@ beerssh's and snurra's (`app/back_key`) grown from it, and netcfgd's
 | Two presses with no release between are one Back | netcfgd, which has a third of a second | beerssh and bbq-predictor know only a key repeat. 1.5 s here: the second came later than 333 ms on a loaded emulator and went back twice |
 | A press Qt drops taken all the same | new | see below |
 | The program's step back, asked by a function | new | snurra's filter knew its own library |
+| A `QMessageBox` answered with its escape button, or not at all | new, for hydra's report, 2026-12-24 | rejected, as other dialogs are, it closed with no button clicked, which its program then took for some other answer |
+| And drawn by Qt on Android | new | Qt has Android draw it, in a window of Android's that has the keys, and has that refuse Back where the box has buttons. `QT_USE_ANDROID_NATIVE_DIALOGS`, which Qt's loader sets, is turned off as `qtkit_back_key` is made; Qt reads it for message boxes alone, so Android's file chooser stays |
 | The keyboard put away first | beerssh | Qt did, until Android gave the key to us |
 | Android's thread not waited on | all four | Qt waits, and froze where a drop-down was opening: netcfgd, 5 of 24 cold starts |
 | The Menu key too | beerssh | the one other key Qt waits for an answer to: a menu opened by its press was being given its surface as the release came, and Android ended the program. It goes on to the program as any key |

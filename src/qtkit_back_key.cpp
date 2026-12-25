@@ -9,6 +9,7 @@
 #include <QDialog>
 #include <QKeyEvent>
 #include <QLoggingCategory>
+#include <QMessageBox>
 #include <QScreen>
 #include <QTouchEvent>
 #include <QWidget>
@@ -106,6 +107,11 @@ qtkit_back_key::qtkit_back_key(QApplication &application, std::function<bool()> 
 #ifdef Q_OS_ANDROID
 	m_dropped = std::make_unique<dropped_keys>(*this);
 	m_taken = take_from_android();
+	// Qt has Android draw a QMessageBox, whose window has the keys, and has it
+	// refuse Back where the box has buttons (QtMessageDialogHelper.java): a
+	// question stood until one was tapped (hydra, 2026-12-24). Read as each is
+	// shown; Android's file chooser is not asked for by it, and stays.
+	qputenv("QT_USE_ANDROID_NATIVE_DIALOGS", "0");
 #endif
 }
 
@@ -198,7 +204,12 @@ bool qtkit_back_key::went_back()
 				return true;
 			}
 	if (QWidget *modal = QApplication::activeModalWidget()) {
-		if (QDialog *dialog = qobject_cast<QDialog *>(modal))
+		if (qobject_cast<QMessageBox *>(modal)) {
+			// The button Escape stands for, and where none does, nothing: a
+			// box rejected is closed with no button clicked.
+			QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
+			QCoreApplication::sendEvent(modal, &escape);
+		} else if (QDialog *dialog = qobject_cast<QDialog *>(modal))
 			dialog->reject();
 		else
 			modal->close();

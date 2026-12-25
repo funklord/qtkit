@@ -8,6 +8,8 @@
 #include <QDialog>
 #include <QKeyEvent>
 #include <QMenu>
+#include <QMessageBox>
+#include <QPushButton>
 #include <QPointingDevice>
 #include <QTest>
 #include <QVBoxLayout>
@@ -82,6 +84,30 @@ void test_back(QApplication &application)
 	QTest::qWait(20);
 	check(back(&dialog) && !dialog.isVisible() && result == QDialog::Rejected && leaves == 1,
 	      "a dialog is cancelled");
+
+	{
+		QMessageBox box(QMessageBox::Question, QStringLiteral("Close it?"), QStringLiteral("There is more."),
+		                QMessageBox::NoButton, &window);
+		QPushButton *keep = box.addButton(QStringLiteral("Keep Open"), QMessageBox::RejectRole);
+		QPushButton *other = box.addButton(QStringLiteral("Close"), QMessageBox::DestructiveRole);
+		box.setEscapeButton(keep);
+		int clicks = 0;
+		QObject::connect(keep, &QPushButton::clicked, [&] { ++clicks; });
+		box.open();
+		QTest::qWait(20);
+		check(back(&box) && !box.isVisible() && clicks == 1 && box.clickedButton() == keep && leaves == 1,
+		      "a question is answered with its escape button");
+		// Two that are neither Cancel nor a way out: Escape does nothing.
+		QMessageBox must(QMessageBox::Question, QStringLiteral("Which?"), QStringLiteral("One of them."),
+		                 QMessageBox::NoButton, &window);
+		must.addButton(QStringLiteral("This"), QMessageBox::AcceptRole);
+		must.addButton(QStringLiteral("That"), QMessageBox::AcceptRole);
+		must.open();
+		QTest::qWait(20);
+		check(back(&must) && must.isVisible() && leaves == 1, "and one that has none stays, as for Escape");
+		must.done(0);
+		(void)other;
+	}
 
 	// Held, and sent twice over.
 	dialog.show();

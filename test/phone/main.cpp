@@ -271,5 +271,20 @@ int main(int argc, char **argv)
 		});
 	}
 	window.showMaximized();
+	if (app.arguments().contains("--ask")) {
+		QTimer::singleShot(3000, &window, [&] {
+			// As Android's own box, which Qt has it draw by itself.
+			if (app.arguments().contains("--box-as-qt"))
+				qputenv("QT_USE_ANDROID_NATIVE_DIALOGS", "1");
+			QMessageBox box(QMessageBox::Question, "Close it?", "There is more in it that would be lost.",
+			                QMessageBox::NoButton, &window);
+			QPushButton *keep = box.addButton("Keep Open", QMessageBox::RejectRole);
+			box.addButton("Close", QMessageBox::DestructiveRole);
+			box.setEscapeButton(keep);
+			SAY("asking");
+			box.exec();
+			SAY("answered %s", box.clickedButton() == keep ? "keep" : "else");
+		});
+	}
 	return app.exec();
 }
