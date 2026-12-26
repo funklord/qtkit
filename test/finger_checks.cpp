@@ -2,14 +2,18 @@
 
 #include "check.h"
 #include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_sheet.h"
 
 #include <QAbstractItemView>
+#include <QAccessible>
 #include <QApplication>
 #include <QComboBox>
 #include <QDialog>
 #include <QHeaderView>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenu>
+#include <QProxyStyle>
 #include <QListWidget>
 #include <QPlainTextEdit>
 #include <QPointingDevice>
@@ -371,6 +375,11 @@ QList<QPoint> line(QPoint from, const QPoint &to, int steps)
 
 void test_any_drag_scrolls()
 {
+	for (const int far : { 24, 60 }) {
+		rows list;
+		draw(list.viewport(), line(QPoint(100, 250), QPoint(100, 250 - far), far / 2));
+		check(list.at() == far - 8, "a slow finger scrolls as far as it goes, but for the 8 pixels it begins with");
+	}
 	{
 		// A thumb's arc: sideways at first, and then up.
 		rows list;
@@ -730,6 +739,84 @@ void test_hold()
 	check(menus == 1, "nor a tap that a busy program hears late");
 }
 
+// Of a list that a screen reader chooses in as well, whose choice has no
+// button down either.
+void test_no_reader()
+{
+	{
+		QListWidget list;
+		list.addItems({ QStringLiteral("a"), QStringLiteral("b"), QStringLiteral("c") });
+		list.resize(300, 300);
+		qtkit_scroll_by_finger(&list);
+		int read = 0, clicks = 0;
+		qtkit_choose_by_screen_reader(&list, [&](const QModelIndex &) { ++read; });
+		QObject::connect(&list, &QListWidget::itemClicked, [&] { ++clicks; });
+		list.show();
+		QTest::qWait(50);
+		tap(list.viewport(), list.visualItemRect(list.item(1)).center());
+		check(clicks == 1 && read == 0, "a tapped row is clicked, and is no screen reader's choice");
+		const QPoint last = list.visualItemRect(list.item(2)).center();
+		QTest::qWait(QApplication::doubleClickInterval() + 100);
+		QTest::touchEvent(list.viewport(), screen()).press(1, last, list.viewport());
+		QTest::qWait(700);
+		check(list.currentRow() == 2, "a row held is chosen");
+		QTouchEvent cancel(QEvent::TouchCancel, screen());
+		QApplication::sendEvent(list.windowHandle(), &cancel);
+		const QPoint in_window = list.viewport()->mapTo(&list, last);
+		QMouseEvent release(QEvent::MouseButtonRelease, in_window, in_window, list.viewport()->mapToGlobal(last),
+		                    Qt::LeftButton, Qt::NoButton, Qt::NoModifier, Qt::MouseEventNotSynthesized);
+		QApplication::sendEvent(list.windowHandle(), &release);
+		QTest::qWait(50);
+		check(list.currentRow() == 1 && read == 0, "and the one before it again, the finger taken away, by no reader");
+		list.setCurrentRow(0);
+		QTest::qWait(20);
+		read = 0;
+		QAccessibleInterface *cell = QAccessible::queryAccessibleInterface(&list)->tableInterface()->cellAt(1, 0);
+		cell->actionInterface()->doAction(QAccessibleActionInterface::toggleAction());
+		QTest::qWait(20);
+		check(read == 1, "a reader's choice after them is one");
+	}
+	// Where one click opens a file, it is an activation as well.
+	class at_one_click : public QProxyStyle {
+		int styleHint(StyleHint hint, const QStyleOption *option, const QWidget *widget, QStyleHintReturn *more) const override
+		{
+			return hint == SH_ItemView_ActivateItemOnSingleClick ? 1 : QProxyStyle::styleHint(hint, option, widget, more);
+		}
+	} style;
+	qtkit_set_in_window(true);
+	for (const bool one_click : { false, true }) {
+		for (const bool by_mouse : { false, true }) {
+			QWidget window;
+			window.resize(360, 640);
+			window.show();
+			QTest::qWait(50);
+			// Gone with its use, as a program's may be: a second choice read
+			// its action, and ended the program.
+			QMenu *menu = new QMenu(&window);
+			menu->setAttribute(Qt::WA_DeleteOnClose);
+			int done = 0;
+			menu->addAction(QStringLiteral("first"));
+			QObject::connect(menu->addAction(QStringLiteral("second")), &QAction::triggered, [&] { ++done; });
+			qtkit_popup_menu(menu, &window, QPoint());
+			QTest::qWait(50);
+			QListWidget *list = qtkit_open_sheet() ? qtkit_open_sheet()->findChild<QListWidget *>() : nullptr;
+			check(list != nullptr, "a menu's sheet to tap in");
+			if (!list)
+				continue;
+			if (one_click)
+				list->setStyle(&style);
+			const QPoint second = list->visualItemRect(list->item(1)).center();
+			if (by_mouse)
+				QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, second);
+			else
+				tap(list->viewport(), second);
+			QTest::qWait(50);
+			check(done == 1, "a row of a menu's sheet does what it says once");
+		}
+	}
+	qtkit_set_in_window(false);
+}
+
 void test_two_fingers()
 {
 	QWidget window;
@@ -812,6 +899,7 @@ void test_finger()
 	test_header();
 	test_dialog_from_a_link();
 	test_hold();
+	test_no_reader();
 	test_two_fingers();
 	test_caret();
 }

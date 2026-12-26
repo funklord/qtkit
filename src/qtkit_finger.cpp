@@ -123,6 +123,10 @@ public:
 	}
 	QPointF lately() const { return m_lately; }
 
+	// One sent from here. What it opens may run a loop of its own, a dialog's,
+	// and the fingers in that are the person's.
+	static bool own_event() { return s_sent_at >= 0 && QThread::currentThread()->loopLevel() == s_sent_at; }
+
 private:
 	explicit finger_filter(QObject *parent) : QObject(parent)
 	{
@@ -505,14 +509,10 @@ private:
 
 	void release(QWidget *widget, const QMouseEvent *mouse)
 	{
-		const int before = std::exchange(m_sent_at, QThread::currentThread()->loopLevel());
+		const int before = std::exchange(s_sent_at, QThread::currentThread()->loopLevel());
 		let_go(widget, mouse->modifiers());
-		m_sent_at = before;
+		s_sent_at = before;
 	}
-
-	// One sent from here. What it opens may run a loop of its own, a dialog's,
-	// and the fingers in that are the person's.
-	bool own_event() const { return m_sent_at >= 0 && QThread::currentThread()->loopLevel() == m_sent_at; }
 
 	bool strayed(const QMouseEvent *mouse) const
 	{
@@ -650,9 +650,9 @@ private:
 		QMouseEvent made(type, m_press.position, m_press.on_screen, m_press.on_screen, Qt::LeftButton, buttons,
 		                 Qt::NoModifier, m_press.source);
 		made.setTimestamp(at);
-		const int before = std::exchange(m_sent_at, QThread::currentThread()->loopLevel());
+		const int before = std::exchange(s_sent_at, QThread::currentThread()->loopLevel());
 		QApplication::sendEvent(text, &made);
-		m_sent_at = before;
+		s_sent_at = before;
 	}
 
 	// What was chosen in a list before the press, which chooses the row it is
@@ -672,8 +672,10 @@ private:
 			return;
 		const bool scrolls = view->hasAutoScroll();
 		view->setAutoScroll(false);
+		const int before = std::exchange(s_sent_at, QThread::currentThread()->loopLevel());
 		m_rows->select(m_chosen, QItemSelectionModel::ClearAndSelect);
 		m_rows->setCurrentIndex(m_current, QItemSelectionModel::NoUpdate);
+		s_sent_at = before;
 		view->setAutoScroll(scrolls);
 	}
 
@@ -800,7 +802,7 @@ private:
 	bool m_one = false;
 	bool m_taken = false;
 	bool m_let_go = false;
-	int m_sent_at = -1; // the loop an event is being sent in
+	static inline int s_sent_at = -1; // the loop an event is being sent in
 };
 
 class hold_filter : public QObject {
@@ -1034,6 +1036,11 @@ void qtkit_scroll_by_finger(QAbstractScrollArea *area)
 void qtkit_scroll_lists_by_finger(QApplication &)
 {
 	finger_filter::instance().every_list();
+}
+
+bool qtkit_finger_acts()
+{
+	return finger_filter::own_event();
 }
 
 void qtkit_menu_on_hold(QWidget *widget)

@@ -671,6 +671,14 @@ before the lift, which in a flick is some 33 px behind where Android had said
 the finger was: the flick went backwards, and was stopped. Where a busy
 phone tells of no other movement, that one is the whole of the finger's way.
 
+A press given as the finger lifts has no button down behind it, and
+`qtkit_choose_by_screen_reader()` told a reader from a finger by that button: a
+tap acted twice, and in a menu's sheet the second read an action whose menu was
+gone (fuzzypickles, 2026-12-25, SIGSEGV on Android 16). `qtkit_finger_acts()`
+says it now, for a program that asks the same; and a sheet that has done one
+thing does no other. Of the finger's way the 8 pixels it begins with are not
+scrolled, as in Android's own lists.
+
 The tries of 2026-12-17 found two faults, mended since:
 
 - **A tap was taken for a hold.** The half second was counted by the program's

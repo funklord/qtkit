@@ -357,6 +357,7 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 	auto picked = std::make_shared<QPointer<QAction>>();
 	auto opened = std::make_shared<QList<QPointer<QMenu>>>();
 	opened->append(menu);
+	auto done = std::make_shared<bool>(false);
 	auto list = std::make_shared<QPointer<row_list>>();
 	const auto show = [made, list, opened] {
 		if (opened->constLast())
@@ -366,6 +367,11 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 		made->place();
 	};
 	*list = new_list(made, name_of(menu), [=](QListWidgetItem *row) {
+		// It has done one thing, and the rows may be of a menu since gone.
+		if (*done) {
+			qCDebug(sheet_log, "a row chosen in a menu's sheet that has closed: left");
+			return;
+		}
 		if (row->data(k_back_role).toBool()) {
 			opened->removeLast();
 			// Later: the row clicked is one of those to go.
@@ -381,6 +387,7 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 			return;
 		}
 		*picked = action;
+		*done = true;
 		made->close();
 	});
 	const QPointer<QMenu> owner(menu);
@@ -983,7 +990,8 @@ private:
 		// A double tap is on one row; a program selecting them all is no choice.
 		if (on.size() != 1 || on.constFirst().height() != 1)
 			return;
-		if (QGuiApplication::mouseButtons() != Qt::NoButton || m_view->currentIndex() != m_current || m_waiting)
+		// A finger's row is chosen by its click.
+		if (qtkit_finger_acts() || QGuiApplication::mouseButtons() != Qt::NoButton || m_view->currentIndex() != m_current || m_waiting)
 			return;
 		m_waiting = true;
 		m_row = on.constFirst().topLeft();

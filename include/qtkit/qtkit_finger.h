@@ -39,6 +39,11 @@ void qtkit_scroll_by_finger(QAbstractScrollArea *area);
 // controls is asked for by name, above.
 void qtkit_scroll_lists_by_finger(QApplication &application);
 
+// Whether a finger's press or release is being given to a widget by the above,
+// for who would tell a finger from a key or a screen reader. A list has its press
+// as the finger lifts, and QGuiApplication::mouseButtons() has no button by then.
+bool qtkit_finger_acts();
+
 // A finger held still on `widget` for half a second and lifted asks for its
 // menu, as a right click does and by the same event: Qt asks nothing, and a
 // phone has no right button. For a list, its viewport().
