@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
+#include <QLoggingCategory>
 #include <QStyle>
 #include <QStyleHints>
 #include <QTextStream>
@@ -17,12 +18,19 @@
 /// @pkg_optional Qt6DBus defines QTKIT_HAVE_DBUS
 #ifdef QTKIT_HAVE_DBUS
 #include <QDBusConnection>
-#include <QDBusInterface>
-#include <QDBusReply>
+#include <QDBusError>
+#include <QDBusMessage>
+#include <QDBusPendingCall>
+#include <QDBusPendingCallWatcher>
 #include <QDBusVariant>
 
 #include "qtkit_portal_listener.h"
+
+#include <optional>
+#include <utility>
 #endif
+
+Q_LOGGING_CATEGORY(theme_log, "qtkit.theme", QtInfoMsg)
 
 namespace {
 
@@ -218,33 +226,89 @@ qtkit_scheme qtkit_scheme_from_files(const QStringList &paths)
 }
 
 #ifdef QTKIT_HAVE_DBUS
-int qtkit_portal_scheme(bool *asked)
+namespace {
+
+// A portal that is up answers in a few milliseconds; one that hangs held the
+// program for the bus's 25 seconds, twice, before its first window. What
+// comes later is waited for beside the program, and taken when it comes.
+constexpr int k_portal_ms = 1000;
+bool portal_late = false;
+std::optional<int> portal_answer;
+
+QDBusMessage portal_question()
 {
-	if (asked)
-		*asked = false;
-	if (!qtkit_session_bus_present())
-		return -1;
-	if (asked)
-		*asked = true;
-	QDBusInterface portal(QStringLiteral("org.freedesktop.portal.Desktop"),
-	                      QStringLiteral("/org/freedesktop/portal/desktop"),
-	                      QStringLiteral("org.freedesktop.portal.Settings"),
-	                      QDBusConnection::sessionBus());
-	if (!portal.isValid())
-		return -1;
-	const QDBusReply<QDBusVariant> reply =
-	    portal.call(QStringLiteral("Read"),
-	                QStringLiteral("org.freedesktop.appearance"),
-	                QStringLiteral("color-scheme"));
-	if (!reply.isValid())
+	QDBusMessage question = QDBusMessage::createMethodCall(
+	    QStringLiteral("org.freedesktop.portal.Desktop"), QStringLiteral("/org/freedesktop/portal/desktop"),
+	    QStringLiteral("org.freedesktop.portal.Settings"), QStringLiteral("Read"));
+	question << QStringLiteral("org.freedesktop.appearance") << QStringLiteral("color-scheme");
+	return question;
+}
+
+int portal_scheme_in(const QDBusMessage &reply)
+{
+	if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty())
 		return -1;
 	// The portal wraps the value twice: a variant holding a variant.
-	QVariant value = reply.value().variant();
-	if (value.canConvert<QDBusVariant>())
+	QVariant value = reply.arguments().constFirst();
+	while (value.canConvert<QDBusVariant>())
 		value = value.value<QDBusVariant>().variant();
 	bool number = false;
 	const int scheme = value.toInt(&number);
 	return number ? scheme : -1;
+}
+
+// One question at a time. The program is not held for it again until it has
+// answered, or says itself that something changed.
+void wait_for_portal(qtkit_theme *theme)
+{
+	static bool waiting = false;
+	if (!portal_late || std::exchange(waiting, true))
+		return;
+	QDBusPendingCallWatcher *watcher =
+	    new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(portal_question()), theme);
+	QObject::connect(watcher, &QDBusPendingCallWatcher::finished, theme, [theme, watcher] {
+		watcher->deleteLater();
+		const int said = portal_scheme_in(watcher->reply());
+		if (said < 0) {
+			qCInfo(theme_log, "the desktop's portal does not answer whether it is dark (%s)",
+			          qPrintable(watcher->error().name()));
+			return;
+		}
+		qCInfo(theme_log, "the desktop's portal answered late: %d", said);
+		portal_late = false;
+		portal_answer = said;
+		theme->reapply();
+		portal_answer.reset();
+	});
+	QObject::connect(watcher, &QObject::destroyed, [] { waiting = false; });
+}
+
+}
+
+void qtkit_portal_changed()
+{
+	portal_late = false;
+}
+
+int qtkit_portal_scheme(bool *asked)
+{
+	if (asked)
+		*asked = false;
+	if (portal_answer)
+		return *portal_answer;
+	if (!qtkit_session_bus_present() || portal_late)
+		return -1;
+	if (asked)
+		*asked = true;
+	const QDBusMessage reply = QDBusConnection::sessionBus().call(portal_question(), QDBus::Block, k_portal_ms);
+	const QDBusError error(reply);
+	if (error.type() == QDBusError::NoReply || error.type() == QDBusError::Timeout ||
+	    error.type() == QDBusError::TimedOut) {
+		qCInfo(theme_log, "the desktop's portal has not said in %d ms whether it is dark; gone on without",
+		       k_portal_ms);
+		portal_late = true;
+	}
+	return portal_scheme_in(reply);
 }
 #else
 int qtkit_portal_scheme(bool *asked)
@@ -396,6 +460,9 @@ void qtkit_theme::reapply()
 	if (m_applying)
 		return;
 	const qtkit_scheme want = resolve();
+#ifdef QTKIT_HAVE_DBUS
+	wait_for_portal(this);
+#endif
 	// Repainting every widget is not free, a desktop that sends several
 	// notices for one change is ordinary, and setPalette raises the very
 	// event a platform may report a system change through.

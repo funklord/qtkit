@@ -20,6 +20,9 @@ inline bool qtkit_session_bus_present()
 	return !qEnvironmentVariableIsEmpty("DBUS_SESSION_BUS_ADDRESS");
 }
 
+// It is there after all, where it had stopped being asked.
+void qtkit_portal_changed();
+
 class portal_listener : public QObject {
 	Q_OBJECT
 
@@ -42,8 +45,10 @@ private:
 	{
 		// The portal reports every setting on this desktop; one matters.
 		if (space == QLatin1String("org.freedesktop.appearance") &&
-		    key == QLatin1String("color-scheme"))
+		    key == QLatin1String("color-scheme")) {
+			qtkit_portal_changed();
 			m_theme->reapply();
+		}
 	}
 
 private:

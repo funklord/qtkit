@@ -507,6 +507,52 @@ void test_notifier_without_bus()
 	check(notifier.live() == 0, "notifier: nothing is up with no bus");
 }
 
+// A desktop's portal that answers when it is told to.
+struct slow_portal : QDBusVirtualObject {
+	QList<QDBusMessage> asked;
+	QString introspect(const QString &) const override { return QString(); }
+	bool handleMessage(const QDBusMessage &message, const QDBusConnection &) override
+	{
+		asked.append(message);
+		return true;
+	}
+};
+
+// Last of all that would ask the session bus: it is the first one named.
+void test_slow_portal(QApplication &application)
+{
+	private_bus bus;
+	const bool started = bus.start();
+	check(started, "a bus of its own for the portal");
+	if (!started)
+		return;
+	desktop none("");
+	qputenv("DBUS_SESSION_BUS_ADDRESS", bus.address.toLatin1());
+	QDBusConnection side = QDBusConnection::connectToBus(bus.address, QStringLiteral("portal"));
+	slow_portal portal;
+	side.registerVirtualObject(QStringLiteral("/org/freedesktop/portal/desktop"), &portal);
+	side.registerService(QStringLiteral("org.freedesktop.portal.Desktop"));
+	{
+		QElapsedTimer clock;
+		clock.start();
+		qtkit_theme theme(application);
+		check(clock.elapsed() < 5000, "a portal that hangs does not hold the start for long");
+		check(theme.applied() == qtkit_scheme::light, "which goes on with what else says");
+		clock.start();
+		theme.reapply();
+		check(clock.elapsed() < 500, "nor is it waited for again");
+		wait_until([&] { return portal.asked.size() >= 2; });
+		check(portal.asked.size() == 2, "it was asked once more, beside the program");
+		if (portal.asked.size() == 2)
+			side.send(portal.asked.at(1).createReply(
+			    QVariant::fromValue(QDBusVariant(QVariant::fromValue(QDBusVariant(uint(1)))))));
+		check(wait_until([&] { return theme.applied() == qtkit_scheme::dark; }), "and its answer is taken as it comes");
+		theme.set_choice(qtkit_choice::light);
+	}
+	QDBusConnection::disconnectFromBus(QStringLiteral("portal"));
+	qputenv("DBUS_SESSION_BUS_ADDRESS", "");
+}
+
 // What keeps things awake, faked: screen saver, portal, power manager and
 // logind, every call kept as "member arguments".
 struct fake_keeper : QDBusVirtualObject {
@@ -886,6 +932,7 @@ int main(int argc, char **argv)
 	test_start_apart();
 	test_text(application);
 	test_plain(application);
+	test_slow_portal(application);
 	std::printf("%d check(s), %d failure(s)\n", checks_made(), checks_failed());
 	return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
 }

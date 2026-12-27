@@ -127,6 +127,7 @@ and why it beat the others:
 |---|---|---|
 | Consult order, 0 and -1 from the portal both falling through | hydra, src/theme.cpp | the settled order; snurra and situ skipped the portal |
 | Portal read behind `DBUS_SESSION_BUS_ADDRESS` | hydra, src/session_bus.h; beerssh | asking with no bus autolaunches an unreaped `dbus-daemon` |
+| The portal waited for one second, and then beside the program | new | one that hung held a start for 50 seconds before its first window: Qt's D-Bus interface asks what it is, then the question, 25 each (2026-12-28). What it says later is applied as it comes |
 | Desktop files read session first | snurra, situ | measured on a machine with TDE and LXQt both installed; hydra read the first file present |
 | `~/.config/kdeglobals` for KDE | hydra | snurra and situ read only TDE's and KDE 3's |
 | One reader for both dialects, sections respected | hydra `color_scheme_from` | a hex in kdeglobals or a triple in lxqt.conf is still read |
