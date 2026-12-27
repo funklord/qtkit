@@ -122,6 +122,7 @@ public:
 		return (content > 0 ? -by : by) >= 4;
 	}
 	QPointF lately() const { return m_lately; }
+	int down_for() const { return own_event() ? int(m_down.elapsed()) : 0; }
 
 	// One sent from here. What it opens may run a loop of its own, a dialog's,
 	// and the fingers in that are the person's.
@@ -320,6 +321,7 @@ private:
 	{
 		// A lift nobody heard, as under a menu that opened.
 		end_scroll(false, 0);
+		m_down.start();
 		m_began = press->timestamp();
 		m_from = m_start = press->globalPosition();
 		m_against = m_moved = m_lifting = false;
@@ -775,6 +777,7 @@ private:
 	bool m_moved = false;
 	bool m_lifting = false;
 	quint64 m_began = 0;
+	QElapsedTimer m_down; // since then, by a clock that can be read
 	QList<QPointer<QAbstractScrollArea>> m_under;
 	QPointer<QAbstractScrollArea> m_area; // that goes with the finger
 	bool m_across = false;
@@ -1041,6 +1044,11 @@ void qtkit_scroll_lists_by_finger(QApplication &)
 bool qtkit_finger_acts()
 {
 	return finger_filter::own_event();
+}
+
+int qtkit_finger_down_for()
+{
+	return finger_filter::instance().down_for();
 }
 
 void qtkit_menu_on_hold(QWidget *widget)

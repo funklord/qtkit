@@ -695,6 +695,36 @@ void test_combo()
 	combo->hidePopup();
 }
 
+// What a list's widget is told as it is given a press.
+struct press_age : QObject {
+	int had = -1;
+	bool eventFilter(QObject *, QEvent *event) override
+	{
+		if (event->type() == QEvent::MouseButtonPress)
+			had = qtkit_finger_down_for();
+		return false;
+	}
+};
+
+void test_down_for()
+{
+	rows list;
+	press_age late, soon;
+	list.viewport()->installEventFilter(&late);
+	tap(list.viewport(), QPoint(50, 100), 700);
+	check(late.had >= 450, "a list's late press says how long the finger was down by then");
+	QTest::mousePress(list.viewport(), Qt::LeftButton, Qt::NoModifier, QPoint(50, 100));
+	check(late.had == 0, "a mouse's was not down before it");
+	QTest::mouseRelease(list.viewport(), Qt::LeftButton, Qt::NoModifier, QPoint(50, 100));
+	QPushButton button;
+	button.resize(100, 100);
+	button.show();
+	QTest::qWait(50);
+	button.installEventFilter(&soon);
+	tap(&button, QPoint(50, 50));
+	check(soon.had == 0, "nor a finger whose press came at once");
+}
+
 void test_hold()
 {
 	QListWidget list;
@@ -898,6 +928,7 @@ void test_finger()
 	test_combo();
 	test_header();
 	test_dialog_from_a_link();
+	test_down_for();
 	test_hold();
 	test_no_reader();
 	test_two_fingers();

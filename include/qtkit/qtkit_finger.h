@@ -44,6 +44,11 @@ void qtkit_scroll_lists_by_finger(QApplication &application);
 // as the finger lifts, and QGuiApplication::mouseButtons() has no button by then.
 bool qtkit_finger_acts();
 
+// How long the finger had been down, in milliseconds, as a widget is given its
+// press: half a second in a list, where it was held. For who counts a hold of
+// their own from the press. 0 in a press that came at once, and of a mouse.
+int qtkit_finger_down_for();
+
 // A finger held still on `widget` for half a second and lifted asks for its
 // menu, as a right click does and by the same event: Qt asks nothing, and a
 // phone has no right button. For a list, its viewport().

@@ -675,6 +675,12 @@ before the lift, which in a flick is some 33 px behind where Android had said
 the finger was: the flick went backwards, and was stopped. Where a busy
 phone tells of no other movement, that one is the whole of the finger's way.
 
+A row's press comes late, and a program that counts a hold of its own from it
+opened its menu half a second after the hold: fuzznet kept a clock of every press
+its windows heard, and snurra took half a second off where it knew the list for
+ours. `qtkit_finger_down_for()` says how long the finger had been down by then
+(2026-12-27).
+
 A press given as the finger lifts has no button down behind it, and
 `qtkit_choose_by_screen_reader()` told a reader from a finger by that button: a
 tap acted twice, and in a menu's sheet the second read an action whose menu was
