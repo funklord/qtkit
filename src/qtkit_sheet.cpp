@@ -34,6 +34,7 @@
 #include <QPlainTextEdit>
 #include <QPointer>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QTextDocument>
 #include <QTextEdit>
@@ -71,6 +72,15 @@ public:
 		m_content = new QVBoxLayout(m_panel);
 		window->installEventFilter(this);
 	}
+	// Gone with its window, which closes nothing in it. Said once the window is
+	// gone whole: what hears it may be half of what is being taken down.
+	~sheet() override
+	{
+		if (m_closed && qApp) {
+			qCDebug(sheet_log, "a sheet went with its window; taken as closed");
+			QMetaObject::invokeMethod(qApp, std::exchange(m_closed, nullptr), Qt::QueuedConnection);
+		}
+	}
 
 	QVBoxLayout *content() const { return m_content; }
 	void on_closed(std::function<void()> closed) { m_closed = std::move(closed); }
@@ -102,6 +112,10 @@ protected:
 		// (fuzzypickles, 2026-12-24).
 		if (watched == m_window && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest))
 			place();
+		// The program put the window away, which leaves nobody to answer; not
+		// a window made small, which is said to be hidden as well.
+		if (watched == m_window && event->type() == QEvent::Hide && !event->spontaneous())
+			QMetaObject::invokeMethod(this, &QWidget::close, Qt::QueuedConnection);
 		return QWidget::eventFilter(watched, event);
 	}
 
@@ -263,6 +277,25 @@ private:
 	bool m_said_why = false;
 };
 
+// As tall as its words, and scrolled where the sheet has no room for them all:
+// the end of a long error was cut off, with nothing to say so.
+class message_area : public QScrollArea {
+public:
+	explicit message_area(QWidget *parent) : QScrollArea(parent)
+	{
+		setFrameShape(QFrame::NoFrame);
+		setWidgetResizable(true);
+		setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+	}
+	bool hasHeightForWidth() const override { return true; }
+	int heightForWidth(int width) const override { return widget() ? widget()->heightForWidth(width) : -1; }
+	QSize sizeHint() const override { return widget() ? widget()->sizeHint() : QScrollArea::sizeHint(); }
+	QSize minimumSizeHint() const override
+	{
+		return QSize(widget() ? widget()->minimumSizeHint().width() : 0, fontMetrics().lineSpacing());
+	}
+};
+
 row_list *new_list(sheet *in, const QString &name, const std::function<void(QListWidgetItem *)> &act)
 {
 	row_list *list = new row_list(in);
@@ -337,7 +370,7 @@ void fill(row_list *list, QMenu *menu, const QMenu *from)
 		const bool own_tip = !action->isEnabled() && !Qt::mightBeRichText(tip) &&
 		                     bare(tip) != bare(without_marks(action->text()).section(QLatin1Char('\t'), 0, 0));
 		QListWidgetItem *row = list->add(action->icon(), text, own_tip ? tip : QString());
-		row->setData(k_action_role, QVariant::fromValue<QObject *>(action));
+		row->setData(k_action_role, QVariant::fromValue(QPointer<QObject>(action)));
 		if (action->isCheckable())
 			row->setCheckState(action->isChecked() ? Qt::Checked : Qt::Unchecked);
 		// Shown as it is, and not turned by a tap on its box.
@@ -378,9 +411,12 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 			QMetaObject::invokeMethod(made, show, Qt::QueuedConnection);
 			return;
 		}
-		QAction *action = qobject_cast<QAction *>(row->data(k_action_role).value<QObject *>());
-		if (!action)
+		QAction *action = qobject_cast<QAction *>(row->data(k_action_role).value<QPointer<QObject>>().data());
+		if (!action) {
+			qCInfo(sheet_log, "\"%s\" is gone from its menu, which was filled anew; nothing is chosen",
+			       qPrintable(row->text()));
 			return;
+		}
 		if (action->menu()) {
 			opened->append(action->menu());
 			QMetaObject::invokeMethod(made, show, Qt::QueuedConnection);
@@ -529,8 +565,15 @@ private:
 		}
 		if (QPlainTextEdit *text = qobject_cast<QPlainTextEdit *>(on))
 			return text->createStandardContextMenu(text->viewport()->mapFromGlobal(at));
-		if (QTextEdit *text = qobject_cast<QTextEdit *>(on))
-			return text->createStandardContextMenu(text->viewport()->mapFromGlobal(at));
+		// Which wants the place in the whole text, and not in what is seen of it:
+		// scrolled, its Copy Link copied another.
+		if (QTextEdit *text = qobject_cast<QTextEdit *>(on)) {
+			const QScrollBar *across = text->horizontalScrollBar();
+			return text->createStandardContextMenu(
+			    text->viewport()->mapFromGlobal(at) +
+			    QPoint(text->isRightToLeft() ? across->maximum() - across->value() : across->value(),
+			           text->verticalScrollBar()->value()));
+		}
 		// Qt makes one of its own for text that can be selected, and hands it
 		// to nobody. qtkit's label has a Copy of its own already.
 		if (QLabel *label = qobject_cast<QLabel *>(on);
@@ -704,17 +747,21 @@ QAction *qtkit_exec_menu(QMenu *menu, QWidget *context, const QPoint &global)
 {
 	if (!in_window)
 		return menu->exec(global);
-	QEventLoop loop;
-	QPointer<QAction> result;
-	bool done = false;
-	menu_sheet(menu, context, [&](QAction *chosen) {
-		result = chosen;
-		done = true;
-		loop.quit();
+	// Held by both: a program told to end leaves the loop with the sheet up.
+	struct answer {
+		QEventLoop loop;
+		QPointer<QAction> chosen;
+		bool done = false;
+	};
+	const auto said = std::make_shared<answer>();
+	menu_sheet(menu, context, [said](QAction *chosen) {
+		said->chosen = chosen;
+		said->done = true;
+		said->loop.quit();
 	});
-	if (!done)
-		loop.exec();
-	return result;
+	if (!said->done)
+		said->loop.exec();
+	return said->chosen;
 }
 
 void qtkit_hold_taps_for_menus(QApplication &application)
@@ -768,13 +815,16 @@ void qtkit_show_message(QWidget *context, const QString &title, const QString &t
 	body->setObjectName(QStringLiteral("qtkit_sheet_text"));
 	body->setTextFormat(format);
 	body->setText(text);
+	message_area *area = new message_area(made);
+	area->setWidget(body);
+	qtkit_scroll_by_finger(area);
 	QPushButton *ok = new QPushButton(QCoreApplication::translate("qtkit_sheet", "OK"), made);
 	ok->setObjectName(QStringLiteral("qtkit_sheet_ok"));
 	if (qtkit_finger())
 		ok->setMinimumHeight(qtkit_style::k_target);
 	QObject::connect(ok, &QPushButton::clicked, made, &QWidget::close);
 	made->content()->addWidget(heading);
-	made->content()->addWidget(body);
+	made->content()->addWidget(area);
 	made->content()->addWidget(ok, 0, Qt::AlignRight);
 	made->open();
 	ok->setFocus();

@@ -26,10 +26,12 @@
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QScrollBar>
 #include <QSpinBox>
 #include <QStandardItemModel>
 #include <QTest>
+#include <QTextBrowser>
 #include <QTextCursor>
 #include <QTimer>
 #include <QToolButton>
@@ -247,6 +249,78 @@ void close_open()
 	if (QWidget *open = qtkit_open_sheet())
 		open->close();
 	QApplication::processEvents();
+}
+
+// What the program does under an open sheet.
+void test_gone_under()
+{
+	QWidget window;
+	window.resize(360, 640);
+	window.show();
+	QMenu recent;
+	recent.addAction(QStringLiteral("one"));
+	qtkit_popup_menu(&recent, &window, QPoint());
+	QApplication::processEvents();
+	recent.clear();
+	int taken = 0;
+	QObject::connect(recent.addAction(QStringLiteral("two")), &QAction::triggered, [&] { ++taken; });
+	click(list_in(&window), QStringLiteral("one"));
+	check(taken == 0 && qtkit_open_sheet(), "a row whose action is gone does nothing");
+	close_open();
+
+	// Bounded: before this was mended it never came back.
+	for (const bool deleted : { true, false }) {
+		QDialog *dialog = new QDialog;
+		dialog->setAttribute(Qt::WA_DeleteOnClose, deleted);
+		dialog->show();
+		QMenu menu;
+		menu.addAction(QStringLiteral("one"));
+		int hides = 0;
+		QObject::connect(&menu, &QMenu::aboutToHide, [&] { ++hides; });
+		QTimer::singleShot(0, dialog, &QWidget::close);
+		QTimer late;
+		late.setSingleShot(true);
+		QObject::connect(&late, &QTimer::timeout, [] { qFatal("a menu's sheet outlived its window"); });
+		late.start(10000);
+		check(!qtkit_exec_menu(&menu, dialog, QPoint()) && hides == 1,
+		      deleted ? "a menu ends with the window it is in" : "and with one that is put away");
+		if (!deleted)
+			delete dialog;
+	}
+
+	QTextBrowser text;
+	qtkit_menus_in_window(*qApp);
+	QString links;
+	for (int at = 0; at < 200; ++at)
+		links += QStringLiteral("<p><a href='http://x/%1'>link number %1</a></p>").arg(at);
+	text.setHtml(links);
+	text.resize(400, 600);
+	text.show();
+	QApplication::processEvents();
+	text.verticalScrollBar()->setValue(1500);
+	QPoint at(30, 100);
+	while (at.y() < 200 && text.anchorAt(at).isEmpty())
+		++at.ry();
+	QContextMenuEvent event(QContextMenuEvent::Mouse, at, text.viewport()->mapToGlobal(at));
+	QApplication::sendEvent(text.viewport(), &event);
+	QApplication::processEvents();
+	QApplication::clipboard()->clear();
+	for (const QString &row : rows(list_in(&text)))
+		if (row.contains(QLatin1String("Link")))
+			click(list_in(&text), row);
+	check(!text.anchorAt(at).isEmpty() && QApplication::clipboard()->text() == text.anchorAt(at),
+	      "the link copied from a scrolled text is the one under the finger");
+	close_open();
+
+	qtkit_show_message(&window, QStringLiteral("Title"), QStringLiteral("A sentence that has to be read. ").repeated(80));
+	QApplication::processEvents();
+	QLabel *words = window.findChild<QLabel *>(QStringLiteral("qtkit_sheet_text"));
+	QScrollArea *area = window.findChild<QScrollArea *>();
+	QPushButton *ok = window.findChild<QPushButton *>(QStringLiteral("qtkit_sheet_ok"));
+	check(words->height() >= words->heightForWidth(words->width()) && area->verticalScrollBar()->maximum() > 0 &&
+	          ok->height() >= ok->sizeHint().height() && ok->geometry().bottom() < ok->parentWidget()->height(),
+	      "a message longer than the sheet is scrolled, over its OK");
+	close_open();
 }
 
 void test_described()
@@ -566,6 +640,7 @@ void test_sheet(QApplication &application)
 	test_values();
 	test_described();
 	test_own_menus();
+	test_gone_under();
 	int activated = -1;
 	QObject::connect(&combo, &QComboBox::activated, [&](int at) { activated = at; });
 	qobject_cast<QStandardItemModel *>(combo.model())->item(2)->setEnabled(false);
