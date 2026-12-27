@@ -108,7 +108,9 @@ public:
 
 private:
 	QString key_of(const QModelIndex &index) const;
-	void note(const QModelIndex &parent);
+	QString way_to(const QString &way, const QModelIndex &index) const;
+	void note(const QModelIndex &parent, const QString &way);
+	void open(const QModelIndex &parent, const QString &way);
 	void find(const QModelIndex &parent, QHash<QString, QModelIndex> &found) const;
 
 	QPointer<QAbstractScrollArea> m_view;
@@ -116,7 +118,7 @@ private:
 	int m_down = 0, m_across = 0;
 	QString m_current;
 	QStringList m_chosen;
-	QHash<QString, bool> m_open;
+	QHash<QString, bool> m_open, m_open_anywhere;
 	bool m_done = false;
 };
 

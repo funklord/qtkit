@@ -362,6 +362,7 @@ Decides: lists
 | The place kept by scroll and by the chosen row's key | fuzznet `gui/keep_place.h` | fuzzypickles `gui/src/keep_scroll.h` kept the scroll alone, for any scroll area, which this does too |
 | Every chosen row, and what was open | snurra, src/library.cpp | fuzznet kept one row, and a tree came back shut |
 | A click on a row remade meanwhile | snurra, src/library.cpp | Qt goes by the index, which a refill drops, and says nothing: no folder opened while ten thousand tunes were read. The row goes by a name the program gives; snurra's was inside its own view, and mended a double click and a folder's tap |
+| A branch known by the names on the way to it | new | of two called `src` the first was opened or shut as the last had been (2026-12-28). One that moved goes by its own name |
 | The scroll last, after the layout | all three | choosing a row scrolls to it, and the bar's range is not known before |
 
 **By the keyboard and a remote** (`qtkit_open_by_keys`, beerssh

@@ -158,8 +158,8 @@ public:
 	    : QObject(view), m_view(view), m_name(std::move(name))
 	{
 		view->viewport()->installEventFilter(this);
-		connect(view, &QAbstractItemView::clicked, this, [this] { m_clicked = true; });
-		connect(view, &QAbstractItemView::doubleClicked, this, [this] { m_doubled = true; });
+		connect(view, &QAbstractItemView::clicked, this, [this] { ++m_clicked; });
+		connect(view, &QAbstractItemView::doubleClicked, this, [this] { ++m_doubled; });
 	}
 
 protected:
@@ -176,7 +176,6 @@ protected:
 		                          : QString();
 		const bool same = !under.isEmpty() && under == m_pressed;
 		if (type == QEvent::MouseButtonRelease) {
-			m_clicked = false;
 			// The release after a double click is no click of its own.
 			if (same && !m_second)
 				after(at, under, &m_clicked, &QAbstractItemView::clicked, "click");
@@ -185,7 +184,6 @@ protected:
 		m_pressed = under;
 		m_second = type == QEvent::MouseButtonDblClick;
 		if (type == QEvent::MouseButtonDblClick) {
-			m_doubled = false;
 			if (same)
 				after(at, under, &m_doubled, &QAbstractItemView::doubleClicked, "double click");
 		}
@@ -196,16 +194,20 @@ private:
 	QString named(const QPoint &at) const
 	{
 		const QModelIndex index = m_view->indexAt(at);
-		return !index.isValid() ? QString() : m_name ? m_name(index) : index.siblingAtColumn(0).data().toString();
+		// Beside the row is a tree's arrow, which opens a branch and is no
+		// click on it.
+		if (!index.isValid() || !m_view->visualRect(index).contains(at))
+			return QString();
+		return m_name ? m_name(index) : index.siblingAtColumn(0).data().toString();
 	}
 
 	// Once the view has had the event, and where it said nothing of it.
-	void after(const QPoint &at, const QString &name, const bool *told,
+	void after(const QPoint &at, const QString &name, const int *told,
 	           void (QAbstractItemView::*tell)(const QModelIndex &), const char *what)
 	{
-		QTimer::singleShot(0, this, [this, at, name, told, tell, what] {
+		QTimer::singleShot(0, this, [this, at, name, told, before = *told, tell, what] {
 			// Remade once more, perhaps, and another row there.
-			if (*told || named(at) != name)
+			if (*told != before || named(at) != name)
 				return;
 			qCDebug(list_log, "the list was remade during a %s on \"%s\"; taken as the %s it is", what,
 			        qPrintable(name), what);
@@ -217,8 +219,10 @@ private:
 	std::function<QString(const QModelIndex &)> m_name;
 	QString m_pressed;
 	bool m_second = false;
-	bool m_clicked = false;
-	bool m_doubled = false;
+	// How many the view has said: a double click's two lifts may both come
+	// before the first is looked into.
+	int m_clicked = 0;
+	int m_doubled = 0;
 };
 
 }
@@ -456,7 +460,7 @@ qtkit_keep_place::qtkit_keep_place(QAbstractScrollArea *view, int column, int ro
 		if (const QString key = key_of(index); !key.isEmpty() && !m_chosen.contains(key))
 			m_chosen << key;
 	if (qobject_cast<QTreeView *>(view))
-		note(items->rootIndex());
+		note(items->rootIndex(), QString());
 }
 
 qtkit_keep_place::~qtkit_keep_place()
@@ -469,7 +473,14 @@ QString qtkit_keep_place::key_of(const QModelIndex &index) const
 	return index.isValid() ? index.siblingAtColumn(m_column).data(m_role).toString() : QString();
 }
 
-void qtkit_keep_place::note(const QModelIndex &parent)
+// A branch by the names on the way to it, as two may have the same one of their
+// own.
+QString qtkit_keep_place::way_to(const QString &way, const QModelIndex &index) const
+{
+	return way + QChar(0x1f) + key_of(index);
+}
+
+void qtkit_keep_place::note(const QModelIndex &parent, const QString &way)
 {
 	const QTreeView *tree = static_cast<const QTreeView *>(m_view.data());
 	const QAbstractItemModel *model = tree->model();
@@ -477,8 +488,29 @@ void qtkit_keep_place::note(const QModelIndex &parent)
 		const QModelIndex at = model->index(row, 0, parent);
 		if (model->rowCount(at) == 0)
 			continue;
-		m_open.insert(key_of(at), tree->isExpanded(at));
-		note(at);
+		const QString here = way_to(way, at);
+		const bool open = tree->isExpanded(at);
+		if (!m_open.contains(here))
+			m_open.insert(here, open);
+		if (!m_open_anywhere.contains(key_of(at)))
+			m_open_anywhere.insert(key_of(at), open);
+		note(at, here);
+	}
+}
+
+void qtkit_keep_place::open(const QModelIndex &parent, const QString &way)
+{
+	QTreeView *tree = static_cast<QTreeView *>(m_view.data());
+	const QAbstractItemModel *model = tree->model();
+	for (int row = 0; row < model->rowCount(parent); ++row) {
+		const QModelIndex at = model->index(row, 0, parent);
+		const QString here = way_to(way, at);
+		// Under another branch now, it is known by its own name.
+		if (const auto known = m_open.constFind(here); known != m_open.cend())
+			tree->setExpanded(at, *known);
+		else if (const auto own = m_open_anywhere.constFind(key_of(at)); own != m_open_anywhere.cend())
+			tree->setExpanded(at, *own);
+		open(at, here);
 	}
 }
 
@@ -503,12 +535,10 @@ void qtkit_keep_place::restore()
 	QAbstractItemView *items = qobject_cast<QAbstractItemView *>(m_view.data());
 	if (items && items->model() && items->selectionModel()) {
 		QHash<QString, QModelIndex> found;
-		if (!m_current.isEmpty() || !m_chosen.isEmpty() || !m_open.isEmpty())
+		if (!m_current.isEmpty() || !m_chosen.isEmpty())
 			find(items->rootIndex(), found);
-		if (QTreeView *tree = qobject_cast<QTreeView *>(items))
-			for (auto open = m_open.cbegin(); open != m_open.cend(); ++open)
-				if (const QModelIndex at = found.value(open.key()); at.isValid())
-					tree->setExpanded(at, open.value());
+		if (qobject_cast<QTreeView *>(items) && !m_open.isEmpty())
+			open(items->rootIndex(), QString());
 		if (const QModelIndex at = found.value(m_current); at.isValid() && !m_current.isEmpty()) {
 			// Without going to it: a tree opens whatever is folded over the
 			// row it goes to, and a branch folded over the current one opened

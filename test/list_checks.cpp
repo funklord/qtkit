@@ -187,6 +187,27 @@ void test_place()
 	      "it stays folded, with the row current in it");
 	check(tree.hasAutoScroll(), "and the keys take the view along as before");
 
+	{
+		QTreeWidget twins;
+		const auto grow = [&] {
+			twins.clear();
+			for (const char *name : { "one", "two" }) {
+				QTreeWidgetItem *top = new QTreeWidgetItem(&twins, { QString::fromLatin1(name) });
+				for (const char *same : { "src", "test" })
+					new QTreeWidgetItem(new QTreeWidgetItem(top, { QString::fromLatin1(same) }), { QStringLiteral("file") });
+			}
+		};
+		grow();
+		twins.show();
+		twins.topLevelItem(1)->child(0)->setExpanded(true);
+		{
+			const qtkit_keep_place place(&twins);
+			grow();
+		}
+		check(!twins.topLevelItem(0)->child(0)->isExpanded() && twins.topLevelItem(1)->child(0)->isExpanded(),
+		      "of two branches of one name, the one that was open is");
+	}
+
 	QPlainTextEdit log;
 	log.resize(200, 100);
 	log.show();
@@ -237,6 +258,26 @@ void test_clicks()
 			mouse(tree.viewport(), QEvent::MouseButtonRelease, at);
 			QApplication::processEvents();
 		};
+		{
+			// A program that is busy hears it all at once.
+			clicks = doubles = 0;
+			for (const QEvent::Type type : { QEvent::MouseButtonPress, QEvent::MouseButtonRelease, QEvent::MouseButtonDblClick,
+			                                 QEvent::MouseButtonRelease })
+				mouse(tree.viewport(), type, at);
+			QApplication::processEvents();
+			check(clicks == 1 && doubles == 1, "a double click heard all at once is told once");
+			QTreeWidgetItem *branch = tree.topLevelItem(1);
+			new QTreeWidgetItem(branch, { QStringLiteral("under it") });
+			QApplication::processEvents();
+			clicks = 0;
+			const QRect row = tree.visualItemRect(branch);
+			const QPoint arrow(row.left() - tree.indentation() / 2, row.center().y());
+			mouse(tree.viewport(), QEvent::MouseButtonPress, arrow);
+			mouse(tree.viewport(), QEvent::MouseButtonRelease, arrow);
+			QApplication::processEvents();
+			check(branch->isExpanded() && clicks == 0, "a branch opened by its arrow is not clicked");
+			branch->setExpanded(false);
+		}
 		twice(false);
 		check(clicks == 1 && doubles == 1, "a double click is one click and one double");
 		twice(true);
