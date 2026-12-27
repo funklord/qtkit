@@ -1275,8 +1275,10 @@ Decides: fields
   the one whose words stand in the field, and the blank is read out as "None". netcfgd's list of
   countries is about regulatory domains and stays there.
 - **A line that grows with its text** (fuzznet `gui/line_box.h`). New:
-  signals in place of functions; what goes past the most allowed is cut
-  from what was just put in, not from the end of what was there; the rows
+  signals in place of functions; what goes past the most allowed is not put
+  in, and where it comes by another way is cut from what was just added. Cut
+  afterwards by itself, it was undone back in and cut again, and nothing before
+  it could be undone (2026-12-28); the rows
   and the font can change. A hint that changes is painted (fuzznet's, sec
   2015): Qt 6.12's `QPlainTextEdit` paints only as one appears or goes.
 

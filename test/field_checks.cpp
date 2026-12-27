@@ -14,6 +14,7 @@
 #include <QComboBox>
 #include <QCompleter>
 #include <QImage>
+#include <QInputMethodEvent>
 #include <QInputMethodQueryEvent>
 #include <QKeyEvent>
 #include <QLineEdit>
@@ -24,6 +25,7 @@
 #include <QScrollArea>
 #include <QSpinBox>
 #include <QTest>
+#include <QTextCursor>
 #include <QTimer>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -149,6 +151,29 @@ void test_line()
 	type(box, QStringLiteral("x"));
 	check(box->text() == QLatin1String("12345") && box->textCursor().position() == 2,
 	      "past the most a key is not taken, and what was there stays");
+	{
+		qtkit_line_box undone;
+		undone.setMaxLength(5);
+		type(&undone, QStringLiteral("abc"));
+		undone.moveCursor(QTextCursor::Start);
+		type(&undone, QStringLiteral("xyz"));
+		check(undone.text() == QLatin1String("xyabc"), "or there is nothing to undo");
+		undone.undo();
+		check(undone.text() == QLatin1String("abc"), "a key too many leaves what went before to be undone");
+		undone.moveCursor(QTextCursor::End);
+		QInputMethodEvent words;
+		words.setCommitString(QStringLiteral("defg"));
+		QApplication::sendEvent(&undone, &words);
+		check(undone.text() == QLatin1String("abcde"), "a keyboard's word is taken as far as it goes");
+		undone.undo();
+		check(undone.text() == QLatin1String("abc"), "and undone");
+		QApplication::clipboard()->setText(QStringLiteral("1234"));
+		undone.setTextCursor([&] { QTextCursor all(undone.document()); all.setPosition(1, QTextCursor::KeepAnchor); return all; }());
+		undone.paste();
+		check(undone.text() == QLatin1String("123bc"), "as is what is pasted, in place of what was chosen");
+		undone.undo();
+		check(undone.text() == QLatin1String("abc"), "and that too");
+	}
 
 	struct open_box : qtkit_line_box {
 		using qtkit_line_box::canInsertFromMimeData;

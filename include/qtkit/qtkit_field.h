@@ -104,6 +104,7 @@ protected:
 	void keyPressEvent(QKeyEvent *event) override;
 	bool canInsertFromMimeData(const QMimeData *what) const override;
 	void insertFromMimeData(const QMimeData *what) override;
+	void inputMethodEvent(QInputMethodEvent *event) override;
 	void resizeEvent(QResizeEvent *event) override;
 	void changeEvent(QEvent *event) override;
 
@@ -114,6 +115,8 @@ private:
 	int tall() const;
 	void grow();
 	void changed();
+	int room() const;
+	QString cut_to(const QString &text, int size) const;
 
 	std::function<bool(const QMimeData *)> m_other;
 	int m_most = 0;

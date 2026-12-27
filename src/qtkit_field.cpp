@@ -30,6 +30,8 @@
 #include <QTimer>
 #include <QWindow>
 
+#include <limits>
+
 #ifdef Q_OS_ANDROID
 #include <QFuture>
 #include <QJniObject>
@@ -136,6 +138,16 @@ void qtkit_line_box::keyPressEvent(QKeyEvent *event)
 		Q_EMIT sent();
 		return;
 	}
+	// Cut off afterwards it is one more step to undo, which puts it back to be
+	// cut off again: nothing before it could be undone.
+	const QString text = event->text();
+	const bool writes = enter || (!text.isEmpty() && (text.at(0).isPrint() || text.at(0).isHighSurrogate() ||
+	                                                  text.at(0) == QLatin1Char('\t')));
+	if (writes && !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier)) && !isReadOnly() &&
+	    room() < qMax(qsizetype(1), text.size())) {
+		event->accept();
+		return;
+	}
 	QPlainTextEdit::keyPressEvent(event);
 }
 
@@ -147,8 +159,48 @@ bool qtkit_line_box::canInsertFromMimeData(const QMimeData *what) const
 
 void qtkit_line_box::insertFromMimeData(const QMimeData *what)
 {
-	if (!m_other || !m_other(what))
+	if (m_other && m_other(what))
+		return;
+	const QString text = what->text();
+	if (text.size() <= room()) {
 		QPlainTextEdit::insertFromMimeData(what);
+		return;
+	}
+	QMimeData some;
+	some.setText(cut_to(text, room()));
+	QPlainTextEdit::insertFromMimeData(&some);
+}
+
+void qtkit_line_box::inputMethodEvent(QInputMethodEvent *event)
+{
+	const QString text = event->commitString();
+	const int room_for = room() + event->replacementLength();
+	if (text.size() <= room_for) {
+		QPlainTextEdit::inputMethodEvent(event);
+		return;
+	}
+	QInputMethodEvent some(event->preeditString(), event->attributes());
+	some.setCommitString(cut_to(text, room_for), event->replacementStart(), event->replacementLength());
+	QPlainTextEdit::inputMethodEvent(&some);
+	event->setAccepted(some.isAccepted());
+}
+
+// How many characters may go in now, in place of what is selected.
+int qtkit_line_box::room() const
+{
+	if (m_most <= 0)
+		return std::numeric_limits<int>::max() / 2;
+	const QTextCursor cursor = textCursor();
+	return qMax(0, m_most - (document()->characterCount() - 1) + cursor.selectionEnd() - cursor.selectionStart());
+}
+
+QString qtkit_line_box::cut_to(const QString &text, int size) const
+{
+	// Not half of a character outside the 16-bit ones.
+	if (size > 0 && size < text.size() && text.at(size).isLowSurrogate())
+		--size;
+	qCDebug(field_log, "%d characters past the most of %d not taken", int(text.size()) - size, m_most);
+	return text.left(size);
 }
 
 void qtkit_line_box::resizeEvent(QResizeEvent *event)
