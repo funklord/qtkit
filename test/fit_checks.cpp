@@ -49,6 +49,35 @@ void test_stack()
 	check(stack.minimumSizeHint().height() == 900, "and the next when it is turned");
 }
 
+void test_stack_in_a_layout()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	column.setContentsMargins(0, 0, 0, 0);
+	qtkit_page_stack *stack = new qtkit_page_stack;
+	for (int times : { 1, 100 }) {
+		QLabel *page = new QLabel(QStringLiteral("many words here ").repeated(times));
+		page->setWordWrap(true);
+		stack->addWidget(page);
+	}
+	column.addWidget(stack);
+	column.addStretch(1);
+	window.resize(300, 900);
+	window.show();
+	QApplication::processEvents();
+	const auto fits = [&] {
+		return stack->height() == stack->currentWidget()->heightForWidth(stack->width());
+	};
+	check(fits() && window.minimumSizeHint().height() < 100, "in a layout too, not as tall as a page of words it hides");
+	stack->setCurrentIndex(1);
+	QApplication::processEvents();
+	check(fits() && stack->height() > 100, "and as tall as the words it shows");
+	const int before = stack->height();
+	window.resize(450, 900);
+	QApplication::processEvents();
+	check(fits() && stack->height() < before, "at the width it has");
+}
+
 // A page as high as its words want, that counts being asked.
 class counted_page : public QWidget {
 public:
@@ -355,6 +384,7 @@ void test_fit()
 	test_fold();
 	test_crowding();
 	test_stack();
+	test_stack_in_a_layout();
 	test_tabs();
 	test_form_area();
 	test_placing();

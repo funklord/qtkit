@@ -27,8 +27,14 @@ public:
 	explicit qtkit_page_stack(QWidget *parent = nullptr);
 	QSize sizeHint() const override;
 	QSize minimumSizeHint() const override;
-	bool hasHeightForWidth() const override;
+	bool hasHeightForWidth() const override { return false; }
 	int heightForWidth(int width) const override;
+
+protected:
+	void resizeEvent(QResizeEvent *event) override;
+
+private:
+	QSize at_width(QSize hint) const;
 };
 
 // QTabWidget asks every page for its height at each width, hidden ones too,

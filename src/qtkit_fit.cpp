@@ -18,6 +18,7 @@
 #include <QPainter>
 #include <QPointer>
 #include <QPushButton>
+#include <QResizeEvent>
 #include <QScopedValueRollback>
 #include <QScreen>
 #include <QScrollBar>
@@ -80,26 +81,40 @@ QSize qtkit_page_stack::sizeHint() const
 {
 	const QWidget *page = currentWidget();
 	const int edge = 2 * frameWidth();
-	return page ? page->sizeHint().expandedTo(page->minimumSize()) + QSize(edge, edge) : QSize(0, 0);
+	return page ? at_width(page->sizeHint().expandedTo(page->minimumSize())) + QSize(edge, edge) : QSize(0, 0);
 }
 
 QSize qtkit_page_stack::minimumSizeHint() const
 {
 	const QWidget *page = currentWidget();
 	const int edge = 2 * frameWidth();
-	return page ? page->minimumSizeHint().expandedTo(page->minimumSize()) + QSize(edge, edge)
+	return page ? at_width(page->minimumSizeHint().expandedTo(page->minimumSize())) + QSize(edge, edge)
 	            : QSize(0, 0);
 }
 
-bool qtkit_page_stack::hasHeightForWidth() const
+// A layout asks a stack nothing about a width, but the layout within it, which
+// answers for the tallest page: so a stack says that it has none to be asked
+// for, and its hints are for the width it was given.
+QSize qtkit_page_stack::at_width(QSize hint) const
 {
-	return currentWidget() && currentWidget()->hasHeightForWidth();
+	const QWidget *page = currentWidget();
+	if (page->hasHeightForWidth() && testAttribute(Qt::WA_Resized))
+		hint.setHeight(qMax(page->minimumHeight(), page->heightForWidth(width() - 2 * frameWidth())));
+	return hint;
+}
+
+void qtkit_page_stack::resizeEvent(QResizeEvent *event)
+{
+	QStackedWidget::resizeEvent(event);
+	if (event->size().width() != event->oldSize().width() && currentWidget() && currentWidget()->hasHeightForWidth())
+		updateGeometry();
 }
 
 int qtkit_page_stack::heightForWidth(int width) const
 {
 	const int edge = 2 * frameWidth();
-	return hasHeightForWidth() ? currentWidget()->heightForWidth(width - edge) + edge : -1;
+	return currentWidget() && currentWidget()->hasHeightForWidth() ? currentWidget()->heightForWidth(width - edge) + edge
+	                                                               : -1;
 }
 
 qtkit_tabs::qtkit_tabs(QWidget *parent)

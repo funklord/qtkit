@@ -455,8 +455,10 @@ Decides: fit-the-room
   `qtkit_start()` for all; a size below the window's least is not forced on it.
 - **A stack as large as the page it shows** (fuzzypickles
   `gui/src/shown_page_stack.h`): `QStackedWidget` asks for its largest,
-  and a list on a phone was as tall as the conversation behind it. New: the
-  page's height for a width is passed on, and its frame counted.
+  and a list on a phone was as tall as the conversation behind it. New: its
+  frame counted, and the page's height at the width the stack has, as its hint.
+  Passed on as a height for a width it did nothing: a layout asks the layout
+  inside a stack for that, which answers for the tallest page (2026-12-28).
 - **Tabs as high as the page in front** (netcfgd's `ncfg_tab_group`,
   2026-12-23): `QTabWidget` asks every hidden page for its height at a width,
   and each wrapped label shapes its words again for each ask. netcfgd measured
