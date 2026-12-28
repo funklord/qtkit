@@ -24,6 +24,7 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /*
  * What Qt is not told of its activity, or never hears the end of
@@ -108,10 +109,26 @@ public final class qtkit_activity {
 		return true;
 	}
 
-	private static final int SILENT_MS = 4000;
-	private static final int LOOK_MS = 2000;
+	/* Must not wait for Qt's thread, which answers by answered(). */
+	private static native void ask(int number);
 
-	private static volatile long beaten = SystemClock.uptimeMillis();
+	private static final AtomicInteger asked = new AtomicInteger();
+	private static volatile int answered;
+
+	/* From Qt's thread, the number it was asked. Two threads ask, and may pass
+	 * each other. */
+	public static void answered(int number) {
+		if (number - answered > 0) {
+			answered = number;
+		}
+	}
+
+	/* How often Qt's thread is asked for an answer once the activity is stopped,
+	 * for as long as it is likeliest to wait, and then: with each it wakes. */
+	private static final int SOON_MS = 250;
+	private static final int SOON_FOR_MS = 10000;
+	private static final int LATER_MS = 1000;
+
 	/* The activity while it is stopped, and null otherwise. */
 	private static volatile Activity stopped;
 	private static Handler watch;
@@ -129,11 +146,14 @@ public final class qtkit_activity {
 		return watch;
 	}
 
-	/* From Qt's thread, each second while the program is behind. */
-	public static void beat() {
-		beaten = SystemClock.uptimeMillis();
-	}
-
+	/*
+	 * Painting as it is put away, or later, Qt's thread waits for a surface
+	 * that a stopped activity is not given. So it is asked to answer, again and
+	 * again, and where it has not by the next time, it is given one nobody
+	 * sees. That a thread was only busy costs nothing: Qt passes over a window
+	 * it has asked no surface for, and lets go of all others as it hears of
+	 * the stop.
+	 */
 	public static boolean watch_stops() {
 		final Activity activity = QtNative.activity();
 		if (activity == null) {
@@ -153,9 +173,10 @@ public final class qtkit_activity {
 				if (which != QtNative.activity()) {
 					return;
 				}
-				beat();
 				stopped = which;
-				look_later(which);
+				final long now = SystemClock.uptimeMillis();
+				watch.removeCallbacksAndMessages(null);
+				ask_behind(which, now + SOON_FOR_MS);
 			}
 
 			@Override
@@ -184,37 +205,42 @@ public final class qtkit_activity {
 		return true;
 	}
 
-	private static void look_later(Activity activity) {
-		final long due = SystemClock.uptimeMillis() + LOOK_MS;
-		watch.postDelayed(() -> look(activity, due), LOOK_MS);
+	private static void ask_behind(Activity activity, long soon_until) {
+		final int number = asked.incrementAndGet();
+		ask(number);
+		final long now = SystemClock.uptimeMillis();
+		look_behind(activity, soon_until, number, now, now < soon_until ? SOON_MS : LATER_MS);
 	}
 
-	private static void look(Activity activity, long due) {
-		watch.removeCallbacksAndMessages(null);
-		if (stopped != activity) {
-			return;
-		}
-		/* Late, it was stood still itself: Android freezes the whole process
-		 * after a minute or so behind, and Qt's thread has not had its turn
-		 * since. A thread that does wait is found by the looks after. */
-		if (SystemClock.uptimeMillis() - due > LOOK_MS) {
-			beat();
-		}
-		if (SystemClock.uptimeMillis() - beaten > SILENT_MS) {
-			activity.runOnUiThread(() -> release(activity));
-		}
-		look_later(activity);
+	/* In `wait` ms, and where there is no answer again after twice as long. */
+	private static void look_behind(Activity activity, long soon_until, int number, long since, long wait) {
+		final long due = SystemClock.uptimeMillis() + wait;
+		watch.postDelayed(() -> {
+			if (stopped != activity) {
+				return;
+			}
+			final long now = SystemClock.uptimeMillis();
+			/* Late, it was stood still itself: Android freezes the whole process
+			 * after a minute or so behind, and Qt's thread has not had its turn
+			 * since. */
+			if (answered - number >= 0 || now - due > LATER_MS) {
+				ask_behind(activity, soon_until);
+				return;
+			}
+			activity.runOnUiThread(() -> release(activity, now - since));
+			look_behind(activity, soon_until, number, since, wait * 2);
+		}, wait);
 	}
 
-	/* A surface nobody sees, which ends the wait; the suspend queued behind
-	 * it takes it away again, and starting brings the real one. */
-	private static void release(Activity activity) {
+	/* The suspend queued behind the wait takes the surface away again, and
+	 * starting brings the real one. */
+	private static void release(Activity activity, long silent) {
 		if (stopped != activity) {
 			return;
 		}
 		final int windows = feed(activity.getWindow().getDecorView());
 		/* Not by Qt's log, whose thread is the one that waits. */
-		Log.w("qtkit.activity", "Qt's thread silent for over " + SILENT_MS + " ms with the activity stopped; "
+		Log.i("qtkit.activity", "Qt's thread silent for " + silent + " ms with the activity stopped; "
 		      + windows + " window(s) given a surface nobody sees");
 	}
 
@@ -222,12 +248,13 @@ public final class qtkit_activity {
 		ImageReader spare = spares.get(window);
 		if (spare == null) {
 			spare = ImageReader.newInstance(64, 64, PixelFormat.RGBA_8888, 2);
+			/* A handler of its own: what waits on the watch's is dropped at each stop. */
 			spare.setOnImageAvailableListener(reader -> {
 				final Image image = reader.acquireLatestImage();
 				if (image != null) {
 					image.close();
 				}
-			}, watch());
+			}, new Handler(watch().getLooper()));
 			spares.put(window, spare);
 		}
 		return spare.getSurface();
@@ -274,21 +301,10 @@ public final class qtkit_activity {
 
 	private static final int ANSWER_MS = 1000;
 
-	/* On Android's thread; must not wait for Qt's, which answers by
-	 * answered(). */
-	private static native void ask(int number);
-
-	/* Android's thread's alone, but for the answer. */
+	/* Android's thread's alone. */
 	private static Handler front;
-	private static int asked;
-	private static volatile int answered;
 	/* What a window draws on, a view for each; it goes with its view. */
 	private static final Set<View> known = Collections.newSetFromMap(new WeakHashMap<>());
-
-	/* From Qt's thread, the number it was asked. */
-	public static void answered(int number) {
-		answered = number;
-	}
 
 	/*
 	 * A window's surface, which Qt can miss. Qt's thread asks Android's for one
@@ -393,7 +409,7 @@ public final class qtkit_activity {
 	}
 
 	private static void ask_after(View view, Runnable again) {
-		final int number = ++asked;
+		final int number = asked.incrementAndGet();
 		ask(number);
 		final long since = SystemClock.uptimeMillis();
 		front.postDelayed(() -> look_for_answer(view, again, number, since), ANSWER_MS);

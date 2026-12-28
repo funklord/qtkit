@@ -1095,10 +1095,10 @@ Decides: display-size, stopped-activity, missed-surface
 | Part | Taken from | Why, and what the other did |
 |---|---|---|
 | "Display size" drawn at once, each screen's scale pinned | beerssh `src/platform/platform_android.cpp`, by way of fuzzypickles' `gui/src/display_scale` | Qt reads the density before the activity has the new one, and Android's thread writes it while Qt paints. Both have the same mend; fuzzypickles' watcher needs nothing else of the program |
-| Not taken for a wait when Android froze the whole process | fuzzypickles, 2026-12-23 | the watch stood still too and looked before Qt's thread had its turn, at each return after some 70 s behind; a look that comes late counts as a beat (`make test-phone`, `frozen`) |
+| Not taken for a wait when Android froze the whole process | fuzzypickles, 2026-12-23 | the watch stood still too and looked before Qt's thread had its turn, at each return after some 70 s behind; a look that comes late asks anew (`make test-phone`, `frozen`) |
 | No endless wait for a surface while stopped | beerssh, its hang watchdog and `BsshSurfaceFeed.java` | hydra's needs an activity class of its own; by callbacks any program's activity does |
 | The watch only while the activity is stopped | hydra `HydraActivity.java` | beerssh's thread polls for as long as the program runs |
-| The beat only while it is behind | new | both beat each second for ever; a program that stops before it hears that it is behind does not beat either |
+| Qt's thread asked, each 250 ms for the first 10 s behind and each second after, and helped where it has not answered by the next | new, 2026-12-27 | until then it beat each second and was helped after 4 s of silence, 5 in all: put away in a call, the other end heard nothing for so long (fuzzypickles). *A wrong guess costs nothing*, below |
 | Nothing where the manifest does not ask to go on | new | Qt's loop stands still then by design |
 
 **A file dialog's filter, none on Android** (`qtkit_name_filter`; fuzzypickles
@@ -1107,7 +1107,17 @@ lines): `*.fzs` became `application/vnd.fuzzysheet` where Android calls the
 file `application/octet-stream`, and stock Android's picker offered none.
 Samsung's ignores the type, so a Samsung phone does not show it.
 
-`make test-phone` has both. `display` fails with the mend left out: drawn at 420
+**A wrong guess costs nothing**, which is why it need not wait to be sure
+(`qandroidplatformwindow.cpp`, Qt 6.12). A spare surface given to a thread that
+was only busy is passed over where the window has asked for none, and is let go
+of with the real one as the thread hears of the stop. Looked for and not found:
+a sign that it waits and is not busy. The view a surface is drawn on would be
+one, as a waiting thread has just asked for it; but Qt queues that until the
+program is in front again, so none comes.
+
+`make test-phone` has both, and `paints` shows this one: a window and a dialog
+painted once the program has heard that it is behind, which waits each time.
+`display` fails with the mend left out: drawn at 420
 dots where Android had 560. **`behind` passes without it too**, 60 times put
 away and brought back on Android 16 in hull (2026-12-23), so it shows that the
 mend does no harm and not that it mends. The endless wait was seen by hydra and

@@ -12,7 +12,6 @@
 #include <QJniObject>
 #include <QLoggingCategory>
 #include <QScreen>
-#include <QTimer>
 #include <QWindow>
 
 #include <QtGui/private/qhighdpiscaling_p.h>
@@ -83,12 +82,18 @@ void scale_changed(JNIEnv *, jclass)
 		QMetaObject::invokeMethod(qApp, read_scale, Qt::QueuedConnection);
 }
 
-// On Android's thread, which goes on.
+// On a thread of Android's or the watch's, which goes on.
 void ask(JNIEnv *, jclass, jint number)
 {
 	if (qApp)
 		QMetaObject::invokeMethod(qApp, [number] { QJniObject::callStaticMethod<void>(java_class, "answered", "(I)V", number); },
 		                          Qt::QueuedConnection);
+}
+
+bool hear_asking()
+{
+	const JNINativeMethod methods[] = { { "ask", "(I)V", reinterpret_cast<void *>(ask) } };
+	return QJniEnvironment().registerNativeMethods(java_class, methods, int(std::size(methods)));
 }
 
 bool java_says(const char *what)
@@ -122,9 +127,7 @@ void qtkit_watch_window(QApplication &application)
 {
 	if (!qtkit_once(application, "qtkit_watch_window"))
 		return;
-	const JNINativeMethod methods[] = { { "ask", "(I)V", reinterpret_cast<void *>(ask) } };
-	QJniEnvironment env;
-	if (!env.registerNativeMethods(java_class, methods, int(std::size(methods))) || !java_says("watch_surfaces"))
+	if (!hear_asking() || !java_says("watch_surfaces"))
 		return;
 	java_says("watch_end");
 	// Queued, and so behind the event Qt posted itself as its platform was
@@ -142,21 +145,8 @@ void qtkit_go_on_behind(QApplication &application)
 		qCInfo(activity_log, "the manifest does not ask for android.app.background_running: nothing to keep going");
 		return;
 	}
-	if (!java_says("watch_stops"))
-		return;
-	// Heard only while it is behind: where it stands still before it has heard
-	// that it is, there is no beat either.
-	QTimer *beat = new QTimer(&application);
-	beat->setInterval(1000);
-	const auto say = [] { QJniObject::callStaticMethod<void>(java_class, "beat", "()V"); };
-	QObject::connect(beat, &QTimer::timeout, beat, say);
-	QObject::connect(&application, &QGuiApplication::applicationStateChanged, beat, [beat, say](Qt::ApplicationState state) {
-		say();
-		if (state == Qt::ApplicationActive)
-			beat->stop();
-		else if (!beat->isActive())
-			beat->start();
-	});
+	if (hear_asking())
+		java_says("watch_stops");
 }
 
 QString qtkit_name_filter(const QString &)
