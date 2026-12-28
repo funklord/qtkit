@@ -36,6 +36,8 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include <functional>
+
 namespace {
 
 QPointingDevice *screen()
@@ -415,7 +417,8 @@ struct rows : QListWidget {
 };
 
 // Down at the first of `way` and through the others, 16 ms to each.
-void draw(QWidget *on, const QList<QPoint> &way, int still_first = 0, bool apart = true, bool all_seen = true)
+void draw(QWidget *on, const QList<QPoint> &way, int still_first = 0, bool apart = true, bool all_seen = true,
+          const std::function<void()> &lifted = {})
 {
 	if (apart)
 		QTest::qWait(QApplication::doubleClickInterval() + 100);
@@ -427,6 +430,8 @@ void draw(QWidget *on, const QList<QPoint> &way, int still_first = 0, bool apart
 		QTest::qWait(16);
 	}
 	QTest::touchEvent(on, screen()).release(1, way.last(), on);
+	if (lifted)
+		lifted();
 	QTest::qWait(16);
 }
 
@@ -442,8 +447,11 @@ void test_any_drag_scrolls()
 {
 	for (const int far : { 24, 60 }) {
 		rows list;
-		draw(list.viewport(), line(QPoint(100, 250), QPoint(100, 250 - far), far / 2));
-		check(list.at() == far - 8, "a slow finger scrolls as far as it goes, but for the 8 pixels it begins with");
+		// As it lifts: on a busy machine the moves come in bunches, as from a faster
+		// finger, and the list runs on a little.
+		int at = 0;
+		draw(list.viewport(), line(QPoint(100, 250), QPoint(100, 250 - far), far / 2), 0, true, true, [&] { at = list.at(); });
+		check(at == far - 8, "a slow finger scrolls as far as it goes, but for the 8 pixels it begins with");
 	}
 	{
 		// A thumb's arc: sideways at first, and then up.
