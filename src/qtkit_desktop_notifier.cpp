@@ -225,18 +225,20 @@ void qtkit_desktop_notifier::send(const QString &key, const qtkit_notification &
 		done->deleteLater();
 		const QDBusPendingReply<uint> reply = *done;
 		const pending state = m_pending.take(key);
-		if (reply.isError()) {
-			Q_EMIT refused(key, reply.error().name() + QStringLiteral(": ") +
-			                      reply.error().message());
-		} else if (state.withdrawn) {
+		if (state.withdrawn && !reply.isError()) {
 			m_ids.remove(key);
 			close(reply.value());
-		} else {
+		} else if (!reply.isError()) {
 			m_ids.insert(key, reply.value());
-			Q_EMIT delivered(key, reply.value());
 		}
+		// Before anybody is told, who may show another under this key.
 		if (state.has_next && !state.withdrawn)
 			send(key, state.next);
+		if (reply.isError())
+			Q_EMIT refused(key, reply.error().name() + QStringLiteral(": ") +
+			                      reply.error().message());
+		else if (!state.withdrawn)
+			Q_EMIT delivered(key, reply.value());
 	});
 #else
 	(void)key;

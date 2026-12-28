@@ -59,6 +59,7 @@
 #include <csignal>
 #include <cstdio>
 #include <functional>
+#include <memory>
 #include <utility>
 #include <sys/prctl.h>
 
@@ -892,6 +893,23 @@ void test_notifier_on_a_bus()
 		          fake.last("Notify")->arguments.value(4).toString() == QLatin1String("two"),
 		      "notifier: and then replaces it, not stacked beside it");
 		check(wait_until([&] { return notifier.live() == 2; }), "notifier: two keys, two up");
+
+		// One shown as another of its key is told of, with a third waiting.
+		fake.hold = true;
+		notifier.show(QStringLiteral("bo"), QStringLiteral("Bo"), QStringLiteral("three"));
+		notifier.show(QStringLiteral("bo"), QStringLiteral("Bo"), QStringLiteral("four"));
+		wait_until([&] { return fake.held.size() == 1; });
+		fake.hold = false;
+		const auto once = std::make_shared<QMetaObject::Connection>();
+		*once = QObject::connect(&notifier, &qtkit_notifier::delivered, [&, once] {
+			QObject::disconnect(*once);
+			notifier.show(QStringLiteral("bo"), QStringLiteral("Bo"), QStringLiteral("five"));
+		});
+		for (const QDBusMessage &reply : std::exchange(fake.held, {}))
+			server_side.send(reply);
+		check(wait_until([&] { return fake.count("Notify") == 7; }) &&
+		          fake.last("Notify")->arguments.value(4).toString() == QLatin1String("five"),
+		      "notifier: the newest is the last to be shown");
 
 		// Signals are broadcast: only this object's ids act.
 		auto signal = [&](const char *member, const QVariantList &arguments) {
