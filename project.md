@@ -1239,7 +1239,13 @@ again (`restoreFullScreenVisibility`). It is the film's or the game's before it
 that is still away, so the program had no clock and no Back until started anew.
 Every program can be come back to from one, so it is with the mends of the
 whole program. Left there is that its store pictures hide the clock: such a
-program leaves the mend out by its flag. `make test-phone`, `bars-kept`.
+program leaves the mend out by its flag. `make test-phone`, `bars-kept`. A window
+with `Qt::ExpandedClientAreaHint` is drawn under the bars again afterwards.
+
+**Kept out of screenshots** (`qtkit_keep_from_pictures`; beerssh
+`set_hide_from_screenshots`, fuzzypickles `fzp_screen_private`): one flag of the
+activity's window, which every window of Qt's is in. hydra's private activity has
+it from the start and by itself. `make test-phone`, `unseen`.
 
 **A process that stays at its end** (the same call as the surface's; fuzzypickles 0a911316,
 `end_in_time`, 2026-12-24). Swiped away among the recent programs, one end in

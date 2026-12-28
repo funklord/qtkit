@@ -96,10 +96,17 @@ void bars_wanted(JNIEnv *, jclass)
 	if (!qApp)
 		return;
 	QMetaObject::invokeMethod(qApp, [] {
-		for (const QWindow *window : QGuiApplication::topLevelWindows())
-			if (window->isVisible() && window->windowStates().testFlag(Qt::WindowFullScreen))
+		bool under = false;
+		for (const QWindow *window : QGuiApplication::topLevelWindows()) {
+			if (!window->isVisible())
+				continue;
+			if (window->windowStates().testFlag(Qt::WindowFullScreen))
 				return;
-		QJniObject::callStaticMethod<void>(java_class, "show_bars", "()V");
+#if QT_VERSION >= QT_VERSION_CHECK(6, 9, 0)
+			under = under || window->flags().testFlag(Qt::ExpandedClientAreaHint);
+#endif
+		}
+		QJniObject::callStaticMethod<void>(java_class, "show_bars", "(Z)V", jboolean(under));
 	}, Qt::QueuedConnection);
 }
 

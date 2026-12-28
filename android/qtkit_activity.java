@@ -559,8 +559,9 @@ public final class qtkit_activity {
 		return true;
 	}
 
-	/* From Qt's thread: no window is a full screen. */
-	public static void show_bars() {
+	/* From Qt's thread: no window is a full screen. `under` is whether one is
+	 * drawn under the bars, as Qt has it, which is then to stay so. */
+	public static void show_bars(boolean under) {
 		final Activity activity = QtNative.activity();
 		if (activity == null) {
 			return;
@@ -571,7 +572,11 @@ public final class qtkit_activity {
 				return;
 			}
 			Log.i("qtkit.activity", "Android's bars were away as the program came back, with no window a full screen; asked for again");
-			QtWindowInsetsController.showNormal(activity);
+			if (under) {
+				QtWindowInsetsController.showExpanded(activity);
+			} else {
+				QtWindowInsetsController.showNormal(activity);
+			}
 		});
 	}
 }
