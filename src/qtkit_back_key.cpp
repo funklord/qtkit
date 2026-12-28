@@ -166,6 +166,24 @@ bool qtkit_back_key::taken(bool press, bool repeat)
 	return m_ours;
 }
 
+// The dialog in front that is not modal. Android has a window that is touched go
+// over its own dialogs, as no desktop does, and a swipe for Back is a touch of
+// what is beside a small one: there each of the window's that is shown counts, and
+// first one that is another's.
+static QDialog *left_open()
+{
+	QWidget *active = QApplication::activeWindow();
+	if (QDialog *dialog = qobject_cast<QDialog *>(active); dialog && dialog->parentWidget())
+		return dialog;
+	QDialog *found = nullptr;
+	if (!active || !qtkit_in_window())
+		return found;
+	for (QDialog *dialog : active->findChildren<QDialog *>())
+		if (dialog->isWindow() && dialog->isVisible() && (!found || found->findChildren<QDialog *>().contains(dialog)))
+			found = dialog;
+	return found;
+}
+
 bool qtkit_back_key::went_back()
 {
 	// Gone counts before it has said so: a menu being closed has events
@@ -220,7 +238,7 @@ bool qtkit_back_key::went_back()
 	// lies over the window, whose page was turned with nobody seeing it
 	// (dirigent, 2026-12-28). A dialog that is all there is of a program is its
 	// window.
-	if (QDialog *dialog = qobject_cast<QDialog *>(QApplication::activeWindow()); dialog && dialog->parentWidget()) {
+	if (QDialog *dialog = left_open()) {
 		qCDebug(back_log, "Back closes the %s in front, which is not modal", dialog->metaObject()->className());
 		dialog->reject();
 		return true;

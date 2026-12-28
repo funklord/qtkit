@@ -2,6 +2,7 @@
 
 #include "check.h"
 #include "qtkit/qtkit_back_key.h"
+#include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_find_bar.h"
 
 #include <QApplication>
@@ -98,6 +99,16 @@ void test_back(QApplication &application)
 		QTest::qWait(20);
 		deeper = true;
 		check(back(&window) && loose.isVisible() && steps == before + 1, "but not while the window behind is in use");
+		const int turned = steps;
+		QDialog further(&loose);
+		further.show();
+		window.activateWindow();
+		QTest::qWait(20);
+		qtkit_set_in_window(true);
+		check(back(&window) && !further.isVisible() && loose.isVisible() && back(&window) && !loose.isVisible() &&
+		          steps == turned && leaves == 1,
+		      "on a phone it is then as well, the last opened first");
+		qtkit_set_in_window(false);
 		loose.close();
 		window.activateWindow();
 		QTest::qWait(20);
