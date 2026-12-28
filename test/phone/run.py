@@ -1351,17 +1351,22 @@ def put_notices(device):
 	pid = device.shell(f"pidof {device.package}").strip()
 	device.tap("n_first")
 	wait_notices(device, one="First words", other="Other words")
+	def task_in_front():
+		return re.search(r" t(\d+)\b", device.shell("dumpsys activity activities | grep -m1 topResumedActivity"))[1]
+
+	task = task_in_front()
 	device.tap("n_over")
 	time.sleep(4)
-	if device.in_front():
-		raise NotSetUp("Android's settings did not come over the program")
+	if device.in_front() or task_in_front() != task:
+		raise NotSetUp("Android's file chooser did not come over the program in its own task")
 	device.forget()
 	device.shell("cmd statusbar expand-notifications")
 	time.sleep(2)
 	touch(device, 'text="First words"')
 	wait_said(device, "notice acted one default")
 	expect(device.shell(f"pidof {device.package}").strip() == pid, "the tap started the program again")
-	expect(device.in_front(), "the tap left the settings over it")
+	time.sleep(3) # it slides in
+	expect(device.in_front(), "the tap left the file chooser over it")
 
 	# The shade takes what is touched while it goes up.
 	for _ in range(4):
@@ -1439,6 +1444,10 @@ def to_and_fro(device, _):
 	for attempt in range(20):
 		device.shell("input keyevent 66")
 		time.sleep(2.5)
+		if attempt == 0:
+			# A password's keys, and not those of the field before it.
+			kinds = re.findall(r"inputType=0x([0-9a-f]+)", device.shell("dumpsys input_method"))
+			expect("81" in [kind[-2:] for kind in kinds], f"the keyboard is not a password's: {kinds}")
 		_, y, _, height = device.place("low")
 		top = top_of_keyboard(device)
 		if not top:

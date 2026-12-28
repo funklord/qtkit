@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.Application;
 import android.content.ComponentCallbacks;
 import android.content.res.Configuration;
+import android.graphics.Insets;
 import android.graphics.PixelFormat;
 import android.graphics.SurfaceTexture;
 import android.media.Image;
@@ -333,10 +334,45 @@ public final class qtkit_activity {
 				        + "for the keyboard, down from the top for a field up there; adjustResize makes it lower instead");
 			}
 			final View top = activity.getWindow().getDecorView();
-			top.getViewTreeObserver().addOnGlobalLayoutListener(() -> find_surfaces(top));
+			top.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+				find_surfaces(top);
+				keep_room_for_keyboard(activity, top);
+			});
 			find_surfaces(top);
 		});
 		return true;
+	}
+
+	/*
+	 * With adjustResize the keyboard's room comes to Qt's window as part of the
+	 * bars, in the insets handed down to it. After each layout Qt reads them of
+	 * the root instead, where the keyboard is apart, and makes the page as high
+	 * as without one: and a move from one field to the next lays it out. They
+	 * are handed down again only as they change, so it is done here, straight to
+	 * the content, as what is over it keeps them. Posted, to come after Qt's
+	 * reading, which is posted too. Unchanged they lay nothing out.
+	 */
+	private static void keep_room_for_keyboard(Activity activity, View top) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !keyboard_makes_lower(activity, top)) {
+			return;
+		}
+		top.post(() -> {
+			final View content = activity.findViewById(android.R.id.content);
+			if (content == null || !keyboard_makes_lower(activity, top)) {
+				return;
+			}
+			final WindowInsets insets = top.getRootWindowInsets();
+			final int bars = WindowInsets.Type.systemBars();
+			content.dispatchApplyWindowInsets(new WindowInsets.Builder(insets)
+			        .setInsets(bars, Insets.max(insets.getInsets(bars), insets.getInsets(WindowInsets.Type.ime()))).build());
+		});
+	}
+
+	private static boolean keyboard_makes_lower(Activity activity, View top) {
+		final WindowInsets insets = top.getRootWindowInsets();
+		return insets != null && insets.isVisible(WindowInsets.Type.ime())
+		        && (activity.getWindow().getAttributes().softInputMode & WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST)
+		            == WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
 	}
 
 	private static void find_surfaces(View view) {

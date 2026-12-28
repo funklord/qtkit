@@ -1214,6 +1214,20 @@ Decides: display-size, stopped-activity, missed-surface, bars-kept
 | Qt's thread asked, each 250 ms for the first 10 s behind and each second after, and helped where it has not answered by the next | new, 2026-12-27 | until then it beat each second and was helped after 4 s of silence, 5 in all: put away in a call, the other end heard nothing for so long (fuzzypickles). *A wrong guess costs nothing*, below |
 | Nothing where the manifest does not ask to go on | new | Qt's loop stands still then by design |
 
+**The keyboard's room, told again after a layout** (netcfgd, 2026-12-28; Qt
+6.12.0, Android 16, with `adjustResize`). A move from one field to the next left
+the window as high as without a keyboard, its lowest button under it. Two
+readings of one value: the insets handed down to Qt's window have the keyboard's
+room among the bars, as Android's own action-bar layout adds it, and
+`QtWindow.java` takes the bars of them; but after each layout of the window it
+takes them of the root insets, where the keyboard is apart. A field's place and
+kind are given to Android by a layout, so each move to a field of another kind
+ended that way, 9 of 20 in `to-and-fro` once the keyboard stayed up, and one in
+3 to 6 before, by which reading came last. Android does not hand the insets down
+again unchanged, and `requestApplyInsets()` stops at that layout too, so they are
+given to the content from here, posted behind Qt's. Without `adjustResize`
+nothing is done: Android moves the window then.
+
 **A file dialog's filter, none on Android** (`qtkit_name_filter`; fuzzypickles
 `gui/src/file_filter.h` and fuzznet `gui/staged_file.h` had the same two
 lines): `*.fzs` became `application/vnd.fuzzysheet` where Android calls the
