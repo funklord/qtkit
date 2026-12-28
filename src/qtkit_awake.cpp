@@ -13,6 +13,7 @@
 #include <QDBusMessage>
 #include <QDBusObjectPath>
 #include <QDBusPendingCallWatcher>
+#include <QDBusServiceWatcher>
 #include <QDBusUnixFileDescriptor>
 
 #include "qtkit_portal_listener.h"
@@ -94,6 +95,8 @@ void qtkit_awake::set(bool on, const QString &reason)
 		return;
 	m_on = on;
 	++m_asking;
+	m_asked.clear();
+	qDeleteAll(std::exchange(m_watches, {}));
 	if (!on) {
 		qCInfo(awake_log, "the %s may %s again", m_kept == what::screen ? "screen" : "computer",
 		       m_kept == what::screen ? "blank" : "sleep");
@@ -102,7 +105,7 @@ void qtkit_awake::set(bool on, const QString &reason)
 		if (m_kept == what::screen)
 			android_screen(false);
 #endif
-		for (const std::function<void()> &release : std::exchange(m_held, {}))
+		for (const auto &[who, release] : std::exchange(m_held, {}))
 			release();
 		return;
 	}
@@ -153,6 +156,7 @@ void qtkit_awake::ask(bool system, const QDBusMessage &call, std::function<void(
 	                                      : QDBusConnection::sessionBus();
 	if (!bus.isConnected())
 		return;
+	m_asked.insert(call.service());
 	QDBusPendingCallWatcher *answer = new QDBusPendingCallWatcher(bus.asyncCall(call));
 	connect(answer, &QDBusPendingCallWatcher::finished, answer,
 	        [answer, self = QPointer<qtkit_awake>(this), asking = m_asking, service = call.service(),
@@ -160,6 +164,8 @@ void qtkit_awake::ask(bool system, const QDBusMessage &call, std::function<void(
 		answer->deleteLater();
 		const QDBusMessage reply = answer->reply();
 		const bool wanted = self && self->m_asking == asking;
+		if (wanted)
+			self->m_asked.remove(service);
 		if (answer->isError() || reply.arguments().isEmpty()) {
 			qCDebug(awake_log, "%s does not keep anything awake: %s", qPrintable(service),
 			        qPrintable(answer->error().message()));
@@ -188,6 +194,41 @@ static QDBusConnection session_of(const QString &given)
 	return given.isEmpty() ? QDBusConnection::sessionBus() : QDBusConnection(given);
 }
 
+// Two answers of one service: it was asked again while it was starting.
+void qtkit_awake::hold(const QString &service, std::function<void()> release)
+{
+	for (const auto &one : std::as_const(m_held)) {
+		if (one.first == service) {
+			release();
+			return;
+		}
+	}
+	m_held.append({ service, std::move(release) });
+}
+
+// What a server was asked goes with it, and its number is the next one's to
+// give somebody else: a film went on with the screen blanking, and its end let
+// go of another program's. One that comes when this is on already, as at a
+// login, is asked as well.
+void qtkit_awake::follow(const QString &service, std::function<void()> again)
+{
+	if (m_session.isEmpty() && !qtkit_session_bus_present())
+		return;
+	QDBusServiceWatcher *watch = new QDBusServiceWatcher(service, session_of(m_session),
+	                                                     QDBusServiceWatcher::WatchForOwnerChange, this);
+	m_watches << watch;
+	connect(watch, &QDBusServiceWatcher::serviceOwnerChanged, this,
+	        [this, again = std::move(again)](const QString &name, const QString &before, const QString &now) {
+		if (!before.isEmpty())
+			m_held.removeIf([&](const auto &one) { return one.first == name; });
+		// One that was started to answer is about to.
+		if (now.isEmpty() || (before.isEmpty() && m_asked.contains(name)))
+			return;
+		qCInfo(awake_log, "%s is another now, and is asked again", qPrintable(name));
+		again();
+	});
+}
+
 void qtkit_awake::ask_for_screen(const QString &reason)
 {
 	QDBusMessage call = QDBusMessage::createMethodCall(
@@ -197,12 +238,21 @@ void qtkit_awake::ask_for_screen(const QString &reason)
 	const auto release = [call, given = m_session](const QDBusMessage &reply) {
 		give_back(session_of(given), call, reply);
 	};
-	ask(false, call, [this, release](const QDBusMessage &reply) { m_held << [release, reply] { release(reply); }; },
-	    release, [this, reason] {
-		    // With an X server to tell it is kept already.
-		    if (!m_beat.isActive())
-			    ask_portal(reason);
-	    });
+	const std::function<void()> asking = [=] {
+		ask(false, call,
+		    [=](const QDBusMessage &reply) { hold(call.service(), [release, reply] { release(reply); }); },
+		    release, [=] {
+			    // With an X server to tell it is kept already.
+			    if (!m_beat.isActive())
+				    ask_portal(reason);
+		    });
+	};
+	follow(call.service(), asking);
+	follow(QStringLiteral("org.freedesktop.portal.Desktop"), [=] {
+		if (m_held.isEmpty() && !m_beat.isActive())
+			ask_portal(reason);
+	});
+	asking();
 }
 
 // Where there is no X server and nothing that serves the screen saver: a
@@ -213,6 +263,10 @@ void qtkit_awake::ask_portal(const QString &reason)
 	QDBusMessage call = QDBusMessage::createMethodCall(service, QStringLiteral("/org/freedesktop/portal/desktop"),
 	                                                   QStringLiteral("org.freedesktop.portal.Inhibit"),
 	                                                   QStringLiteral("Inhibit"));
+	// Asked again by the screen saver's coming and going, and one is enough.
+	for (const auto &one : std::as_const(m_held))
+		if (one.first == service)
+			return;
 	constexpr uint idle = 8;
 	call << QString() << idle << QVariantMap{ { QStringLiteral("reason"), reason } };
 	const auto release = [service, given = m_session](const QDBusMessage &reply) {
@@ -220,8 +274,8 @@ void qtkit_awake::ask_portal(const QString &reason)
 		session_of(given).asyncCall(QDBusMessage::createMethodCall(
 		    service, path, QStringLiteral("org.freedesktop.portal.Request"), QStringLiteral("Close")));
 	};
-	ask(false, call, [this, release](const QDBusMessage &reply) { m_held << [release, reply] { release(reply); }; },
-	    release);
+	ask(false, call,
+	    [=](const QDBusMessage &reply) { hold(service, [release, reply] { release(reply); }); }, release);
 }
 
 // Two ways, as desktops listen in two places: systemd's, held for as long as
@@ -236,7 +290,8 @@ void qtkit_awake::ask_for_computer(const QString &reason)
 	// Closed with the last copy of it, which is the answer that came too late
 	// or the one kept here.
 	ask(true, lock, [this](const QDBusMessage &reply) {
-		m_held << [file = reply.arguments().constFirst().value<QDBusUnixFileDescriptor>()] { (void)file; };
+		hold(QStringLiteral("org.freedesktop.login1"),
+		     [file = reply.arguments().constFirst().value<QDBusUnixFileDescriptor>()] { (void)file; });
 	}, {});
 	QDBusMessage call = QDBusMessage::createMethodCall(
 	    QStringLiteral("org.freedesktop.PowerManagement"), QStringLiteral("/org/freedesktop/PowerManagement/Inhibit"),
@@ -245,8 +300,13 @@ void qtkit_awake::ask_for_computer(const QString &reason)
 	const auto release = [call, given = m_session](const QDBusMessage &reply) {
 		give_back(session_of(given), call, reply);
 	};
-	ask(false, call, [this, release](const QDBusMessage &reply) { m_held << [release, reply] { release(reply); }; },
-	    release);
+	const std::function<void()> asking = [=] {
+		ask(false, call,
+		    [=](const QDBusMessage &reply) { hold(call.service(), [release, reply] { release(reply); }); },
+		    release);
+	};
+	follow(call.service(), asking);
+	asking();
 }
 
 #else

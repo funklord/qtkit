@@ -5,7 +5,10 @@
 #ifndef QTKIT_AWAKE_H
 #define QTKIT_AWAKE_H
 
+#include <QList>
 #include <QObject>
+#include <QPair>
+#include <QSet>
 #include <QString>
 #include <QTimer>
 
@@ -40,13 +43,17 @@ private:
 	void ask_for_screen(const QString &reason);
 	void ask_for_computer(const QString &reason);
 	void ask_portal(const QString &reason);
+	void follow(const QString &service, std::function<void()> again);
+	void hold(const QString &service, std::function<void()> release);
 
 	what m_kept;
 	bool m_on = false;
 	// Which asking an answer is to: one to an earlier is given back.
 	int m_asking = 0;
 	QTimer m_beat;
-	QList<std::function<void()>> m_held;
+	QList<QPair<QString, std::function<void()>>> m_held; // by whom
+	QSet<QString> m_asked;                               // who has yet to answer
+	QList<QObject *> m_watches;
 	QString m_session, m_system;
 };
 

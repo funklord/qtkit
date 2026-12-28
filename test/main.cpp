@@ -672,7 +672,29 @@ void test_awake()
 		fake.answer(fake.held.takeFirst());
 		fake.hold = false;
 		check(said("UnInhibit 77"), "one that comes when it is no more wanted is given back");
+		QTest::qWait(50);
 		fake.received.clear();
+		const QString service = QStringLiteral("org.freedesktop.ScreenSaver");
+		screen.set(true, QStringLiteral("the rest of it"));
+		check(said("ScreenSaver Inhibit"), "on again");
+		QTest::qWait(50);
+		server.unregisterService(service);
+		QTest::qWait(50);
+		fake.received.clear();
+		server.registerService(service);
+		check(said("ScreenSaver Inhibit") && fake.received.constLast().endsWith(QLatin1String(" the rest of it")),
+		      "a screen saver that started again is asked again");
+		QTest::qWait(50);
+		server.unregisterService(service);
+		QTest::qWait(50);
+		fake.received.clear();
+		screen.set(false);
+		QTest::qWait(50);
+		check(fake.received.filter(QStringLiteral("UnInhibit")).isEmpty(),
+		      "and one that has gone is given nothing back");
+		server.registerService(service);
+		QTest::qWait(50);
+		check(fake.received.isEmpty(), "nor asked once it is no more wanted");
 		fake.deaf << QStringLiteral("ScreenSaver");
 		screen.set(true);
 		check(said("portal.Inhibit Inhibit"), "a desktop with no screen saver has its portal asked");

@@ -1126,6 +1126,7 @@ about sleep and not the screen.
 | The portal where that refuses and there is no X server | snurra | qtview had nothing there |
 | systemd's lock and the old power manager's | beerssh | |
 | Nothing waited for, and an answer that comes too late given back | snurra, beerssh | qtview asks and waits, half a second where nobody answers |
+| A server that starts again is asked again | new (2026-12-28) | what it held went with it, and its number was the next one's to give another program |
 | Android's own flag on the window | new | none had it: snurra says so of its films |
 
 ## Finding {#finding}
