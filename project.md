@@ -1349,8 +1349,9 @@ copy. Copied for half a minute and marked for the programs that keep what was
 copied; fuzznet copies a password and netcfgd what is given to log in, and
 both leave them there. New: Android is told as well, which else shows what is
 copied in a corner of the screen; it is taken away as the program is next in
-front, as Android shows the clipboard to nobody behind; and its print is kept to
-know it by, not the secret. The button that shows a password while it is typed
+front and has the keys, as Android shows the clipboard to nobody else; and its
+print is kept to know it by, not the secret. Marked in the one call that copies
+it: by Qt's clipboard it was there unmarked for a moment, and shown. The button that shows a password while it is typed
 is hydra's too; new is that a phone's keyboard goes on being told not to learn it,
 which Qt takes back with the dots.
 
