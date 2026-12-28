@@ -78,8 +78,11 @@ void test_login_start()
 		written(off);
 		check(!qtkit_starts_with_login(id) && qtkit_login_start_answered(id), "turned off in the desktop, it is off");
 	}
-	check(qtkit_start_with_login(entry, false) && !QFile::exists(path) && qtkit_start_with_login(entry, false),
-	      "and no more is no entry");
+	const QString theirs = text();
+	check(qtkit_start_with_login(entry, false) && text() == theirs, "and its own words for that are left");
+	check(qtkit_start_with_login(entry, true) && qtkit_start_with_login(entry, false) && !qtkit_starts_with_login(id) &&
+	          qtkit_login_start_answered(id) && text().contains(QLatin1String("\nHidden=true\n")),
+	      "turned off here, it is off, and that is an answer");
 	QDir(config.path() + QStringLiteral("/autostart")).removeRecursively();
 	QFile in_the_way(config.path() + QStringLiteral("/autostart"));
 	check(in_the_way.open(QIODevice::WriteOnly), "a file where the folder should be");

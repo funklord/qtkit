@@ -97,19 +97,14 @@ bool qtkit_start_with_login(const qtkit_login_entry &entry, bool on, QString *wh
 {
 	const QString path = qtkit_login_start_path(entry.id);
 	const auto failed = [&](const QString &reason) {
-		qCWarning(login_log, "%s could not be %s: %s", qPrintable(path), on ? "written" : "removed",
-		          qPrintable(reason));
+		qCWarning(login_log, "%s could not be written: %s", qPrintable(path), qPrintable(reason));
 		if (why)
 			*why = QStringLiteral("%1: %2").arg(path, reason);
 		return false;
 	};
-	if (!on) {
-		QFile file(path);
-		if (file.exists() && !file.remove())
-			return failed(file.errorString());
-		qCInfo(login_log, "no start at the login, as %s is gone", qPrintable(path));
+	// As the desktop's own dialog wrote it.
+	if (!on && qtkit_login_start_answered(entry.id) && !qtkit_starts_with_login(entry.id))
 		return true;
-	}
 	QString exec = qtkit_exec_argument(own_program());
 	for (const QString &argument : entry.arguments)
 		exec += QLatin1Char(' ') + qtkit_exec_argument(argument);
@@ -123,11 +118,18 @@ bool qtkit_start_with_login(const qtkit_login_entry &entry, bool on, QString *wh
 	line("Exec", exec);
 	line("Icon", escaped(entry.icon));
 	line("Terminal", QStringLiteral("false"));
+	// A no that is written down: with the file gone nobody had answered, and
+	// an entry of the system's by this name would start it.
+	if (!on)
+		line("Hidden", QStringLiteral("true"));
 	QDir().mkpath(QFileInfo(path).path());
 	// Whole or not at all, with what was there staying until then.
 	QSaveFile file(path);
 	if (!file.open(QIODevice::WriteOnly) || file.write(text.toUtf8()) < 0 || !file.commit())
 		return failed(file.errorString());
-	qCInfo(login_log, "a start at each login, as %s by %s", qPrintable(exec), qPrintable(path));
+	if (on)
+		qCInfo(login_log, "a start at each login, as %s by %s", qPrintable(exec), qPrintable(path));
+	else
+		qCInfo(login_log, "no start at the login, by %s", qPrintable(path));
 	return true;
 }

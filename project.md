@@ -1371,6 +1371,7 @@ is the choice and the only copy of it. Read in full: diskcfgd's
 | A quote's backslash doubled as text | fuzzypickles | diskcfgd left it single, an escape the format does not have. dirigent escaped nothing |
 | Whole or not at all | all | |
 | Whether it has been answered | diskcfgd | for a program that offers it once |
+| A no is written, `Hidden=true` | new (2026-12-28) | all three took the file away, and then nobody had answered: diskcfgd offered it again; and an entry of the system's by that name would have started it |
 
 Tried through GLib's launcher (`gio launch`): a program in a folder whose name
 has spaces, quotes, a dollar sign, backquotes and a backslash was started, and

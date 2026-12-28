@@ -31,8 +31,9 @@ bool qtkit_login_start_answered(const QString &id);
 
 // This program, at each login from now on or no more. It is named as it was
 // started: by its name where that finds it, which outlives an update, and by
-// its place where it is not installed. False where the file could not be
-// written or removed, with the reason in `why`.
+// its place where it is not installed. A no is written down as the desktop's
+// dialog writes one, so that it is an answer. False where the file could not be
+// written, with the reason in `why`.
 bool qtkit_start_with_login(const qtkit_login_entry &entry, bool on, QString *why = nullptr);
 
 // `argument` as an Exec= line has it, for an entry of a program's own.
