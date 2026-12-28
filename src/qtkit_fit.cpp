@@ -664,7 +664,10 @@ private:
 		if (stream.status() != QDataStream::Ok || sizes.size() != splitter->count())
 			return false;
 		const Qt::Orientation way = splitter->orientation();
-		const int handle = splitter->handleWidth();
+		// The style's own unless the program chose another, or a finger's was
+		// never to be had.
+		const int usual = splitter->style()->pixelMetric(QStyle::PM_SplitterWidth, nullptr, splitter);
+		const int handle = splitter->handleWidth() == usual ? -1 : splitter->handleWidth();
 		const bool collapsible = splitter->childrenCollapsible(), opaque = splitter->opaqueResize();
 		const bool done = splitter->restoreState(was);
 		splitter->setOrientation(way);

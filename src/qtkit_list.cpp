@@ -52,6 +52,13 @@ QHeaderView *header_of(QAbstractItemView *view)
 	return nullptr;
 }
 
+// A copy of what the program gave: what it does may take the list away, and
+// this with it, while it is still at it.
+template <class... given> void call(std::function<void(given...)> act, const std::common_type_t<given> &...with)
+{
+	act(with...);
+}
+
 class column_filler : public QObject {
 public:
 	column_filler(QAbstractItemView *view, QHeaderView *header, int column)
@@ -115,7 +122,8 @@ protected:
 private:
 	void fit()
 	{
-		if (m_column >= m_header->count())
+		// The program may give the view another.
+		if (!m_header || m_column >= m_header->count())
 			return;
 		// Hidden, as where the view is narrow, the first has the room meanwhile:
 		// the rest was an empty band beside them.
@@ -145,7 +153,7 @@ private:
 	}
 
 	QAbstractItemView *m_view;
-	QHeaderView *m_header;
+	QPointer<QHeaderView> m_header;
 	int m_column;
 	int m_lent = -1; // the first's own width, while it has this one's room
 	bool m_held = false;
@@ -176,6 +184,8 @@ protected:
 private:
 	void fit(int width)
 	{
+		if (!m_header)
+			return;
 		if (width >= m_below) {
 			for (int column : std::as_const(m_hidden))
 				m_header->showSection(column);
@@ -190,7 +200,7 @@ private:
 		}
 	}
 
-	QHeaderView *m_header;
+	QPointer<QHeaderView> m_header;
 	QList<int> m_keep;
 	QList<int> m_hidden;
 	int m_below;
@@ -320,7 +330,7 @@ private:
 		case Qt::Key_Space:
 		case Qt::Key_Select:
 			if (!pressed->isAutoRepeat())
-				m_open(at);
+				call(m_open, at);
 			return true;
 		case Qt::Key_F10:
 			if (!pressed->modifiers().testFlag(Qt::ShiftModifier))
@@ -329,7 +339,7 @@ private:
 		case Qt::Key_Menu:
 			if (!m_menu)
 				return false;
-			m_menu(at, m_view->viewport()->mapToGlobal(m_view->visualRect(at).center()));
+			call(m_menu, at, m_view->viewport()->mapToGlobal(m_view->visualRect(at).center()));
 			return true;
 		default:
 			return false;
@@ -380,7 +390,7 @@ protected:
 			// Found nothing, it is no OK either.
 			const QModelIndex row = found();
 			if (row.isValid() && !pressed->isAutoRepeat())
-				m_open(row);
+				call(m_open, row);
 			return true;
 		}
 		default:
@@ -823,7 +833,7 @@ private:
 		QPointer<QAbstractItemView> view = qobject_cast<QAbstractItemView *>(on->parentWidget());
 		if (!view || view->viewport() != on)
 			return false;
-		const QModelIndex under = view->indexAt(event->pos());
+		const QPersistentModelIndex under = view->indexAt(event->pos());
 		// Everybody who may have a menu for it is asked first, the view and
 		// what it stands in: a view that has one by its own event handler
 		// says nowhere that it has.
@@ -840,7 +850,7 @@ private:
 		if (text.isEmpty() && under.isValid()) {
 			QModelIndexList row;
 			for (int column = 0; column < under.model()->columnCount(under.parent()); ++column)
-				row << under.siblingAtColumn(column);
+				row << under.sibling(under.row(), column);
 			text = text_of(view, row);
 		}
 		if (text.isEmpty())

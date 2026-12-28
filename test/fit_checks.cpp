@@ -22,6 +22,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPlainTextEdit>
+#include <QProxyStyle>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -507,6 +508,19 @@ void test_kept_window()
 	check(saves == 2 && kept.size() == 2, "one made larger is kept as it closes, and its splitter");
 	open([](QWidget *, QSplitter *) {});
 	check(left == QSize(520, 340) && qAbs(split.value(0) - 100) < 10 && saves == 2, "and opens as it was left");
+	int handle = 0;
+	open([&](QWidget *, QSplitter *splitter) {
+		class broad : public QProxyStyle {
+			int pixelMetric(PixelMetric metric, const QStyleOption *option, const QWidget *widget) const override
+			{
+				return metric == PM_SplitterWidth ? 31 : QProxyStyle::pixelMetric(metric, option, widget);
+			}
+		} style;
+		splitter->setStyle(&style);
+		handle = splitter->handleWidth();
+		splitter->setStyle(nullptr);
+	});
+	check(handle == 31, "its splitter as broad as the style has it now");
 	panes = 3;
 	open([](QWidget *, QSplitter *) {});
 	check(split.size() == 3 && split.at(2) > 20, "a pane that is new since then is there to see");

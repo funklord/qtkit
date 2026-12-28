@@ -625,10 +625,12 @@ private:
 		// Held, by the times the finger has, and the program too busy to see it
 		// before the lift: taken for a tap it opened the link it was on.
 		if (m_reading == reading::unknown && to_read(text) && mouse->timestamp() >= m_press.at + k_hold_ms) {
+			const QPointer<QWidget> still(text);
 			select_word();
 			if (m_reading == reading::choosing) {
 				forget_text();
-				release(text, mouse);
+				if (still)
+					release(text, mouse);
 				return true;
 			}
 		}
@@ -703,16 +705,19 @@ private:
 	}
 	void put_back(QWidget *viewport)
 	{
-		QAbstractItemView *view = qobject_cast<QAbstractItemView *>(viewport->parent());
+		// The program is told, and may take the list away.
+		const QPointer<QAbstractItemView> view = qobject_cast<QAbstractItemView *>(viewport->parent());
 		if (!view || !m_rows || view->selectionModel() != m_rows)
 			return;
 		const bool scrolls = view->hasAutoScroll();
 		view->setAutoScroll(false);
 		const int before = std::exchange(s_sent_at, QThread::currentThread()->loopLevel());
 		m_rows->select(m_chosen, QItemSelectionModel::ClearAndSelect);
-		m_rows->setCurrentIndex(m_current, QItemSelectionModel::NoUpdate);
+		if (m_rows)
+			m_rows->setCurrentIndex(m_current, QItemSelectionModel::NoUpdate);
 		s_sent_at = before;
-		view->setAutoScroll(scrolls);
+		if (view)
+			view->setAutoScroll(scrolls);
 	}
 
 	// A finger along a header makes a column wider, or moves it.
@@ -948,9 +953,9 @@ protected:
 			return false;
 		event->accept();
 		if (type == QEvent::TouchCancel) {
-			if (m_finger >= 0)
+			// First, as the button may be gone by its own release, and this too.
+			if (std::exchange(m_finger, -1) >= 0)
 				let_go(widget, Qt::NoModifier);
-			m_finger = -1;
 			return true;
 		}
 		const QPointer<QWidget> still(widget);

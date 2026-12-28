@@ -224,6 +224,7 @@ copies of it), fuzzypickles' `gui/src/touch_style`, diskcfgd's
 | The arrows of a row of tabs 48 wide for a finger | netcfgd's style sheet, 2026-12-28 | 16 of 48 |
 | What is pressed inside a control 48 wide too: a number field's steps, the arrow of a list to write in, of a date and of a button with a menu beside it, the cross in a field and on a tab, a calendar's months; 48 tall a heading that sorts | new, 2026-12-28 | the controls were 48 and these were not: a number field's arrows were 14 by 21, one over the other. netcfgd makes 49 such fields and beerssh 13, and neither calls `qtkit_set_touch()` yet, so theirs still are; both were told. Asked by pressing each, in both directions of writing |
 | A number's steps are a minus and a plus beside each other | GTK 3's spin button | two arrows of 48 do not go over each other in 48. In a field a program made narrow they are as wide as leaves five digits |
+| Those steps over each other, as Qt has them, where a style sheet gives a number field a border or a padding under Qt 6.8 | read again, 2026-12-28 | the sheet places the line itself and leaves room for one step: the minus lay under the number. So too in a calendar's year, whose plus lay over the next month |
 | 24 between two panes | Material's handle between panes | it was 4; 48 would be an empty strip across a phone. `setHandleWidth()` holds |
 | A button of an icon, an arrow or one sign alone 48 wide too, where its program set no least width | new, 2026-12-28 | 24 wide. Every row of such buttons in the six programs that ask for a finger's sizes was measured at 360 px and none stops fitting; two signs ("fx") would have cut snurra's names. One its program made narrow has a row to fit in, beerssh's file panel by a comment that says so |
 | A list as low as under a mouse all the same | netcfgd `gui/src/table_view.cpp`, 2026-12-28 | Qt makes one at the least as high as its scroll bar, whose handle is 48 then: 110 for a table of one row, and netcfgd's window was 665 high on a phone of 640 |
@@ -247,6 +248,12 @@ does (2026-12-17).
 
 Each was broken in turn and the suite failed: the theme setting a bare
 Fusion, the font change not followed, the box not outlined.
+
+**Turned on and off with the windows there** (2026-12-28). Each widget is held by a
+`QPointer` as it is told, since some make their children anew then and the program
+ended; a tab's cross is given its size again, which Qt does once; what Fusion has
+drawn is forgotten, as it keeps an editable list's picture by its size alone; and
+`qtkit_keep_window()` puts back no handle's width that is the style's own.
 
 ### Readable colours {#contrast}
 

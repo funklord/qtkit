@@ -19,6 +19,12 @@ Q_LOGGING_CATEGORY(refill_log, "qtkit.refill", QtInfoMsg)
 
 constexpr int longest_press = 10000;
 
+// A copy: the view may be gone, and its refill with it, before it is done.
+void call(std::function<void()> fill)
+{
+	fill();
+}
+
 }
 
 qtkit_refill::qtkit_refill(QWidget *view, std::function<void()> fill)
@@ -33,7 +39,7 @@ qtkit_refill::qtkit_refill(QWidget *view, std::function<void()> fill)
 		if (held())
 			return;
 		m_owed.stop();
-		m_fill();
+		call(m_fill);
 	});
 }
 
@@ -58,7 +64,7 @@ void qtkit_refill::ask()
 		return;
 	}
 	m_owed.stop();
-	m_fill();
+	call(m_fill);
 }
 
 bool qtkit_refill::eventFilter(QObject *watched, QEvent *event)

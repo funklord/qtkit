@@ -9,15 +9,18 @@
 #include <QCheckBox>
 #include <QCalendarWidget>
 #include <QComboBox>
+#include <QDateTimeEdit>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QImage>
+#include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QPainter>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QScrollBar>
+#include <QSet>
 #include <QSlider>
 #include <QSpinBox>
 #include <QSplitter>
@@ -35,6 +38,7 @@
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <utility>
 
 namespace {
 
@@ -224,6 +228,37 @@ void test_parts()
 		          flat.sizeHint().width() >= 48,
 		      "a button of an icon or a sign alone is as wide as a finger");
 		check(worded.sizeHint().width() < 48 && sized.sizeHint().width() < 48, "but no word, nor one its program made narrow");
+		QDateTimeEdit day;
+		day.setCalendarPopup(true);
+		day.setDisplayFormat(QStringLiteral("yyyy-MM-dd hh:mm"));
+		day.resize(day.sizeHint());
+		day.show();
+		const QLineEdit *date = day.findChild<QLineEdit *>();
+		check(date->width() >= date->fontMetrics().horizontalAdvance(day.text()) + 4, "a date as wide as it asks to be is not cut");
+		QSpinBox speed;
+		speed.setRange(0, 10000000);
+		speed.setSuffix(QStringLiteral(" kbit/s"));
+		speed.setValue(1000000);
+		speed.setFixedWidth(150);
+		speed.show();
+		const QLineEdit *said = speed.findChild<QLineEdit *>();
+		check(said->width() >= said->fontMetrics().horizontalAdvance(speed.text()) + 4,
+		      "nor a number with its unit in a width its program gave it");
+		QSpinBox framed;
+		framed.setStyleSheet(QStringLiteral("QSpinBox { border: 1px solid red }"));
+		framed.resize(300, 48);
+		framed.show();
+		framed.setValue(50);
+		QTest::qWait(20);
+		// Whichever way the parts lie, both can be hit past the line.
+		QSet<int> reached;
+		for (const int down : { 12, 24, 36 })
+			for (int at = framed.findChild<QLineEdit *>()->geometry().right() + 3; at < 299; at += 6) {
+				framed.setValue(50);
+				QTest::mouseClick(&framed, Qt::LeftButton, Qt::NoModifier, QPoint(at, down));
+				reached << framed.value();
+			}
+		check(reached.contains(49) && reached.contains(51), "with a style sheet's border both its steps can be pressed");
 		QTableWidget rows(1, 2);
 		QListWidget list;
 		qtkit_set_touch(false);
@@ -234,6 +269,14 @@ void test_parts()
 		      "a list can be as low and as narrow as under a mouse");
 	}
 	QCalendarWidget month;
+	month.resize(month.sizeHint());
+	month.show();
+	if (QToolButton *year = month.findChild<QToolButton *>(QStringLiteral("qt_calendar_yearbutton")))
+		year->click();
+	const QWidget *typed = month.findChild<QWidget *>(QStringLiteral("qt_calendar_yearedit")),
+	              *next = month.findChild<QWidget *>(QStringLiteral("qt_calendar_nextmonth"));
+	check(typed && next && typed->isVisible() && !typed->geometry().intersects(next->geometry()),
+	      "a year typed in it leaves the next month to be pressed");
 	int turns = 0;
 	for (const QToolButton *turn : month.findChildren<QToolButton *>())
 		turns += turn->objectName().endsWith(QLatin1String("month")) && turn->sizeHint().width() >= 48 && turn->sizeHint().height() >= 48;
@@ -242,6 +285,37 @@ void test_parts()
 	closable.setTabsClosable(true);
 	closable.addTab(QStringLiteral("one"));
 	const QWidget *close = closable.tabButton(0, QTabBar::RightSide);
+	{
+		// What is made anew by a widget that hears of it, and what Qt sizes once.
+		class remaker : public QWidget {
+		public:
+			QList<QWidget *> rows;
+			void remake()
+			{
+				qDeleteAll(std::exchange(rows, {}));
+				for (int each = 0; each < 20; ++each)
+					rows << new QLabel(this);
+			}
+			void changeEvent(QEvent *event) override
+			{
+				if (event->type() == QEvent::StyleChange)
+					remake();
+			}
+		} list;
+		list.remake();
+		QComboBox written;
+		written.setEditable(true);
+		written.setFixedSize(200, 48);
+		written.show();
+		QTest::qWait(20);
+		const QImage before = written.grab().toImage();
+		qtkit_set_touch(false);
+		const bool small = close->width() < 30 && closable.sizeHint().height() < 40;
+		written.grab();
+		qtkit_set_touch(true);
+		check(small && close->width() >= 48, "a tab's cross that was there follows the switch");
+		check(written.grab().toImage() == before, "and a list to write in is drawn as it is pressed");
+	}
 	check(close && close->width() >= 48 && close->height() >= 38 && closable.sizeHint().height() <= 50,
 	      "a tab's cross is as wide as a finger, and the tab no taller for it");
 	// Held down it is seen, and one that can go no further is grey.

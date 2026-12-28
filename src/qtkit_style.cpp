@@ -8,16 +8,19 @@
 #include <QAbstractSpinBox>
 #include <QApplication>
 #include <QComboBox>
+#include <QDateTimeEdit>
 #include <QEvent>
 #include <QHeaderView>
 #include <QInputDevice>
 #include <QLineEdit>
 #include <QLoggingCategory>
 #include <QPainter>
+#include <QPixmapCache>
 #include <QPointer>
 #include <QScopedValueRollback>
 #include <QStyleFactory>
 #include <QStyleOption>
+#include <QTabBar>
 #include <QToolButton>
 
 #include <cmath>
@@ -102,6 +105,13 @@ int room_for_words(const QStyleOption *option)
 	return option->fontMetrics.horizontalAdvance(QStringLiteral("00000")) + 8;
 }
 
+// The field a calendar has for its year: with steps of 48 it lay over the arrow
+// that turns to the next month, which was not to be hit.
+bool is_calendars_year(const QWidget *widget)
+{
+	return widget && widget->objectName() == QLatin1String("qt_calendar_yearedit");
+}
+
 // `part` made `wide`, from the edge of the field it is at.
 QRect widened(QRect part, int wide, const QRect &field)
 {
@@ -155,10 +165,24 @@ void qtkit_set_touch(bool on)
 	if (before == qtkit_touch())
 		return;
 	// A button keeps the size it worked out until its style changes.
-	for (QWidget *widget : QApplication::allWidgets()) {
+	// Fusion keeps its picture of a list to write in by its size, and drew the
+	// arrow as it had been.
+	QPixmapCache::clear();
+	// Some are made anew by a program as it hears of it.
+	QList<QPointer<QWidget>> all;
+	for (QWidget *widget : QApplication::allWidgets())
+		all << widget;
+	for (const QPointer<QWidget> &widget : std::as_const(all)) {
+		if (!widget)
+			continue;
+		// A tab's cross is given its size once, as it is made.
+		if (const QTabBar *tabs = qobject_cast<const QTabBar *>(widget->parentWidget());
+		    tabs && widget->inherits("CloseButton"))
+			widget->resize(widget->sizeHint());
 		QEvent changed(QEvent::StyleChange);
 		QCoreApplication::sendEvent(widget, &changed);
-		widget->updateGeometry();
+		if (widget)
+			widget->updateGeometry();
 	}
 }
 
@@ -455,11 +479,29 @@ void qtkit_style::drawComplexControl(ComplexControl control, const QStyleOptionC
 int qtkit_style::step_width(const QStyleOptionComplex *option, const QWidget *widget) const
 {
 	const auto *number = qstyleoption_cast<const QStyleOptionSpinBox *>(option);
-	if (!qtkit_touch() || !number || number->buttonSymbols == QAbstractSpinBox::NoButtons)
+	if (!qtkit_touch() || !number || number->buttonSymbols == QAbstractSpinBox::NoButtons || is_calendars_year(widget))
 		return 0;
-	const int wide = qMin(k_target, (number->rect.width() - room_for_words(option)) / 2);
+	// What it says now has room too, where the program gave it a width.
+	int words = room_for_words(option);
+	if (const QAbstractSpinBox *field = qobject_cast<const QAbstractSpinBox *>(widget))
+		words = qMax(words, option->fontMetrics.horizontalAdvance(field->text()) + 12);
+	const int wide = qMin(k_target, (number->rect.width() - words) / 2);
 	const int usual = QProxyStyle::subControlRect(CC_SpinBox, option, SC_SpinBoxUp, widget).width();
-	return wide > usual ? wide : 0;
+	if (wide <= usual)
+		return 0;
+	// A style sheet with a border or a padding for it places the parts itself,
+	// and Qt 6.8 takes one step's width from the line and not both: the line lay
+	// over the minus. Then they are over each other, as Qt has them.
+	static bool asking = false;
+	if (widget && !asking && widget->style() != this && widget->style()->inherits("QStyleSheetStyle")) {
+		asking = true;
+		const QRect line = widget->style()->subControlRect(CC_SpinBox, option, SC_SpinBoxEditField, widget);
+		const QRect minus = widget->style()->subControlRect(CC_SpinBox, option, SC_SpinBoxDown, widget);
+		asking = false;
+		if (line.intersected(minus).width() > 4)
+			return 0;
+	}
+	return wide;
 }
 
 int qtkit_style::arrow_width(const QStyleOptionComplex *option, const QWidget *widget) const
@@ -576,12 +618,15 @@ QSize qtkit_style::sizeFromContents(ContentsType type, const QStyleOption *optio
 		break;
 	case CT_SpinBox:
 		if (const auto *number = qstyleoption_cast<const QStyleOptionSpinBox *>(option);
-		    number && number->buttonSymbols != QAbstractSpinBox::NoButtons)
+		    number && number->buttonSymbols != QAbstractSpinBox::NoButtons && !is_calendars_year(widget))
 			wanted.setWidth(qMax(wanted.width(), room_for_words(option)) + 2 * k_target);
 		wanted.setHeight(qMax(wanted.height(), k_target));
 		break;
 	case CT_ComboBox:
-		if (const auto *choice = qstyleoption_cast<const QStyleOptionComboBox *>(option); choice && choice->editable)
+		// A date with a calendar asks as a list that is not written in, and is
+		// drawn as one that is.
+		if (const auto *choice = qstyleoption_cast<const QStyleOptionComboBox *>(option);
+		    choice && (choice->editable || qobject_cast<const QDateTimeEdit *>(widget)))
 			wanted.rwidth() += k_target;
 		wanted.setHeight(qMax(wanted.height(), k_target));
 		break;

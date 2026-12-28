@@ -3,6 +3,7 @@
 #include "check.h"
 #include "qtkit/qtkit_contrast.h"
 #include "qtkit/qtkit_list.h"
+#include "qtkit/qtkit_refill.h"
 #include "qtkit/qtkit_style.h"
 
 #include <QApplication>
@@ -524,6 +525,49 @@ void test_many_chosen()
 	check(changes == 0 && still.currentRow() == 1, "and where nothing moved nothing is said");
 }
 
+// What a program does within a call of ours takes away what called it.
+void test_taken_away()
+{
+	{
+		QTreeWidget tree;
+		tree.setColumnCount(3);
+		qtkit_fill_column(&tree, 1);
+		qtkit_narrow_columns(&tree, { 1 }, 400);
+		tree.setHeader(new QHeaderView(Qt::Horizontal));
+		tree.resize(300, 200);
+		tree.show();
+		tree.resize(500, 200);
+		QTest::qWait(10);
+		check(tree.header()->count() == 3, "a list given another header goes on");
+	}
+	const QString said = QStringLiteral("what the program holds, longer than a string keeps in itself");
+	QStringList heard;
+	QWidget window;
+	const auto page_of = [&] {
+		QTreeWidget *tree = new QTreeWidget(&window);
+		new QTreeWidgetItem(tree, { QStringLiteral("row") });
+		tree->setCurrentItem(tree->topLevelItem(0));
+		return tree;
+	};
+	window.show();
+	QTreeWidget *tree = page_of();
+	tree->show();
+	qtkit_open_by_keys(tree, [&heard, tree, said](const QModelIndex &) {
+		delete tree;
+		heard << said;
+	});
+	QKeyEvent pressed(QEvent::KeyPress, Qt::Key_Return, Qt::NoModifier);
+	QApplication::sendEvent(tree, &pressed);
+	tree = page_of();
+	tree->show();
+	qtkit_refill *refill = new qtkit_refill(tree, [&heard, tree, said] {
+		delete tree;
+		heard << said;
+	});
+	refill->ask();
+	check(heard == QStringList({ said, said }), "and one taken away by what it called does the rest");
+}
+
 void test_clicks()
 {
 	for (const bool by_name : { false, true }) {
@@ -888,6 +932,7 @@ void test_list()
 	test_empty();
 	test_many_chosen();
 	test_sorted_by_value();
+	test_taken_away();
 	test_clicks();
 	test_filling();
 	test_narrowing();
