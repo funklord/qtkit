@@ -9,6 +9,7 @@
 #include <QHash>
 #include <QList>
 #include <QModelIndex>
+#include <QPersistentModelIndex>
 #include <QPointer>
 #include <QString>
 #include <QStringList>
@@ -84,6 +85,13 @@ void qtkit_click_by_name(QAbstractItemView *view,
 void qtkit_open_by_keys(QAbstractItemView *view, std::function<void(const QModelIndex &)> open,
                         std::function<void(const QModelIndex &, const QPoint &)> menu = {});
 
+// A finger's tap on the row of a branch opens it and shuts it, as in a phone's
+// own lists: Qt does by the arrow alone, 20 pixels wide, and by a double tap.
+// Two taps in a row are one. `opens` says of which branches, where a tap on
+// some does something else; all of them unless told. A mouse has it as before,
+// and clicked() is sent all the same.
+void qtkit_open_by_tap(QTreeView *view, std::function<bool(const QModelIndex &)> opens = {});
+
 // `find`, a field a list is searched by, for a keyboard: Down and Page Down go
 // into the list, to the row that is chosen or else the first that can be,
 // headings passed over. By Qt they do nothing in a field, and only Tab led to
@@ -121,7 +129,8 @@ QString qtkit_chosen_text(const QAbstractItemView *view);
 // current one, and which branches were open. Made before the refill; the destructor
 // puts it back, or restore() before. Rows are known again by the text of
 // `column`, or by what it holds under `role`, and a tree's by those of the
-// branches it is in; one no longer there is chosen no more. Several of one
+// branches it is in; one no longer there is chosen no more, in a table filled
+// where it stands too, by setItem(), whose choice is by the row's number. Several of one
 // name in one place are told apart by their order, while they are as many.
 class qtkit_keep_place {
 public:
@@ -151,6 +160,8 @@ private:
 	int m_down = 0, m_across = 0;
 	row_name m_current;
 	QList<row_name> m_chosen;
+	// Where Qt has each of those now.
+	QList<QPersistentModelIndex> m_chosen_at;
 	// How many rows had the own name of one of those, and what has it now.
 	QHash<QString, int> m_had;
 	QHash<QString, QModelIndexList> m_named;

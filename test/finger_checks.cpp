@@ -2,6 +2,7 @@
 
 #include "check.h"
 #include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 
@@ -201,6 +202,43 @@ void test_let_go()
 	for (int attempt = 0; attempt < 4 && flicked >= -50; ++attempt)
 		flicked = ran_on(true, 8, 8);
 	check(flicked < -50, "and flicked back the other way it goes there");
+}
+
+void test_branches()
+{
+	QTreeWidget tree;
+	tree.setRootIsDecorated(true);
+	QTreeWidgetItem *folder = new QTreeWidgetItem(&tree, { QStringLiteral("a folder") });
+	new QTreeWidgetItem(folder, { QStringLiteral("a tune") });
+	QTreeWidgetItem *other = new QTreeWidgetItem(&tree, { QStringLiteral("a page") });
+	new QTreeWidgetItem(other, { QStringLiteral("a part") });
+	tree.resize(300, 400);
+	tree.show();
+	qtkit_scroll_by_finger(&tree);
+	QTest::qWait(20);
+	const auto middle = [&](QTreeWidgetItem *row) { return tree.visualItemRect(row).center(); };
+	tap(tree.viewport(), middle(folder));
+	const bool by_qt = folder->isExpanded();
+	int clicks = 0;
+	QObject::connect(&tree, &QTreeWidget::itemClicked, [&] { ++clicks; });
+	qtkit_open_by_tap(&tree, [&](const QModelIndex &row) { return row.row() == 0; });
+	tap(tree.viewport(), middle(folder));
+	check(!by_qt && folder->isExpanded() && clicks == 1, "a tap on a branch's row opens it");
+	tap(tree.viewport(), middle(folder));
+	check(!folder->isExpanded(), "and the next shuts it");
+	tap(tree.viewport(), middle(folder));
+	QTest::touchEvent(tree.viewport(), screen()).press(1, middle(folder), tree.viewport());
+	QTest::touchEvent(tree.viewport(), screen()).release(1, middle(folder), tree.viewport());
+	QTest::qWait(QApplication::doubleClickInterval() + 100);
+	check(folder->isExpanded() && tree.expandsOnDoubleClick(), "two in a row are one");
+	tap(tree.viewport(), middle(other));
+	check(!other->isExpanded(), "but not one the program does something else with");
+	const int arrow = tree.indentation() / 2;
+	tap(tree.viewport(), QPoint(arrow, middle(folder).y()));
+	check(!folder->isExpanded(), "the arrow does it as ever");
+	QTest::qWait(QApplication::doubleClickInterval() + 100);
+	QTest::mouseClick(tree.viewport(), Qt::LeftButton, Qt::NoModifier, middle(folder));
+	check(!folder->isExpanded(), "and a mouse's click chooses the row");
 }
 
 void test_lists()
@@ -1087,6 +1125,7 @@ void test_finger()
 {
 	test_scrolling();
 	test_let_go();
+	test_branches();
 	test_lists();
 	test_twice();
 	test_any_drag_scrolls();

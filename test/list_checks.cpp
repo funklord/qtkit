@@ -486,6 +486,42 @@ void test_many_chosen()
 		told = 0;
 	}
 	check(told == 1 && table.selectionModel()->selectedIndexes().size() == 7500, "many cells are chosen again at once");
+
+	// Filled where it stands, and not cleared first.
+	QTableWidget still(0, 2);
+	still.setSelectionBehavior(QAbstractItemView::SelectRows);
+	const auto fill = [&](const QString &names) {
+		still.setRowCount(names.size());
+		for (int row = 0; row < names.size(); ++row)
+			for (int column = 0; column < 2; ++column)
+				still.setItem(row, column, new QTableWidgetItem(QString(names.at(row))));
+	};
+	const auto after = [&](const QString &before, int choose, const QString &now) {
+		fill(before);
+		still.selectRow(choose);
+		{
+			const qtkit_keep_place place(&still);
+			fill(now);
+		}
+		QString chosen;
+		for (const QModelIndex &row : still.selectionModel()->selectedRows())
+			chosen += row.data().toString();
+		return chosen + QLatin1Char('/') + still.currentIndex().data().toString();
+	};
+	check(after(QStringLiteral("abc"), 1, QStringLiteral("xabc")) == QLatin1String("b/b"),
+	      "in a table filled in place the row chosen is followed, and the one at its number let go of");
+	check(after(QStringLiteral("abc"), 1, QStringLiteral("ac")) == QLatin1String("/") &&
+	          after(QStringLiteral("abc"), 2, QStringLiteral("ab")) == QLatin1String("/"),
+	      "one taken away leaves no other chosen in its place");
+	fill(QStringLiteral("abc"));
+	still.selectRow(1);
+	int changes = 0;
+	QObject::connect(still.selectionModel(), &QItemSelectionModel::selectionChanged, [&] { ++changes; });
+	{
+		const qtkit_keep_place place(&still);
+		fill(QStringLiteral("abc"));
+	}
+	check(changes == 0 && still.currentRow() == 1, "and where nothing moved nothing is said");
 }
 
 void test_clicks()

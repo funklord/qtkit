@@ -454,6 +454,18 @@ person, was done for whoever had moved to that row.
 | Its own popup does not hold it | new | a list in a drop-down would never fill |
 | Whatever ends it, looked for every 50 ms while something is owed | new | a menu, a combo box's list and a sheet each end in their own way |
 
+**A table filled where it stands** (2026-12-28), by `setItem()` and not cleared
+first, keeps Qt's choice at the row's number, or on the row beside one taken away:
+Delete, pressed next, was for a row nobody chose. netcfgd cleared the choice by
+hand and fuzznet kept a class over `qtkit_keep_place` for it; it lets go of every
+row it did not find again. Where nothing moved, nothing is told.
+
+**A tap on a branch's row opens it** (`qtkit_open_by_tap`, 2026-12-28): dirigent's
+waiting list, snurra's library and one heading of fuzznet's each did, as the arrow
+is 20 wide. Not by itself in every tree, since what a tap on a branch does besides
+is the program's: diskcfgd's shows the array. An arrow of 48 was weighed, and takes
+half the width of a phone at the fourth step in.
+
 **Rows of one name in one place** (2026-12-28) are told apart by their order,
 as long as they are as many as before the refill: of two the second was chosen,
 and afterwards the first, for Delete to act on. With one more or fewer nobody

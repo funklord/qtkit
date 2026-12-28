@@ -4,6 +4,7 @@
 #include "qtkit_once.h"
 
 #include "qtkit/qtkit_contrast.h"
+#include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 
@@ -12,6 +13,7 @@
 #include <QClipboard>
 #include <QContextMenuEvent>
 #include <QCoreApplication>
+#include <QElapsedTimer>
 #include <QEvent>
 #include <QHeaderView>
 #include <QInputMethodQueryEvent>
@@ -31,6 +33,7 @@
 #include <QTimer>
 #include <QTreeView>
 
+#include <memory>
 #include <utility>
 
 namespace {
@@ -426,6 +429,36 @@ void qtkit_open_by_keys(QAbstractItemView *view, std::function<void(const QModel
 	new row_keys(view, std::move(open), std::move(menu));
 }
 
+void qtkit_open_by_tap(QTreeView *view, std::function<bool(const QModelIndex &)> opens)
+{
+	struct second_tap {
+		QElapsedTimer since;
+		QTimer over;
+		bool by_double = false;
+	};
+	const auto last = std::make_shared<second_tap>();
+	last->over.setSingleShot(true);
+	// Qt's double click shuts what the first tap has opened.
+	QObject::connect(&last->over, &QTimer::timeout, view, [view, last] { view->setExpandsOnDoubleClick(last->by_double); });
+	QObject::connect(view, &QAbstractItemView::clicked, view, [view, last, opens = std::move(opens)](const QModelIndex &row) {
+		// The arrow's own press has no click.
+		if (!qtkit_finger_acts())
+			return;
+		const QModelIndex branch = row.siblingAtColumn(0);
+		if (!view->model()->hasChildren(branch) || (opens && !opens(branch)))
+			return;
+		const int apart = QApplication::doubleClickInterval();
+		if (last->since.isValid() && last->since.elapsed() < apart)
+			return;
+		last->since.start();
+		if (!last->over.isActive())
+			last->by_double = view->expandsOnDoubleClick();
+		view->setExpandsOnDoubleClick(false);
+		last->over.start(apart);
+		view->setExpanded(branch, !view->isExpanded(branch));
+	});
+}
+
 void qtkit_click_by_name(QAbstractItemView *view, std::function<QString(const QModelIndex &)> name)
 {
 	new name_clicker(view, std::move(name));
@@ -511,6 +544,7 @@ qtkit_keep_place::qtkit_keep_place(QAbstractScrollArea *view, int column, int ro
 		if (const row_name row = name_of(index); !row.own.isEmpty() && (by_cell || !seen.contains(row.way))) {
 			seen << row.way;
 			m_chosen << row;
+			m_chosen_at << index;
 			m_had.insert(row.own, 0);
 		}
 	if (!m_current.own.isEmpty())
@@ -660,7 +694,10 @@ void qtkit_keep_place::restore()
 			items->setAutoScroll(false);
 			items->selectionModel()->setCurrentIndex(at, QItemSelectionModel::NoUpdate);
 			items->setAutoScroll(goes_to);
+		} else if (!m_current.own.isEmpty() && key_of(items->currentIndex()) != m_current.own) {
+			items->selectionModel()->setCurrentIndex(QModelIndex(), QItemSelectionModel::NoUpdate);
 		}
+		const bool rows = items->selectionBehavior() == QAbstractItemView::SelectRows;
 		const QItemSelectionModel::SelectionFlags how =
 		    items->selectionBehavior() == QAbstractItemView::SelectRows
 		        ? QItemSelectionModel::Select | QItemSelectionModel::Rows
@@ -668,13 +705,30 @@ void qtkit_keep_place::restore()
 		// All at once: one by one each is weighed against all before it, and two
 		// thousand rows took a second.
 		QItemSelection chosen;
-		for (const row_name &row : std::as_const(m_chosen)) {
-			if (const QModelIndex at = now_at(row); at.isValid())
+		QSet<QModelIndex> known;
+		for (qsizetype each = 0; each < m_chosen.size(); ++each) {
+			const row_name &row = m_chosen.at(each);
+			QModelIndex at = now_at(row);
+			// One of several called the same, which has not been taken away.
+			if (const QModelIndex was = m_chosen_at.at(each); !at.isValid() && was.isValid() && key_of(was) == row.own)
+				at = was;
+			known << (rows ? at.siblingAtColumn(0) : at);
+			if (at.isValid())
 				chosen.select(at, at);
 			else
 				qCDebug(list_log, "the chosen row \"%s\" is gone from %s after its refill; not chosen again",
 				        qPrintable(row.own), items->metaObject()->className());
 		}
+		// A table filled where it stands has the choice at the row's number still,
+		// or Qt's own beside one taken away: Delete, pressed next, was for a row
+		// nobody chose (netcfgd, fuzznet).
+		QItemSelection stray;
+		if (!m_chosen.isEmpty())
+			for (const QModelIndex &index : items->selectionModel()->selectedIndexes())
+				if (!known.contains(rows ? index.siblingAtColumn(0) : index))
+					stray.select(index, index);
+		if (!stray.isEmpty())
+			items->selectionModel()->select(stray, QItemSelectionModel::Deselect);
 		if (!chosen.isEmpty())
 			items->selectionModel()->select(chosen, how);
 		// The bars' range is worked out with the rows, and a value past it

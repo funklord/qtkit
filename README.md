@@ -293,6 +293,7 @@ What a window or a page takes into use itself, each explained in its header unde
 | pages, tabs, a cut label, a fold | `qtkit_fit.h` | `qtkit_page_stack`, `qtkit_tabs`, `qtkit_elided_label`, `qtkit_fold` |
 | a list's columns | `qtkit_list.h` | `qtkit_fill_column()`, `qtkit_narrow_columns()`, `qtkit_wrap_columns()` |
 | a list by the keys, and its search field | `qtkit_list.h` | `qtkit_open_by_keys()`, `qtkit_find_by_keys()` |
+| a tree whose rows open by a tap | `qtkit_list.h` | `qtkit_open_by_tap()` |
 | an empty list | `qtkit_list.h` | `qtkit_say_when_empty()` |
 | a list filled again | `qtkit_list.h`, `qtkit_refill.h` | `qtkit_keep_place`, and `qtkit_refill` for when |
 | a menu at a place, a message | `qtkit_sheet.h` | `qtkit_popup_menu()`, `qtkit_show_message()` |
