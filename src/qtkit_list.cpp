@@ -580,8 +580,16 @@ void qtkit_keep_place::note(const QModelIndex &parent, const QString &way)
 		const QString here = way + names.at(row);
 		const bool open = tree && tree->isExpanded(at);
 		m_open.insert(here, open);
-		if (!m_open_anywhere.contains(key_of(at)))
-			m_open_anywhere.insert(key_of(at), open);
+		// Of several with one name, some open and some not, nobody can tell
+		// which is which once they are more or fewer; nor of rows without one.
+		// Each had the first one's, and a heading opened as another row went
+		// (fuzznet).
+		if (const QString own = key_of(at); !own.isEmpty()) {
+			if (const auto known = m_open_anywhere.find(own); known == m_open_anywhere.end())
+				m_open_anywhere.insert(own, open);
+			else if (*known != open)
+				known->reset();
+		}
 		note(at, here);
 	}
 }
@@ -597,8 +605,8 @@ void qtkit_keep_place::open(const QModelIndex &parent, const QString &way)
 		// Under another branch now, it is known by its own name.
 		if (const auto known = m_open.constFind(here); known != m_open.cend())
 			tree->setExpanded(at, *known);
-		else if (const auto own = m_open_anywhere.constFind(key_of(at)); own != m_open_anywhere.cend())
-			tree->setExpanded(at, *own);
+		else if (const auto own = m_open_anywhere.constFind(key_of(at)); own != m_open_anywhere.cend() && *own)
+			tree->setExpanded(at, **own);
 		open(at, here);
 	}
 }

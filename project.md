@@ -376,6 +376,7 @@ Decides: lists
 | Columns hidden in a narrow view | fuzzypickles `gui/src/narrow_tree.h` | by the view's own width here; fuzzypickles' host says when. One the program hid stays hidden |
 | The place kept by scroll and by the chosen row's key | fuzznet `gui/keep_place.h` | fuzzypickles `gui/src/keep_scroll.h` kept the scroll alone, for any scroll area, which this does too |
 | The cell, and not its row alone | fuzznet `gui/keep_place.h` | the first column was made current, and a person going along a row by the keys was back at its start with each refill (2026-12-28) |
+| Folds not guessed among branches of one name, or of none, once they are more or fewer | new, reported by fuzznet, 2026-12-28 | each had the first one's: a conversation put away opened another heading |
 | Every chosen row, and what was open | snurra, src/library.cpp | fuzznet kept one row, and a tree came back shut |
 | A click on a row remade meanwhile | snurra, src/library.cpp | Qt goes by the index, which a refill drops, and says nothing: no folder opened while ten thousand tunes were read. The row goes by a name the program gives; snurra's was inside its own view, and mended a double click and a folder's tap |
 | A branch and a row known by the names on the way to it | new | of two called `src` the first was opened or shut as the last had been, and of two rows the first was chosen for the other (2026-12-28). One that moved goes by its own name, where no other has it |

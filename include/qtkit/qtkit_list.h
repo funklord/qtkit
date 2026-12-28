@@ -17,6 +17,7 @@
 #include <QVariant>
 
 #include <functional>
+#include <optional>
 
 class QAbstractItemView;
 class QAbstractScrollArea;
@@ -154,7 +155,8 @@ private:
 	QHash<QString, int> m_had;
 	QHash<QString, QModelIndexList> m_named;
 	QHash<QString, QModelIndex> m_found;
-	QHash<QString, bool> m_open, m_open_anywhere;
+	QHash<QString, bool> m_open;
+	QHash<QString, std::optional<bool>> m_open_anywhere; // none: they differ
 	// While name_of() is asked for row after row.
 	mutable QHash<QModelIndex, QStringList> m_called;
 	bool m_done = false;

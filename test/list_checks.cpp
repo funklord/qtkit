@@ -325,6 +325,21 @@ void test_place()
 			fill({ "alice", "bob" });
 		}
 		check(chosen().isEmpty(), "with fewer of them nobody can tell which, and none is");
+		for (const QString &name : { QString(), QStringLiteral("disk") }) {
+			QTreeWidget headings;
+			const auto put = [&](int many) {
+				headings.clear();
+				for (int i = 0; i < many; ++i)
+					new QTreeWidgetItem(new QTreeWidgetItem(&headings, { name }), { QStringLiteral("part") });
+			};
+			put(3);
+			headings.topLevelItem(0)->setExpanded(true);
+			{
+				const qtkit_keep_place place(&headings);
+				put(2);
+			}
+			check(!headings.topLevelItem(1)->isExpanded(), "nor is one of them opened as the first of them was");
+		}
 		QTreeWidget twins;
 		const auto grow = [&] {
 			twins.clear();
