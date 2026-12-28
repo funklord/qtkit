@@ -39,6 +39,8 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		qtkit_follow_text_size(application);
 	if (!(without & qtkit_mend_follow_display_size))
 		qtkit_follow_display_size(application);
+	if (!(without & qtkit_mend_keep_bars))
+		qtkit_keep_bars(application);
 	if (!(without & qtkit_mend_go_on_behind))
 		qtkit_go_on_behind(application);
 	if (!(without & qtkit_mend_show_words_as_written))

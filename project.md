@@ -1088,9 +1088,9 @@ take time"). qtview has the same by hand three times (`duplicates_window`,
 ## The activity {#activity}
 
 Status: settled 2026-12-25
-Decides: display-size, stopped-activity, missed-surface
+Decides: display-size, stopped-activity, missed-surface, bars-kept
 
-`include/qtkit/qtkit_activity.h`, three calls and a filter for Android, the first two from two trees each:
+`include/qtkit/qtkit_activity.h`, four calls and a filter for Android, the first two from two trees each:
 
 | Part | Taken from | Why, and what the other did |
 |---|---|---|
@@ -1145,7 +1145,17 @@ the window are missed by Qt 6.12, once each, and it waits for the next time:
   the later windows, menus and dialogs, whose surface is of another kind (a
   `TextureView`, where the first window's is a `SurfaceView`).
 
-**A process that stays at its end** (the same call; fuzzypickles 0a911316,
+**Android's bars, gone for good after an app that hid them** (`qtkit_keep_bars`;
+fuzzypickles `gui/src/phone_bars` and `PhoneBars.java`, its one copy,
+2026-12-25). As a program comes back Qt looks whether the status bar is there,
+and takes one that is away for its own window's full screen, which it asks for
+again (`restoreFullScreenVisibility`). It is the film's or the game's before it
+that is still away, so the program had no clock and no Back until started anew.
+Every program can be come back to from one, so it is with the mends of the
+whole program. Left there is that its store pictures hide the clock: such a
+program leaves the mend out by its flag. `make test-phone`, `bars-kept`.
+
+**A process that stays at its end** (the same call as the surface's; fuzzypickles 0a911316,
 `end_in_time`, 2026-12-24). Swiped away among the recent programs, one end in
 five left its process there, and every later start stood at its picture. Qt
 ends the program in the activity's `onDestroy`, on Android's thread, which

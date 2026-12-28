@@ -8,6 +8,7 @@ import android.graphics.PixelFormat;
 import android.graphics.SurfaceTexture;
 import android.media.Image;
 import android.media.ImageReader;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -19,6 +20,7 @@ import android.view.SurfaceHolder;
 import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowInsets;
 
 import java.util.Collections;
 import java.util.Map;
@@ -32,8 +34,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * qtkit.pri and used by src/qtkit_activity.cpp and src/qtkit_text_size.cpp.
  *
  * In Qt's package because QtNative.activity(), QtRootLayout, QtWindow, its two
- * kinds of surface and QtDisplayManager are package private: a Qt that changes
- * them fails the build, where reflection would go quiet on a phone.
+ * kinds of surface, QtDisplayManager and QtWindowInsetsController are package
+ * private: a Qt that changes them fails the build, where reflection would go
+ * quiet on a phone.
  */
 public final class qtkit_activity {
 	private qtkit_activity() {
@@ -485,5 +488,83 @@ public final class qtkit_activity {
 			}
 		});
 		return true;
+	}
+
+	/* On Android's thread; must not wait for Qt's, which answers by
+	 * show_bars(). */
+	private static native void bars_wanted();
+
+	/*
+	 * Android's bars, which Qt hides for good after an app that hid them. As
+	 * the program comes back Qt looks whether the status bar is there, and
+	 * takes one that is away for a full screen of its own, which it then asks
+	 * for. But it is the film's or the game's before it that has hidden it. So
+	 * each time Qt has looked, its thread says whether a window is a full
+	 * screen, and where none is the bars are asked for again.
+	 */
+	public static boolean keep_bars() {
+		final Activity activity = QtNative.activity();
+		if (activity == null) {
+			return false;
+		}
+		/* Before that Qt goes by flags of its own window. */
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+			return true;
+		}
+		final Handler after = new Handler(Looper.getMainLooper());
+		activity.runOnUiThread(() -> activity.getWindow().getDecorView().getViewTreeObserver().addOnWindowFocusChangeListener(focus -> {
+			if (focus) {
+				after.post(() -> bars_wanted());
+			}
+		}));
+		activity.getApplication().registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+			@Override
+			public void onActivityResumed(Activity which) {
+				if (which == QtNative.activity()) {
+					after.post(() -> bars_wanted());
+				}
+			}
+
+			@Override
+			public void onActivityCreated(Activity which, Bundle state) {
+			}
+
+			@Override
+			public void onActivityStarted(Activity which) {
+			}
+
+			@Override
+			public void onActivityPaused(Activity which) {
+			}
+
+			@Override
+			public void onActivityStopped(Activity which) {
+			}
+
+			@Override
+			public void onActivitySaveInstanceState(Activity which, Bundle state) {
+			}
+
+			@Override
+			public void onActivityDestroyed(Activity which) {
+			}
+		});
+		return true;
+	}
+
+	/* From Qt's thread: no window is a full screen. */
+	public static void show_bars() {
+		final Activity activity = QtNative.activity();
+		if (activity == null) {
+			return;
+		}
+		activity.runOnUiThread(() -> {
+			final WindowInsets insets = activity.getWindow().getDecorView().getRootWindowInsets();
+			if (insets == null || insets.isVisible(WindowInsets.Type.statusBars())) {
+				return;
+			}
+			Log.i("qtkit.activity", "Android's bars were away as the program came back, with no window a full screen; asked for again");
+			QtWindowInsetsController.showNormal(activity);
+		});
 	}
 }

@@ -143,6 +143,10 @@ itself.
 **go on in the background** does, after `qtkit_go_on_behind(app)`, where Qt may
 stand still until it is shown again.
 
+**Android's clock and its Back stay** when a program is come back to from a film
+or a game that had hidden them, where Qt keeps them away until the program is
+started anew. `qtkit_start(app)` does it with the rest.
+
 **On a phone before Android 11** Qt ends a program that has a scroll bar as
 soon as a screen reader asks about it. With qtkit in the program it does not,
 and there is nothing to call.

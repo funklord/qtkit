@@ -90,6 +90,19 @@ void ask(JNIEnv *, jclass, jint number)
 		                          Qt::QueuedConnection);
 }
 
+// On Android's thread, which goes on.
+void bars_wanted(JNIEnv *, jclass)
+{
+	if (!qApp)
+		return;
+	QMetaObject::invokeMethod(qApp, [] {
+		for (const QWindow *window : QGuiApplication::topLevelWindows())
+			if (window->isVisible() && window->windowStates().testFlag(Qt::WindowFullScreen))
+				return;
+		QJniObject::callStaticMethod<void>(java_class, "show_bars", "()V");
+	}, Qt::QueuedConnection);
+}
+
 bool hear_asking()
 {
 	const JNINativeMethod methods[] = { { "ask", "(I)V", reinterpret_cast<void *>(ask) } };
@@ -149,6 +162,15 @@ void qtkit_go_on_behind(QApplication &application)
 		java_says("watch_stops");
 }
 
+void qtkit_keep_bars(QApplication &application)
+{
+	if (!qtkit_once(application, "qtkit_keep_bars"))
+		return;
+	const JNINativeMethod methods[] = { { "bars_wanted", "()V", reinterpret_cast<void *>(bars_wanted) } };
+	if (QJniEnvironment().registerNativeMethods(java_class, methods, int(std::size(methods))))
+		java_says("keep_bars");
+}
+
 QString qtkit_name_filter(const QString &)
 {
 	return QString();
@@ -164,5 +186,6 @@ QString qtkit_name_filter(const QString &filter)
 void qtkit_follow_display_size(QApplication &) {}
 void qtkit_go_on_behind(QApplication &) {}
 void qtkit_watch_window(QApplication &) {}
+void qtkit_keep_bars(QApplication &) {}
 
 #endif
