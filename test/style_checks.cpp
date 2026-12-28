@@ -209,6 +209,30 @@ void test_parts()
 		      "and each is a mouse's again");
 	}
 	qtkit_set_touch(true);
+	{
+		// As a program's page has them: a row of its own for each kind.
+		QToolButton icon, sign, worded, sized, turned;
+		icon.setIcon(QApplication::style()->standardIcon(QStyle::SP_ArrowBack));
+		sign.setText(QStringLiteral("\u00d7"));
+		worded.setText(QStringLiteral("fx"));
+		sized.setIcon(icon.icon());
+		sized.setMinimumWidth(36);
+		turned.setArrowType(Qt::DownArrow);
+		QPushButton flat;
+		flat.setIcon(icon.icon());
+		check(icon.sizeHint().width() >= 48 && sign.sizeHint().width() >= 48 && turned.sizeHint().width() >= 48 &&
+		          flat.sizeHint().width() >= 48,
+		      "a button of an icon or a sign alone is as wide as a finger");
+		check(worded.sizeHint().width() < 48 && sized.sizeHint().width() < 48, "but no word, nor one its program made narrow");
+		QTableWidget rows(1, 2);
+		QListWidget list;
+		qtkit_set_touch(false);
+		const int high = rows.minimumSizeHint().height(), wide = list.minimumSizeHint().width();
+		qtkit_set_touch(true);
+		// The bar beside it is broader, and no more than that.
+		check(rows.minimumSizeHint().height() <= high + 8 && list.minimumSizeHint().width() <= wide + 8,
+		      "a list can be as low and as narrow as under a mouse");
+	}
 	QCalendarWidget month;
 	int turns = 0;
 	for (const QToolButton *turn : month.findChildren<QToolButton *>())

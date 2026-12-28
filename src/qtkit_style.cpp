@@ -74,6 +74,28 @@ void darken_blue(QPalette &palette)
 		}
 }
 
+// A button that shows an icon or a single sign and no words, 24 wide, of which
+// the program has said no width: one it made narrow has a row it is to fit in.
+bool is_one_sign(const QStyleOption *option, const QWidget *widget)
+{
+	if (!widget || widget->minimumWidth() > 0)
+		return false;
+	QString text;
+	bool pictured = false;
+	if (const auto *tool = qstyleoption_cast<const QStyleOptionToolButton *>(option)) {
+		pictured = !tool->icon.isNull() || tool->features.testFlag(QStyleOptionToolButton::Arrow);
+		if (!pictured || tool->toolButtonStyle != Qt::ToolButtonIconOnly)
+			text = tool->text;
+	} else if (const auto *push = qstyleoption_cast<const QStyleOptionButton *>(option)) {
+		pictured = !push->icon.isNull();
+		text = push->text;
+	}
+	text.remove(QLatin1Char('&'));
+	// The mark after a sign that has it drawn in colours is none of its own.
+	text.remove(QChar(0xfe0f));
+	return text.isEmpty() ? pictured : text.toUcs4().size() == 1;
+}
+
 // What a number or a word keeps of its field beside what is pressed there.
 int room_for_words(const QStyleOption *option)
 {
@@ -539,6 +561,19 @@ QSize qtkit_style::sizeFromContents(ContentsType type, const QStyleOption *optio
 		    header && header->orientation() == Qt::Horizontal && header->sectionsClickable() && header->isSortIndicatorShown())
 			wanted.setHeight(qMax(wanted.height(), k_target));
 		break;
+	case CT_ScrollBar:
+		// A list is at the least as high as its bar would be, so one of a single
+		// row was 110 high, and a page of them higher than the phone. Its handle is
+		// long where there is room for it.
+		if (const auto *bar = qstyleoption_cast<const QStyleOptionSlider *>(option)) {
+			const int length = 2 * QProxyStyle::pixelMetric(PM_ScrollBarExtent, option, widget) +
+			                   QProxyStyle::pixelMetric(PM_ScrollBarSliderMin, option, widget);
+			if (bar->orientation == Qt::Vertical)
+				wanted.setHeight(qMin(wanted.height(), length));
+			else
+				wanted.setWidth(qMin(wanted.width(), length));
+		}
+		break;
 	case CT_SpinBox:
 		if (const auto *number = qstyleoption_cast<const QStyleOptionSpinBox *>(option);
 		    number && number->buttonSymbols != QAbstractSpinBox::NoButtons)
@@ -551,13 +586,11 @@ QSize qtkit_style::sizeFromContents(ContentsType type, const QStyleOption *optio
 		wanted.setHeight(qMax(wanted.height(), k_target));
 		break;
 	case CT_ToolButton:
-		// The two that turn a calendar's months are an arrow each, and 24 wide.
-		if (widget && (widget->objectName() == QLatin1String("qt_calendar_prevmonth") ||
-		               widget->objectName() == QLatin1String("qt_calendar_nextmonth")))
+	case CT_PushButton:
+		if (is_one_sign(option, widget))
 			wanted.setWidth(qMax(wanted.width(), k_target));
 		wanted.setHeight(qMax(wanted.height(), k_target));
 		break;
-	case CT_PushButton:
 	case CT_CheckBox:
 	case CT_RadioButton:
 	case CT_TabBarTab:
