@@ -147,6 +147,12 @@ stand still until it is shown again.
 or a game that had hidden them, where Qt keeps them away until the program is
 started anew. `qtkit_start(app)` does it with the rest.
 
+**Give the activity `android:windowSoftInputMode="adjustResize"`** in the
+manifest, and put a form in `qtkit_form_area()`: the window is then as high as
+the keyboard leaves it, and the field written in stays in sight. Without it Qt
+has Android move the whole window, and for a field at the top of it that is
+down: a black strip where the clock was, and the page lower by as much.
+
 **On a phone before Android 11** Qt ends a program that has a scroll bar as
 soon as a screen reader asks about it. With qtkit in the program it does not,
 and there is nothing to call.

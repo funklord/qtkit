@@ -177,6 +177,9 @@ static QWidget *in_steps()
 	first->addWidget(next);
 	first->addStretch(1);
 	QListWidget *list = new QListWidget;
+	// Without adjustResize Android moves the whole window for the keyboard, and
+	// for a field right at the top it moves it down, by the bar's height.
+	first->addSpacing(200);
 	list->setObjectName("people");
 	for (int i = 0; i < 5; ++i) {
 		QListWidgetItem *one = new QListWidgetItem(QString("person %1").arg(i), list);

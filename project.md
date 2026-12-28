@@ -650,6 +650,16 @@ Back's swipe over a button (8 of 8 clicked nothing). A field under the
 keyboard is in sight both ways: with Qt's own manifest Android moves the whole
 window up, and with `adjustResize` the page shrinks and is scrolled.
 
+**Whose manifest says nothing of the keyboard** (2026-12-28, Android 16, Qt
+6.12.0) has the window moved the other way too: for a field at the top Android
+moves it *down* by 120 pixels, a black strip over it, with qtkit's bars mend or
+without. Qt chooses that in `QtInputDelegate.updateSoftInputMode()`. Qt's class
+could be told otherwise from here, and is not: a page that cannot scroll is
+squeezed by `adjustResize` where it was moved, so it is each program's to take.
+The README asks for it and the log says where it is missing. Found as
+`finger/step` "failed on slow machines": it failed on a quiet one, in the
+package without it, each time.
+
 **What a finger on a list is** (2026-12-25; the holder: on a phone lists
 "often keep selecting instead of scrolling", and the scroll bar "has some
 finicky behaviour"). Qt's own gesture was at the bottom of it: each area under

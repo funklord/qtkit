@@ -21,6 +21,7 @@ import android.view.TextureView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 
 import java.util.Collections;
 import java.util.Map;
@@ -325,6 +326,12 @@ public final class qtkit_activity {
 		}
 		activity.runOnUiThread(() -> {
 			front = new Handler(Looper.getMainLooper());
+			// Before Qt has set its own, at the first keyboard, these are the manifest's.
+			if ((activity.getWindow().getAttributes().softInputMode
+			        & WindowManager.LayoutParams.SOFT_INPUT_MASK_ADJUST) == 0) {
+				Log.i("qtkit.activity", "no android:windowSoftInputMode in the manifest: Android moves the whole window "
+				        + "for the keyboard, down from the top for a field up there; adjustResize makes it lower instead");
+			}
 			final View top = activity.getWindow().getDecorView();
 			top.getViewTreeObserver().addOnGlobalLayoutListener(() -> find_surfaces(top));
 			find_surfaces(top);
