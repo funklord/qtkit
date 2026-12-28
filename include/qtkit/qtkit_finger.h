@@ -36,7 +36,9 @@ void qtkit_scroll_by_finger(QAbstractScrollArea *area);
 // as each is first shown, and those to come. A finger held still on a text
 // chooses the word and, moved, more of them; a list too short to scroll keeps
 // the row that was chosen as a finger is drawn over it. A page of
-// controls is asked for by name, above.
+// controls is asked for by name, above. A tree of thousands of rows wants
+// setUniformRowHeights(true) for it: on a phone each change of its rows asks
+// every one for its height else.
 void qtkit_scroll_lists_by_finger(QApplication &application);
 
 // Whether a finger's press or release is being given to a widget by the above,

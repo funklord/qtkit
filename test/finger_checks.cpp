@@ -3,6 +3,7 @@
 #include "check.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_sheet.h"
+#include "qtkit/qtkit_style.h"
 
 #include <QAbstractItemView>
 #include <QAccessible>
@@ -26,6 +27,7 @@
 #include <QThread>
 #include <QTextBrowser>
 #include <QTimer>
+#include <QTreeWidget>
 #include <QVBoxLayout>
 
 namespace {
@@ -213,6 +215,26 @@ void test_lists()
 	const int now = list.row(list.itemAt(QPoint(50, 100)));
 	check(list.verticalScrollBar()->value() > 0 && now < 60 && clicked == 0,
 	      "as far as the finger goes, not a row for each pixel, and no row clicked");
+
+	for (const bool uniform : { false, true }) {
+		qtkit_set_finger(0);
+		QTreeWidget tree;
+		tree.setUniformRowHeights(uniform);
+		for (int i = 0; i < 200; ++i)
+			new QTreeWidgetItem(&tree, { QStringLiteral("row %1").arg(i) });
+		tree.resize(300, 300);
+		tree.show();
+		QTest::qWait(50);
+		check((tree.verticalScrollMode() == QAbstractItemView::ScrollPerPixel) == uniform,
+		      "a tree that asks each row for its height is spared it until a finger comes");
+		tree.verticalScrollBar()->setValue(tree.verticalScrollBar()->maximum() / 2);
+		const int before = tree.indexOfTopLevelItem(tree.itemAt(QPoint(50, 100)));
+		finger(tree.viewport(), QPoint(50, 200), QPoint(50, 100), 10);
+		at_rest(&tree);
+		const int after = tree.indexOfTopLevelItem(tree.itemAt(QPoint(50, 100)));
+		check(before > 80 && after > before && after < before + 60, "and then goes with it from the same row");
+		qtkit_set_finger(-1);
+	}
 
 	QPlainTextEdit editor, reader;
 	reader.setReadOnly(true);

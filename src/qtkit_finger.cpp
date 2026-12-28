@@ -2,6 +2,8 @@
 
 #include "qtkit/qtkit_finger.h"
 
+#include "qtkit/qtkit_style.h"
+
 #include <QAbstractButton>
 #include <QAbstractItemView>
 #include <QApplication>
@@ -27,6 +29,7 @@
 #include <QTimer>
 #include <QToolButton>
 #include <QTouchEvent>
+#include <QTreeView>
 #include <QWheelEvent>
 
 #include <utility>
@@ -330,6 +333,9 @@ private:
 		m_own = false;
 		QWidget *on = QApplication::widgetAt(m_from.toPoint());
 		m_under = areas_over(on);
+		for (const QPointer<QAbstractScrollArea> &area : std::as_const(m_under))
+			if (QTreeView *tree = qobject_cast<QTreeView *>(area.data()))
+				tree->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
 		m_caught = stop_running(m_under);
 		if (m_caught)
 			qCDebug(finger_log, "a finger stopped what was running on");
@@ -992,7 +998,12 @@ void qtkit_scroll_by_finger(QAbstractScrollArea *area)
 	// QScroller takes a bar's numbers for pixels, and a list's are rows until
 	// told otherwise: a finger moved 160 pixels asked for 160 rows.
 	if (QAbstractItemView *view = qobject_cast<QAbstractItemView *>(area)) {
-		view->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+		// For that a tree of rows that may differ in height asks each of them
+		// for it at every change: 1.4 s for one more row of 20000. So with no
+		// finger there it waits for the first one, in put_down().
+		const QTreeView *tree = qobject_cast<const QTreeView *>(view);
+		if (!tree || tree->uniformRowHeights() || qtkit_finger())
+			view->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
 		view->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
 	}
 	QWidget *viewport = area->viewport();

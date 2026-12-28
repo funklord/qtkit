@@ -627,7 +627,7 @@ calls; beerssh's `src/ui/long_press`, snurra's `hold_filter` and
 | One filter follows the finger and moves the area's `QScroller` itself | new, 2026-12-25 | *What a finger on a list is*, below. Until then `TouchGesture` and a filter that cancels the press, fuzzypickles'; hydra, beerssh, snurra and bbq-predictor take `LeftMouseButtonGesture`, which holds every press back a quarter of a second and takes a real mouse's drag, which selects |
 | A press the system takes away presses nothing | fuzzypickles | Back's gesture clicked what lay at the edge |
 | The inner of two areas first | fuzzypickles | both took the finger and the page won |
-| A list by the pixel | all | a finger's 160 pixels were 160 rows |
+| A list by the pixel | all | a finger's 160 pixels were 160 rows. A tree whose rows may differ in height only once a finger comes (2026-12-28): it asks each row for its height at every change then, 1.4 s for one more of 20000 on a desk |
 | No bounce past the ends; a swipe kept to its way | hydra, snurra | the holder on a Fold3, 2026-12-15: "the whole frame moves in all directions outside bounds" |
 | A slow drag stays where it is let go of | new | `QScroller` takes the speed of the last pixels before the lift whole where they go back, and Android has a moving finger a little ahead of where it is. Since 2026-12-25 the lift is no movement at all. A page dragged 173 pixels flew back to 0 on Android 16 (2026-12-24); in the suite three pixels back after 2 ms are 580. It is stopped where it would run on otherwise than the finger went in its last 100 ms |
 | Every list and read-only text, as it is shown | hydra | the others name each list, and forgot some |
