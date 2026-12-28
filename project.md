@@ -761,6 +761,14 @@ fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
 **A window's menu bar is Qt's own on Android** (2026-12-28), by the same call:
 Qt hides it there and has Android show the menus, in a bar of its own or not at
 all. Five programs turned that off by hand (`AA_DontUseNativeMenuBar`), each in
+**What a sheet leaves behind** (2026-12-28). The focus goes back where it was,
+before anything is told of the closing; left to Qt it went to the window's first
+field, and what was typed next with it. A menu says `aboutToHide` before its
+action is done, each opened one from the innermost out, as in Qt: the other way
+round, what a program or the piece itself put back undid what the action did, and
+a row renamed by its menu closed at once. Tab stays in the sheet and the window's
+shortcuts wait, as under a menu of Qt's.
+
 its own `main()`.
 
 | Part | Taken from | Why, and what the others did |

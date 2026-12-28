@@ -28,6 +28,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QShortcut>
 #include <QSpinBox>
 #include <QStandardItemModel>
 #include <QTest>
@@ -410,6 +411,84 @@ void test_own_menus()
 	check(!QApplication::activePopupWidget(), "and none of them was a window");
 }
 
+// What a menu, a list and a message each leave behind.
+void test_after()
+{
+	QWidget window;
+	window.resize(360, 640);
+	QVBoxLayout column(&window);
+	QLineEdit first, second;
+	qtkit_combo_box combo;
+	combo.addItems({ QStringLiteral("one"), QStringLiteral("two") });
+	combo.setFocusPolicy(Qt::NoFocus);
+	QListWidget names;
+	names.addItem(QStringLiteral("name"));
+	names.item(0)->setFlags(names.item(0)->flags() | Qt::ItemIsEditable);
+	names.setCurrentRow(0);
+	names.setContextMenuPolicy(Qt::ActionsContextMenu);
+	QAction rename(QStringLiteral("Rename"));
+	names.addAction(&rename);
+	QObject::connect(&rename, &QAction::triggered, [&] { names.editItem(names.item(0)); });
+	for (QWidget *each : QWidgetList{ &first, &second, &combo, &names })
+		column.addWidget(each);
+	window.show();
+	window.activateWindow();
+	second.setFocus();
+	QTest::qWait(20);
+	combo.showPopup();
+	QApplication::processEvents();
+	click(list_in(&window), QStringLiteral("two"));
+	check(combo.currentIndex() == 1 && second.hasFocus(), "one chosen from a list, the field before it is written in again");
+	qtkit_show_message(&window, QStringLiteral("Title"), QStringLiteral("words"));
+	QApplication::processEvents();
+	QPushButton *ok = window.findChild<QPushButton *>(QStringLiteral("qtkit_sheet_ok"));
+	int elsewhere = 0;
+	QShortcut shortcut(QKeySequence(QStringLiteral("Ctrl+J")), &window);
+	QObject::connect(&shortcut, &QShortcut::activated, [&] { ++elsewhere; });
+	for (int at = 0; at < 4; ++at)
+		QTest::keyClick(QApplication::focusWidget(), Qt::Key_Tab);
+	QTest::keyClick(QApplication::focusWidget(), Qt::Key_J, Qt::ControlModifier);
+	check(ok && qtkit_open_sheet() && qtkit_open_sheet()->isAncestorOf(QApplication::focusWidget()) && elsewhere == 0,
+	      "Tab stays in the sheet, and no shortcut of the window works under it");
+	QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+	check(!qtkit_open_sheet() && second.hasFocus(), "and Escape closes it, back in the field");
+	QTest::keyClick(&second, Qt::Key_J, Qt::ControlModifier);
+	check(elsewhere == 1, "where the shortcut works");
+	second.clearFocus();
+	combo.showPopup();
+	QApplication::processEvents();
+	close_open();
+	check(!window.focusWidget(), "with no focus before there is none after");
+
+	names.setFocus();
+	ask_menu(&names);
+	click(list_in(&window), QStringLiteral("Rename"));
+	QApplication::processEvents();
+	check(names.findChild<QLineEdit *>() && names.findChild<QLineEdit *>()->hasFocus(),
+	      "a row renamed by its menu is still being written in");
+
+	QMenu menu, deeper(QStringLiteral("More"));
+	QStringList said;
+	QObject::connect(&menu, &QMenu::aboutToHide, [&] { said << QStringLiteral("menu"); });
+	QObject::connect(&deeper, &QMenu::aboutToHide, [&] { said << QStringLiteral("deeper"); });
+	menu.addMenu(&deeper);
+	QObject::connect(deeper.addAction(QStringLiteral("act")), &QAction::triggered, [&] { said << QStringLiteral("act"); });
+	qtkit_popup_menu(&menu, &window, QPoint());
+	QApplication::processEvents();
+	click(list_in(&window), QStringLiteral("More \u203a"));
+	QApplication::processEvents();
+	click(list_in(&window), QStringLiteral("act"));
+	check(said == QStringList{ QStringLiteral("deeper"), QStringLiteral("menu"), QStringLiteral("act") },
+	      "each menu says that it goes, and then the action is done, as in Qt");
+
+	QMenu off;
+	off.addAction(QStringLiteral("Undo\tCtrl+Z"))->setEnabled(false);
+	qtkit_popup_menu(&off, &window, QPoint());
+	QApplication::processEvents();
+	check(rows(list_in(&window)) == QStringList{ QStringLiteral("Undo") }, "one that cannot be chosen says its name once");
+	close_open();
+}
+
 int windows()
 {
 	int shown = 0;
@@ -640,6 +719,7 @@ void test_sheet(QApplication &application)
 	test_values();
 	test_described();
 	test_own_menus();
+	test_after();
 	test_gone_under();
 	int activated = -1;
 	QObject::connect(&combo, &QComboBox::activated, [&](int at) { activated = at; });

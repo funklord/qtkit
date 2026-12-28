@@ -71,6 +71,7 @@ public:
 		m_panel->setAutoFillBackground(true);
 		m_content = new QVBoxLayout(m_panel);
 		window->installEventFilter(this);
+		m_had = window->focusWidget();
 	}
 	// Gone with its window, which closes nothing in it. Said once the window is
 	// gone whole: what hears it may be half of what is being taken down.
@@ -124,6 +125,7 @@ protected:
 		QWidget::closeEvent(event);
 		if (open_one == this)
 			open_one = m_under && m_under->isVisible() ? m_under : nullptr;
+		give_focus_back();
 		// After it has stopped being the open one: what is said may open
 		// another, which must not close this again on its way in.
 		if (std::function<void()> said = std::exchange(m_closed, nullptr))
@@ -161,7 +163,48 @@ protected:
 			QWidget::keyPressEvent(event);
 	}
 
+	// Under a menu of Qt's no shortcut of the window works. Back is above the
+	// others in Qt's numbers, and the volume and its like, which are Android's.
+	bool event(QEvent *event) override
+	{
+		if (event->type() == QEvent::ShortcutOverride && static_cast<QKeyEvent *>(event)->key() < Qt::Key_Back) {
+			event->accept();
+			return true;
+		}
+		return QWidget::event(event);
+	}
+
+	// Tab went to what is behind, dimmed, and Escape then closed nothing.
+	bool focusNextPrevChild(bool next) override
+	{
+		QWidget *from = window()->focusWidget();
+		if (!from || !isAncestorOf(from))
+			from = this;
+		for (QWidget *at = from;;) {
+			at = next ? at->nextInFocusChain() : at->previousInFocusChain();
+			if (at == from)
+				return true;
+			if (isAncestorOf(at) && at->isVisible() && at->isEnabled() && (at->focusPolicy() & Qt::TabFocus)) {
+				at->setFocus(next ? Qt::TabFocusReason : Qt::BacktabFocusReason);
+				return true;
+			}
+		}
+	}
+
 private:
+	// Before anything is told of the closing, which may put it elsewhere. Left to
+	// Qt it went to the window's first field, and what was typed next with it.
+	void give_focus_back()
+	{
+		QWidget *in = window()->focusWidget();
+		if (!in || !isAncestorOf(in))
+			return;
+		if (m_had && m_had->isVisible() && m_had->window() == window())
+			m_had->setFocus(Qt::PopupFocusReason);
+		else
+			in->clearFocus();
+	}
+
 	bool outside(const QMouseEvent *event) const
 	{
 		const QPoint at = event->position().toPoint();
@@ -186,6 +229,7 @@ private:
 
 	QPointer<QWidget> m_window;
 	QPointer<QWidget> m_under;
+	QPointer<QWidget> m_had; // the focus, as it opened
 	QFrame *m_panel;
 	QVBoxLayout *m_content;
 	std::function<void()> m_closed;
@@ -366,9 +410,11 @@ void fill(row_list *list, QMenu *menu, const QMenu *from)
 		// Why it cannot be chosen is in its tip, which a finger never raises.
 		// With none set, Qt answers the action's own words.
 		const QString tip = action->toolTip();
-		const auto bare = [](QString words) { return words.remove(QStringLiteral("...")).trimmed(); };
+		const auto bare = [](const QString &words) {
+			return words.section(QLatin1Char('\t'), 0, 0).remove(QStringLiteral("...")).trimmed();
+		};
 		const bool own_tip = !action->isEnabled() && !Qt::mightBeRichText(tip) &&
-		                     bare(tip) != bare(without_marks(action->text()).section(QLatin1Char('\t'), 0, 0));
+		                     bare(tip) != bare(without_marks(action->text()));
 		QListWidgetItem *row = list->add(action->icon(), text, own_tip ? tip : QString());
 		row->setData(k_action_role, QVariant::fromValue(QPointer<QObject>(action)));
 		if (action->isCheckable())
@@ -406,7 +452,8 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 			return;
 		}
 		if (row->data(k_back_role).toBool()) {
-			opened->removeLast();
+			if (const QPointer<QMenu> left = opened->takeLast())
+				Q_EMIT left->aboutToHide();
 			// Later: the row clicked is one of those to go.
 			QMetaObject::invokeMethod(made, show, Qt::QueuedConnection);
 			return;
@@ -427,18 +474,20 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 		made->close();
 	});
 	const QPointer<QMenu> owner(menu);
-	made->on_closed([chosen = std::move(chosen), picked, owner] {
+	made->on_closed([chosen = std::move(chosen), picked, owner, opened] {
 		const QPointer<QAction> action = *picked;
+		// In Qt's order: what a program puts back as its menu goes must not undo
+		// what the action did.
+		while (!opened->isEmpty())
+			if (const QPointer<QMenu> left = opened->takeLast())
+				Q_EMIT left->aboutToHide();
 		chosen(action);
 		if (action)
 			action->trigger();
 		// One made for this use frees itself as it closes, and was never
 		// opened.
-		if (owner) {
-			Q_EMIT owner->aboutToHide();
-			if (owner && owner->testAttribute(Qt::WA_DeleteOnClose))
-				owner->deleteLater();
-		}
+		if (owner && owner->testAttribute(Qt::WA_DeleteOnClose))
+			owner->deleteLater();
 	});
 	show();
 	made->open();
@@ -538,8 +587,6 @@ protected:
 			return true;
 		}
 		menu->setAttribute(Qt::WA_DeleteOnClose);
-		if (const QPointer<QWidget> writing = QApplication::focusWidget())
-			connect(menu, &QMenu::aboutToHide, writing, [writing] { writing->setFocus(Qt::PopupFocusReason); });
 		qtkit_popup_menu(menu, on, at);
 		return true;
 	}
@@ -896,6 +943,8 @@ bool qtkit_combo_sheet(QComboBox *combo)
 			chosen = now;
 		}
 		still->setCurrentIndex(chosen);
+		if (!still)
+			return;
 		Q_EMIT still->activated(chosen);
 		if (still)
 			Q_EMIT still->textActivated(still->itemText(chosen));
