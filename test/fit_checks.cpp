@@ -17,6 +17,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScreen>
 #include <QScrollArea>
@@ -47,6 +48,25 @@ void test_stack()
 	      "ours for the one it shows");
 	stack.setCurrentIndex(1);
 	check(stack.minimumSizeHint().height() == 900, "and the next when it is turned");
+}
+
+void test_stack_at_its_least()
+{
+	qtkit_page_stack stack;
+	QWidget *page = new QWidget;
+	QVBoxLayout *column = new QVBoxLayout(page);
+	QLabel *words = new QLabel(QStringLiteral("many words here ").repeated(10));
+	words->setWordWrap(true);
+	column->addWidget(words);
+	column->addWidget(new QPlainTextEdit);
+	stack.addWidget(page);
+	stack.resize(200, 600);
+	stack.show();
+	QApplication::processEvents();
+	check(stack.minimumSizeHint().height() == column->totalMinimumHeightForWidth(200) &&
+	          stack.minimumSizeHint().height() < stack.sizeHint().height(),
+	      "a page with a text to write in may be lower than it would like");
+	check(stack.minimumSizeHint().height() > words->heightForWidth(180), "and not so low that its words are cut");
 }
 
 void test_stack_in_a_layout()
@@ -410,6 +430,7 @@ void test_fit()
 	test_fold();
 	test_crowding();
 	test_stack();
+	test_stack_at_its_least();
 	test_stack_in_a_layout();
 	test_tabs();
 	test_form_area();

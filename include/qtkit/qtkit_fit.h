@@ -34,7 +34,7 @@ protected:
 	void resizeEvent(QResizeEvent *event) override;
 
 private:
-	QSize at_width(QSize hint) const;
+	QSize at_width(QSize hint, bool least) const;
 };
 
 // QTabWidget asks every page for its height at each width, hidden ones too,

@@ -84,25 +84,33 @@ QSize qtkit_page_stack::sizeHint() const
 {
 	const QWidget *page = currentWidget();
 	const int edge = 2 * frameWidth();
-	return page ? at_width(page->sizeHint().expandedTo(page->minimumSize())) + QSize(edge, edge) : QSize(0, 0);
+	return page ? at_width(page->sizeHint().expandedTo(page->minimumSize()), false) + QSize(edge, edge) : QSize(0, 0);
 }
 
 QSize qtkit_page_stack::minimumSizeHint() const
 {
 	const QWidget *page = currentWidget();
 	const int edge = 2 * frameWidth();
-	return page ? at_width(page->minimumSizeHint().expandedTo(page->minimumSize())) + QSize(edge, edge)
+	return page ? at_width(page->minimumSizeHint().expandedTo(page->minimumSize()), true) + QSize(edge, edge)
 	            : QSize(0, 0);
 }
 
 // A layout asks a stack nothing about a width, but the layout within it, which
 // answers for the tallest page: so a stack says that it has none to be asked
 // for, and its hints are for the width it was given.
-QSize qtkit_page_stack::at_width(QSize hint) const
+QSize qtkit_page_stack::at_width(QSize hint, bool least) const
 {
 	const QWidget *page = currentWidget();
-	if (page->hasHeightForWidth() && testAttribute(Qt::WA_Resized))
-		hint.setHeight(qMax(page->minimumHeight(), page->heightForWidth(width() - 2 * frameWidth())));
+	if (!page->hasHeightForWidth() || !testAttribute(Qt::WA_Resized))
+		return hint;
+	// A stack within this one has said it already, for its page alone.
+	if (least && qobject_cast<const QStackedWidget *>(page))
+		return hint;
+	const int wide = width() - 2 * frameWidth();
+	// What a page would like is not the least it can do with: one with a text to
+	// write in held the window to that text's own wish.
+	const int high = least && page->layout() ? page->layout()->totalMinimumHeightForWidth(wide) : page->heightForWidth(wide);
+	hint.setHeight(qMax(page->minimumHeight(), high));
 	return hint;
 }
 
