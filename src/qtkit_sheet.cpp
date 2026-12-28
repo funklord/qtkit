@@ -130,6 +130,9 @@ protected:
 		if (open_one == this)
 			open_one = m_under && m_under->isVisible() ? m_under : nullptr;
 		give_focus_back();
+		// Qt hides it after this, and it stood over the window for as long as a
+		// dialog that is opened by what was chosen.
+		hide();
 		// After it has stopped being the open one: what is said may open
 		// another, which must not close this again on its way in.
 		if (std::function<void()> said = std::exchange(m_closed, nullptr))
@@ -391,9 +394,19 @@ row_list *new_list(sheet *in, const QString &name, const std::function<void(QLis
 	list->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
 	qtkit_scroll_by_finger(list);
 	in->content()->addWidget(list);
-	const auto chosen = [act](QListWidgetItem *row) {
-		if (row && (row->flags() & Qt::ItemIsEnabled))
-			act(row);
+	// Later: Qt is in the list yet as it says so, and what the program does then
+	// may be to delete the window it is in.
+	QObject *later = new QObject(list);
+	const auto waiting = std::make_shared<bool>(false);
+	const auto chosen = [act, list, later, waiting](QListWidgetItem *row) {
+		if (!row || !(row->flags() & Qt::ItemIsEnabled) || std::exchange(*waiting, true))
+			return;
+		const QPersistentModelIndex at = list->model()->index(list->row(row), 0);
+		QMetaObject::invokeMethod(later, [act, list, waiting, at] {
+			*waiting = false;
+			if (at.isValid())
+				act(list->item(at.row()));
+		}, Qt::QueuedConnection);
 	};
 	// Once: a click is an activation as well where the desktop says one is.
 	QObject::connect(list, &QListWidget::itemClicked, list, chosen);
@@ -401,7 +414,11 @@ row_list *new_list(sheet *in, const QString &name, const std::function<void(QLis
 		if (QGuiApplication::mouseButtons() == Qt::NoButton)
 			chosen(row);
 	});
-	qtkit_choose_by_screen_reader(list, [list, chosen](const QModelIndex &at) { chosen(list->item(at.row())); });
+	// Which has waited already.
+	qtkit_choose_by_screen_reader(list, [list, act](const QModelIndex &at) {
+		if (QListWidgetItem *row = list->item(at.row()); row && (row->flags() & Qt::ItemIsEnabled))
+			act(row);
+	});
 	return list;
 }
 
@@ -501,7 +518,10 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 		made->content()->invalidate();
 		made->place();
 	};
-	*list = new_list(made, name_of(menu), [=](QListWidgetItem *row) {
+	const QPointer<QWidget> on(context);
+	*list = new_list(made, name_of(menu), [=, had = context != nullptr](QListWidgetItem *row) {
+		if (had && !on)
+			return; // it closes by itself
 		// It has done one thing, and the rows may be of a menu since gone.
 		if (*done) {
 			qCDebug(sheet_log, "a row chosen in a menu's sheet that has closed: left");
@@ -510,8 +530,7 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 		if (row->data(k_back_role).toBool()) {
 			if (const QPointer<QMenu> left = opened->takeLast())
 				Q_EMIT left->aboutToHide();
-			// Later: the row clicked is one of those to go.
-			QMetaObject::invokeMethod(made, show, Qt::QueuedConnection);
+			show();
 			return;
 		}
 		QAction *action = qobject_cast<QAction *>(row->data(k_action_role).value<QPointer<QObject>>().data());
@@ -522,7 +541,7 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 		}
 		if (action->menu()) {
 			opened->append(action->menu());
-			QMetaObject::invokeMethod(made, show, Qt::QueuedConnection);
+			show();
 			return;
 		}
 		*picked = action;
@@ -1212,8 +1231,9 @@ private:
 		                              : whole ? QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows
 		                                      : QItemSelectionModel::ClearAndSelect);
 		m_last = row;
-		if (m_act && row.isValid())
-			m_act(row);
+		// A copy: this may be gone with its window by what is done.
+		if (const auto act = m_act; act && row.isValid())
+			act(row);
 	}
 
 	QAbstractItemView *m_view;

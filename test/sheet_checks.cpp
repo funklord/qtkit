@@ -491,6 +491,60 @@ void test_own_menus()
 }
 
 // What a menu, a list and a message each leave behind.
+// What a row does is Qt's to see through: a dialog over the window, or the
+// window's end.
+void test_acts_on_the_window()
+{
+	QWidget window;
+	window.resize(360, 640);
+	window.show();
+	QMenu menu;
+	bool covered = true;
+	QObject::connect(menu.addAction(QStringLiteral("Settings")), &QAction::triggered, [&] {
+		QDialog dialog(&window);
+		QTimer::singleShot(20, &dialog, [&] {
+			covered = false;
+			for (const QWidget *each : window.findChildren<QWidget *>(QStringLiteral("qtkit_sheet")))
+				covered |= each->isVisible();
+			dialog.close();
+		});
+		dialog.exec();
+	});
+	qtkit_popup_menu(&menu, &window, QPoint());
+	QApplication::processEvents();
+	click(list_in(&window), QStringLiteral("Settings"));
+	check(!covered, "a menu's sheet is gone while a dialog that it opened is up");
+
+	QPointer<QWidget> closing = new QWidget;
+	QMenu *file = new QMenu(closing);
+	QObject::connect(file->addAction(QStringLiteral("Close")), &QAction::triggered, [&] { delete closing; });
+	closing->show();
+	qtkit_popup_menu(file, closing, QPoint());
+	QApplication::processEvents();
+	click(list_in(closing), QStringLiteral("Close"));
+	check(!closing, "a menu's row may delete the window it is in");
+
+	closing = new QWidget;
+	qtkit_combo_box *combo = new qtkit_combo_box(closing);
+	combo->addItems({ QStringLiteral("a"), QStringLiteral("b") });
+	QObject::connect(combo, &QComboBox::activated, [&] { delete closing; });
+	closing->show();
+	combo->showPopup();
+	QApplication::processEvents();
+	click(list_in(closing), QStringLiteral("b"));
+	check(!closing, "and so may a combo box's");
+
+	closing = new QWidget;
+	combo = new qtkit_combo_box(closing);
+	combo->addItems({ QStringLiteral("a"), QStringLiteral("b") });
+	QObject::connect(combo, &QComboBox::activated, [&] { delete closing; });
+	closing->show();
+	combo->showPopup();
+	QApplication::processEvents();
+	read_and_choose(list_in(closing), 1);
+	check(!closing, "chosen by a screen reader too");
+}
+
 void test_after()
 {
 	QWidget window;
@@ -869,6 +923,7 @@ void test_sheet(QApplication &application)
 	test_described();
 	test_own_menus();
 	test_two_open();
+	test_acts_on_the_window();
 	test_after();
 	test_gone_under();
 	int activated = -1;

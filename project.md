@@ -847,6 +847,12 @@ stack whose parent goes meanwhile was freed twice, which ended the program:
 `qtkit_exec_menu()` takes it from its parent as that says it is going, before it
 frees what is in it. A menu made by `new` is then the caller's to delete.
 
+**What was chosen is done outside the list** (2026-12-28). The program was told from
+in the list's own click: a row that deleted its window ended the program, which one
+of Qt's menus stands. And the sheet was put away after the action was done, so a
+dialog opened by a row had the window behind it dimmed with the menu still on it
+for as long as it was up.
+
 **A message is as high as its words** (fuzzypickles' About, 2026-12-28). It scrolls
 since the same day where the sheet has no room, and of three lines showed one
 and a half with the screen empty over it: `QScrollArea` makes what is in it as
@@ -1910,10 +1916,10 @@ Reported by the trees since 2026-12-11. What holds each back:
 Status: open
 Decides: qtkit-adoption
 
-On 2026-12-28, read from each tree's gitlink, all twelve as `qtkit/` at the
-root: fuzzypickles, hull, snurra, hydra and dirigent at `e6a7931`, beerssh at
-`8668e03`, netcfgd at `dacd05e`, fuzznet and diskcfgd at `2a46540`,
-bbq-predictor at `52cc439`, situ at `0b626f1`, qtview at `d0f42df`. beerssh has
+On 2026-12-28, in the evening, read from each tree's gitlink, all twelve as
+`qtkit/` at the root: dirigent, beerssh, netcfgd and snurra at `2a4da9a`,
+fuzzypickles at `ef24352`, diskcfgd and hydra at `b0d72fd`, fuzznet and hull at
+`e6a7931`, bbq-predictor at `52cc439`, situ at `0b626f1`, qtview at `d0f42df`. beerssh has
 its menus in the window only while a screen reader runs. No tree includes the old header names any more (*Every file is named*,
 above). qtkit's remote is
 `funklord/qtkit`.
