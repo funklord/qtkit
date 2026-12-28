@@ -218,6 +218,9 @@ protected:
 	}
 };
 
+// Tells a heading of ours from one that a program made by the same name.
+constexpr char given_property[] = "qtkit_given_heading";
+
 class dialog_filler : public QObject {
 public:
 	using QObject::QObject;
@@ -225,6 +228,16 @@ public:
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
+		// The program gave the dialog another layout, or a menu bar: the heading
+		// lay over it.
+		if (event->type() == QEvent::LayoutRequest && qobject_cast<QDialog *>(watched)) {
+			QDialog *dialog = static_cast<QDialog *>(watched);
+			QWidget *heading = dialog->findChild<QWidget *>(QStringLiteral("qtkit_heading"), Qt::FindDirectChildrenOnly);
+			if (heading && heading->property(given_property).toBool() && (!dialog->layout() || dialog->layout()->menuBar() != heading)) {
+				delete heading;
+				qtkit_give_heading(dialog);
+			}
+		}
 		// Said just before the window is, and the state is made with it.
 		if (event->type() != QEvent::Show || event->spontaneous() || !qtkit_in_window())
 			return false;
@@ -240,47 +253,9 @@ protected:
 			qCDebug(fit_log, "a %s of %d x %d is given the whole screen", dialog->metaObject()->className(),
 			        asked.width(), asked.height());
 			dialog->setWindowState(dialog->windowState() | Qt::WindowMaximized);
-			give_heading(dialog);
+			qtkit_give_heading(dialog);
 		}
 		return false;
-	}
-
-private:
-	// Android draws no title over a window, nor anything to close it by. Where
-	// a layout keeps its menu bar, which is over all of it in every kind.
-	static void give_heading(QDialog *dialog)
-	{
-		QLayout *layout = dialog->layout();
-		if (!layout || layout->menuBar() || dialog->windowTitle().isEmpty() || qobject_cast<QWizard *>(dialog) ||
-		    dialog->property("qtkit_own_heading").toBool())
-			return;
-		QWidget *heading = new QWidget(dialog);
-		heading->setObjectName(QStringLiteral("qtkit_heading"));
-		QHBoxLayout *row = new QHBoxLayout(heading);
-		row->setContentsMargins(0, 0, 8, 0);
-		QToolButton *back = new QToolButton(heading);
-		back->setObjectName(QStringLiteral("qtkit_heading_back"));
-		back->setIcon(dialog->style()->standardIcon(QStyle::SP_ArrowBack));
-		back->setAutoRaise(true);
-		back->setMinimumSize(qtkit_style::k_target, qtkit_style::k_target);
-		back->setAccessibleName(QCoreApplication::translate("qtkit_heading", "Close"));
-		connect(back, &QToolButton::clicked, dialog, &QDialog::reject);
-		row->addWidget(back);
-		qtkit_wrapping_label *title = new qtkit_wrapping_label(heading);
-		title->setObjectName(QStringLiteral("qtkit_heading_title"));
-		title->setTextFormat(Qt::PlainText);
-		QFont bold = title->font();
-		bold.setBold(true);
-		title->setFont(bold);
-		// "[*]" is where a changed document's star goes.
-		const auto say = [dialog, title] { title->setText(dialog->windowTitle().remove(QLatin1String("[*]"))); };
-		say();
-		connect(dialog, &QWidget::windowTitleChanged, title, say);
-		row->addWidget(title, 1);
-		layout->setMenuBar(heading);
-		// It is no place to begin, in a dialog that has just given its focus.
-		back->setFocusPolicy(Qt::TabFocus);
-		heading->show();
 	}
 };
 
@@ -509,6 +484,44 @@ void qtkit_fit_windows_to_screen(QApplication &application)
 {
 	if (qtkit_once(application, "qtkit_fit_windows_to_screen"))
 		application.installEventFilter(new window_fitter(&application));
+}
+
+// Where a layout keeps its menu bar, which is over all of it in every kind.
+QWidget *qtkit_give_heading(QDialog *dialog)
+{
+	QLayout *layout = dialog ? dialog->layout() : nullptr;
+	if (!layout || layout->menuBar() || dialog->windowTitle().isEmpty() || qobject_cast<QWizard *>(dialog) ||
+	    dialog->property("qtkit_own_heading").toBool())
+		return nullptr;
+	QWidget *heading = new QWidget(dialog);
+	heading->setObjectName(QStringLiteral("qtkit_heading"));
+	heading->setProperty(given_property, true);
+	QHBoxLayout *row = new QHBoxLayout(heading);
+	row->setContentsMargins(0, 0, 8, 0);
+	QToolButton *back = new QToolButton(heading);
+	back->setObjectName(QStringLiteral("qtkit_heading_back"));
+	back->setIcon(dialog->style()->standardIcon(QStyle::SP_ArrowBack));
+	back->setAutoRaise(true);
+	back->setMinimumSize(qtkit_style::k_target, qtkit_style::k_target);
+	back->setAccessibleName(QCoreApplication::translate("qtkit_heading", "Close"));
+	QObject::connect(back, &QToolButton::clicked, dialog, &QDialog::reject);
+	row->addWidget(back);
+	qtkit_wrapping_label *title = new qtkit_wrapping_label(heading);
+	title->setObjectName(QStringLiteral("qtkit_heading_title"));
+	title->setTextFormat(Qt::PlainText);
+	QFont bold = title->font();
+	bold.setBold(true);
+	title->setFont(bold);
+	// "[*]" is where a changed document's star goes.
+	const auto say = [dialog, title] { title->setText(dialog->windowTitle().remove(QLatin1String("[*]"))); };
+	say();
+	QObject::connect(dialog, &QWidget::windowTitleChanged, title, say);
+	row->addWidget(title, 1);
+	layout->setMenuBar(heading);
+	// It is no place to begin, in a dialog that has just given its focus.
+	back->setFocusPolicy(Qt::TabFocus);
+	heading->show();
+	return heading;
 }
 
 void qtkit_fill_screen_by_dialogs(QApplication &application)

@@ -13,6 +13,7 @@
 #include <QWidget>
 
 class QApplication;
+class QDialog;
 class QFormLayout;
 class QPoint;
 class QToolButton;
@@ -68,6 +69,11 @@ void qtkit_keep_on_screen(QWidget *window);
 // it by are put over it, as Android draws neither; not where it has no title, no
 // layout or a menu bar, nor with the property `qtkit_own_heading`.
 void qtkit_fill_screen_by_dialogs(QApplication &application);
+
+// That heading by itself, for a dialog that is no window but a page in one,
+// which the above leaves alone. Null, with nothing done, where there would be
+// none, or there is one.
+QWidget *qtkit_give_heading(QDialog *dialog);
 
 // Elsewhere a window opens no larger than its screen leaves, its title bar
 // counted: a fixed 900 by 600, or a dialog as large as all that is in it, had

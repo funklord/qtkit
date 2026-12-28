@@ -16,6 +16,7 @@
 #include <QImage>
 #include <QLabel>
 #include <QLineEdit>
+#include <QMenuBar>
 #include <QMessageBox>
 #include <QPlainTextEdit>
 #include <QPushButton>
@@ -23,9 +24,9 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QTableWidget>
+#include <QTest>
 #include <QToolButton>
 #include <QToolTip>
-#include <QTest>
 #include <QVBoxLayout>
 
 #include <cstdio>
@@ -385,6 +386,42 @@ void test_dialogs()
 	check(!fills(wide) && !fills(high), "and so do we with windows to put them in");
 	qtkit_set_in_window(true);
 	check(fills(wide) && fills(high), "on a phone one that asks for most of the screen gets it all");
+	{
+		QDialog given;
+		given.setWindowTitle(QStringLiteral("a title"));
+		QVBoxLayout column(&given);
+		QLabel first(QStringLiteral("first"));
+		first.setMinimumSize(wide);
+		column.addWidget(&first);
+		given.show();
+		QTest::qWait(20);
+		const auto heading = [&] { return given.findChild<QWidget *>(QStringLiteral("qtkit_heading")); };
+		const bool had = heading();
+		QMenuBar *bar = new QMenuBar;
+		bar->addMenu(QStringLiteral("File"));
+		column.setMenuBar(bar);
+		QTest::qWait(20);
+		check(had && !heading(), "and its heading is not over a menu bar it is given later");
+
+		QWidget window;
+		window.resize(400, 600);
+		QDialog *page = new QDialog(&window, Qt::Widget);
+		page->setWindowTitle(QStringLiteral("a page"));
+		QVBoxLayout *inside = new QVBoxLayout(page);
+		QLabel *words = new QLabel(QStringLiteral("words"));
+		inside->addWidget(words);
+		page->resize(window.size());
+		QWidget *over = qtkit_give_heading(page);
+		window.show();
+		page->show();
+		QTest::qWait(20);
+		QToolButton *arrow = over ? over->findChild<QToolButton *>(QStringLiteral("qtkit_heading_back")) : nullptr;
+		check(arrow && over->isVisible() && over->height() <= words->mapTo(page, QPoint()).y() && !qtkit_give_heading(page),
+		      "a dialog that is a page can be given one");
+		if (arrow)
+			arrow->click();
+		check(arrow && !page->isVisible(), "which closes it");
+	}
 	{
 		QDialog titled;
 		titled.setWindowTitle(QStringLiteral("network: <b>home</b>"));
