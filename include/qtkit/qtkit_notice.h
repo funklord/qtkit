@@ -35,7 +35,9 @@ public:
 	void say(const QString &text);
 	// The same from a page's own refresh, which clears what a refresh said
 	// and nothing else: the answer to what a person did stays for them to
-	// read, where a poll a second later had taken it away.
+	// read, where a poll a second later had taken it away. It is back once a
+	// refresh that failed over it succeeds; and a question is not taken away
+	// by one, which is said when that is answered.
 	void say_from_refresh(const QString &text);
 	// A question, or an offer: each action is a button, and the confirming
 	// one says what it does.
@@ -56,7 +58,8 @@ protected:
 
 private:
 	void settle();
-	void show_text(const QString &text, const QList<qtkit_notice_action> &actions, bool refresh);
+	void show_text(const QString &text, const QList<qtkit_notice_action> &actions, bool refresh,
+	               bool aloud = true);
 
 	QBoxLayout *m_layout = nullptr;
 	qtkit_wrapping_label *m_text;
@@ -66,6 +69,8 @@ private:
 	QList<QPushButton *> m_buttons;
 	QList<qtkit_notice_action> m_actions;
 	bool m_refresh = false;
+	QString m_answer; // what a refresh's words are over
+	QString m_behind; // a refresh's, for when the question is gone
 };
 
 #endif

@@ -144,6 +144,25 @@ void test_notice()
 	check(bar->isVisible(), "a refresh with nothing to say leaves the answer to a person's act");
 	bar->say_from_refresh(QStringLiteral("no answer from the server"));
 	check(log.size() == 1, "its own words are nobody's act");
+	announced.clear();
+	const QAccessible::UpdateHandler before = QAccessible::installUpdateHandler(hear);
+	bar->say_from_refresh(QStringLiteral("no answer from the server"));
+	check(announced.isEmpty(), "said at each poll, it is read out once");
+	bar->say_from_refresh(QString());
+	check(bar->text() == QLatin1String("Saved to <b>disk</b>") && bar->isVisible() && announced.isEmpty(),
+	      "and it clears what it said itself, with the answer it was over back");
+	QAccessible::installUpdateHandler(before);
+	bar->say_from_refresh(QStringLiteral("no answer from the server"));
+	bar->clear();
+	check(bar->isHidden(), "Dismiss puts both away");
+	bar->say_from_refresh(QStringLiteral("gone again"));
+	bar->say_from_refresh(QString());
+	check(bar->isHidden(), "and nothing comes back");
+	bar->offer(QStringLiteral("Sure?"), { { QStringLiteral("Remove"), [] {} } });
+	bar->say_from_refresh(QStringLiteral("no answer from the server"));
+	check(bar->offering() && bar->text() == QLatin1String("Sure?"), "a question is not taken away by a refresh");
+	bar->clear();
+	check(!bar->offering() && bar->text() == QLatin1String("no answer from the server"), "which is said after it");
 	bar->say_from_refresh(QString());
 	check(bar->isHidden(), "and it clears what it said itself");
 

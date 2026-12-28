@@ -8,7 +8,14 @@
 
 #include <QBoxLayout>
 #include <QEvent>
+#include <QLoggingCategory>
 #include <QPushButton>
+
+namespace {
+
+Q_LOGGING_CATEGORY(notice_log, "qtkit.notice", QtInfoMsg)
+
+}
 
 qtkit_notice_bar::qtkit_notice_bar(QWidget *parent) : QFrame(parent)
 {
@@ -41,6 +48,8 @@ qtkit_notice_bar::qtkit_notice_bar(QWidget *parent) : QFrame(parent)
 
 void qtkit_notice_bar::say(const QString &text)
 {
+	m_answer.clear();
+	m_behind.clear();
 	show_text(text, {}, false);
 	if (!text.isEmpty())
 		Q_EMIT said(text);
@@ -48,19 +57,36 @@ void qtkit_notice_bar::say(const QString &text)
 
 void qtkit_notice_bar::say_from_refresh(const QString &text)
 {
-	if (text.isEmpty() && !m_refresh)
+	if (offering()) {
+		if (!text.isEmpty() && text != m_behind)
+			qCDebug(notice_log, "a refresh waits behind a question that is up: %s", qPrintable(text));
+		m_behind = text;
 		return;
+	}
+	// Said at each poll while it lasts, and read out once.
+	if (m_refresh ? text == m_text->text() : text.isEmpty())
+		return;
+	if (text.isEmpty()) {
+		show_text(std::exchange(m_answer, {}), {}, false, false);
+		return;
+	}
+	if (!m_refresh)
+		m_answer = m_text->text();
 	show_text(text, {}, true);
 }
 
 void qtkit_notice_bar::offer(const QString &text, const QList<qtkit_notice_action> &actions)
 {
+	if (m_refresh)
+		m_behind = m_text->text();
+	m_answer.clear();
 	show_text(text, actions, false);
 }
 
 void qtkit_notice_bar::clear()
 {
-	show_text(QString(), {}, false);
+	m_answer.clear();
+	show_text(std::exchange(m_behind, {}), {}, true);
 }
 
 QSize qtkit_notice_bar::minimumSizeHint() const
@@ -103,7 +129,7 @@ QString qtkit_notice_bar::text() const
 }
 
 void qtkit_notice_bar::show_text(const QString &text, const QList<qtkit_notice_action> &actions,
-                                 bool refresh)
+                                 bool refresh, bool aloud)
 {
 	m_refresh = refresh && !text.isEmpty();
 	m_actions = actions;
@@ -144,5 +170,6 @@ void qtkit_notice_bar::show_text(const QString &text, const QList<qtkit_notice_a
 		return;
 	// A message box is read out as it opens, and this has no such moment.
 	setAccessibleName(text);
-	qtkit_announce(this, text);
+	if (aloud)
+		qtkit_announce(this, text);
 }
