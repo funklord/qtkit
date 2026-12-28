@@ -19,6 +19,16 @@
 
 namespace {
 
+// Its words as Qt's own buttons and tabs have them, "&" before the letter that
+// chooses it and "&&" for one; and with no line under that letter, as a finger
+// has no keys.
+constexpr int k_words = Qt::TextHideMnemonic;
+
+int width_of(const QFontMetrics &font, const QString &words)
+{
+	return font.size(k_words, words).width();
+}
+
 // A tab as phones have it: its name, and a bar under the current one. A
 // pressed-in box there reads as a button that is stuck. Under a mouse it is
 // the style's own button.
@@ -32,7 +42,7 @@ public:
 			return QToolButton::sizeHint();
 		// Its name as drawn when current, in bold, or it loses a letter at
 		// each end; and no narrower than a finger wants.
-		return QSize(qMax(72, words(true).horizontalAdvance(text()) + 16),
+		return QSize(qMax(72, width_of(words(true), text()) + 16),
 		             qMax(qtkit_style::k_target, QToolButton::sizeHint().height()));
 	}
 	QSize minimumSizeHint() const override { return sizeHint(); }
@@ -49,9 +59,9 @@ protected:
 		drawn.setBold(isChecked());
 		painter.setFont(drawn);
 		painter.setPen(palette().color(isChecked() ? QPalette::Highlight : QPalette::WindowText));
-		painter.drawText(rect(), Qt::AlignCenter, text());
+		painter.drawText(rect(), Qt::AlignCenter | k_words, text());
 		if (isChecked()) {
-			const int wide = words(true).horizontalAdvance(text()) + 8;
+			const int wide = width_of(words(true), text()) + 8;
 			painter.fillRect(QRect((width() - wide) / 2, height() - 3, wide, 3),
 			                 palette().color(QPalette::Highlight));
 		}
@@ -89,7 +99,7 @@ public:
 	// With the word beside the icon, whole and in bold.
 	int beside_width() const
 	{
-		return 22 + fontMetrics().horizontalAdvance(text() + QLatin1Char(' ')) + 16;
+		return 22 + width_of(fontMetrics(), text() + QLatin1Char(' ')) + 16;
 	}
 	// In a window narrow for a mouse too: beside its icon a word was cut in
 	// the middle, and Content and Connection were both "Co...n".
@@ -133,8 +143,8 @@ protected:
 		const QFont word = fitting(under.size());
 		painter.setFont(word);
 		painter.setPen(palette().color(QPalette::WindowText));
-		painter.drawText(under, Qt::AlignHCenter | Qt::AlignTop,
-		                 QFontMetrics(word).elidedText(text(), Qt::ElideRight, width() - 4));
+		painter.drawText(under, Qt::AlignHCenter | Qt::AlignTop | k_words,
+		                 QFontMetrics(word).elidedText(text(), Qt::ElideRight, width() - 4, Qt::TextShowMnemonic));
 		if (hasFocus()) {
 			QStyleOptionFocusRect frame;
 			frame.initFrom(this);
@@ -158,7 +168,7 @@ private:
 		word.setBold(isChecked());
 		for (int tries = 0; tries < 20; ++tries) {
 			const QFontMetrics size(word);
-			if (size.horizontalAdvance(text()) <= room.width() - 8 && size.height() <= room.height())
+			if (width_of(size, text()) <= room.width() - 8 && size.height() <= room.height())
 				break;
 			word = qtkit_scaled_font(word, 0.95);
 		}

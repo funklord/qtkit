@@ -392,6 +392,18 @@ void test_strip()
 	qtkit_set_finger(1);
 	qtkit_set_touch(true);
 	QTest::qWait(50);
+	{
+		const auto drawn = [](const char *words) {
+			qtkit_tab_strip one;
+			one.add_tab(QLatin1String(words));
+			one.resize(200, 48);
+			one.show();
+			QTest::qWait(20);
+			return one.grab().toImage();
+		};
+		check(drawn("&Cut && Paste") == drawn("Cut && Paste") && drawn("Cut && Paste") != drawn("Cut &&&& Paste"),
+		      "a tab's key is not drawn as a letter, for a finger either");
+	}
 	check(strip->height() >= 48 && !bar->isVisible() && strip->height() > low - bar->sizeHint().height(),
 	      "a finger has 48 pixels, and drags instead of a bar");
 	qtkit_set_touch(false);
