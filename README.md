@@ -97,7 +97,8 @@ label or the tooltip that quotes it in Qt; after one call in `main()`,
 `qtkit_show_words_as_written(app)`, rich text is only what asked to be.
 
 **A password that is copied** is gone from the clipboard after half a minute, and
-marked as one for whatever keeps a history.
+marked as one for whatever keeps a history. And `qtkit_keep_from_pictures(true)`
+keeps what the program shows out of Android's screenshots and recent programs.
 
 **Text as large as a phone's owner set it**: Android's font size is for people
 who cannot read the usual one, and a Qt program ignores it. After

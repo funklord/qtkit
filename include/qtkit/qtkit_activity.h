@@ -36,6 +36,12 @@ void qtkit_watch_window(QApplication &application);
 // left one.
 void qtkit_keep_bars(QApplication &application);
 
+// What the program shows is in no screenshot, no recording and not in the
+// picture of it among the recent programs, until told false: for a terminal, or
+// a person who locks the program. Of the whole program, its dialogs and menus
+// too, and to be said as the setting is read, before anything is shown.
+void qtkit_keep_from_pictures(bool on);
+
 // A file dialog's name filter as it can be given: none on Android. Qt makes
 // MIME types of the patterns, and Android's own picker greys out every file
 // it knows by another type: "*.spec" was an RPM's, and no file of that name

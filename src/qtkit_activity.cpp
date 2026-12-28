@@ -178,6 +178,19 @@ void qtkit_keep_bars(QApplication &application)
 		java_says("keep_bars");
 }
 
+void qtkit_keep_from_pictures(bool on)
+{
+	QNativeInterface::QAndroidApplication::runOnAndroidMainThread([on] {
+		constexpr jint k_flag_secure = 0x2000; // WindowManager.LayoutParams.FLAG_SECURE
+		const QJniObject window = QJniObject(QNativeInterface::QAndroidApplication::context())
+		                              .callObjectMethod("getWindow", "()Landroid/view/Window;");
+		if (window.isValid())
+			window.callMethod<void>(on ? "addFlags" : "clearFlags", "(I)V", k_flag_secure);
+		if (QJniEnvironment().checkAndClearExceptions() || !window.isValid())
+			qCWarning(activity_log, "the window could not be %s screenshots", on ? "kept out of" : "let into");
+	});
+}
+
 QString qtkit_name_filter(const QString &)
 {
 	return QString();
@@ -194,5 +207,6 @@ void qtkit_follow_display_size(QApplication &) {}
 void qtkit_go_on_behind(QApplication &) {}
 void qtkit_watch_window(QApplication &) {}
 void qtkit_keep_bars(QApplication &) {}
+void qtkit_keep_from_pictures(bool) {}
 
 #endif
