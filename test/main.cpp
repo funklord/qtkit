@@ -845,6 +845,32 @@ void test_notifier_on_a_bus()
 	}
 
 	{
+		// As at a login: the program first, and then the server; and that one
+		// ends, and another comes, which counts from the start again.
+		server_side.unregisterService(service);
+		qtkit_desktop_notifier notifier(QStringLiteral("Test"), QString(), bus.address);
+		wait_until([&] { return notifier.capabilities_known(); });
+		check(notifier.capabilities().isEmpty(), "notifier: with no server nothing is known of it");
+		server_side.registerService(service);
+		check(wait_until([&] { return notifier.capabilities().contains(QStringLiteral("body-markup")); }),
+		      "notifier: one that comes later is asked what it can do");
+		notifier.show(QStringLiteral("k"), QStringLiteral("s"), QStringLiteral("a < b"));
+		check(wait_until([&] { return notifier.live() == 1; }) &&
+		          fake.last("Notify")->arguments.value(4).toString() == QLatin1String("a &lt; b"),
+		      "notifier: and is given what it reads as markup escaped");
+		QStringList closed;
+		QObject::connect(&notifier, &qtkit_notifier::closed, [&](const QString &key) { closed << key; });
+		server_side.unregisterService(service);
+		check(wait_until([&] { return notifier.live() == 0; }) && closed == QStringList{ QStringLiteral("k") },
+		      "notifier: what was up went with its server, and is told");
+		server_side.registerService(service);
+		wait_until([&] { return notifier.capabilities_known(); });
+		notifier.show(QStringLiteral("k"), QStringLiteral("s"), QStringLiteral("b"));
+		check(wait_until([&] { return notifier.live() == 1; }) && fake.last("Notify")->arguments.value(1).toUInt() == 0,
+		      "notifier: the next server is not told an id of the last one's, by now another program's");
+	}
+
+	{
 		// Nobody owns the name: refused through the event loop, not waited on.
 		server_side.unregisterService(service);
 		qtkit_desktop_notifier notifier(QStringLiteral("Test"), QString(), bus.address);

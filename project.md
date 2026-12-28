@@ -1483,6 +1483,15 @@ raidcfgd withholds them there; nothing measured says a server refuses.
 The new part and the markup rule were each broken in turn and the suite
 failed on both.
 
+**The server is followed** (2026-12-28). An id is the server's that gave it, and
+the next server counts from the start again: some end by themselves with nothing
+to show, and then a show replaced, and `withdraw()` closed, what another program
+had up under that number. And what a server can do was asked once, at the
+program's start: begun at a login before the server, it had "nothing" for good,
+and the server that came was given names unescaped which it read as markup. As
+the name on the bus changes hands the ids are forgotten, each told as closed,
+and the new one is asked.
+
 ### The Android notifier {#android-notifier}
 
 Status: settled 2026-12-25

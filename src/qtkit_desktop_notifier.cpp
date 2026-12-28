@@ -12,15 +12,20 @@
 #include <QDBusPendingCallWatcher>
 #include <QDBusPendingReply>
 #include <QDBusReply>
+#include <QDBusServiceWatcher>
 #include <QVariant>
 #include <QVariantMap>
 #endif
+
+#include <QLoggingCategory>
 
 #include <utility>
 
 namespace {
 
 #ifdef QTKIT_HAVE_DBUS
+Q_LOGGING_CATEGORY(desktop_log, "qtkit.notifier", QtInfoMsg)
+
 const char *const k_service = "org.freedesktop.Notifications";
 const char *const k_path = "/org/freedesktop/Notifications";
 const char *const k_interface = "org.freedesktop.Notifications";
@@ -114,25 +119,53 @@ void qtkit_desktop_notifier::start(const QString &connection_name, bool connecte
 	bus.connect(QString::fromLatin1(k_service), QString::fromLatin1(k_path),
 	            QString::fromLatin1(k_interface), QStringLiteral("NotificationClosed"),
 	            this, SLOT(on_closed(uint, uint)));
+	auto *owner = new QDBusServiceWatcher(QString::fromLatin1(k_service), bus,
+	                                      QDBusServiceWatcher::WatchForOwnerChange, this);
+	connect(owner, &QDBusServiceWatcher::serviceOwnerChanged, this,
+	        [this](const QString &, const QString &, const QString &now) { on_server(!now.isEmpty()); });
+	ask_capabilities();
+#else
+	(void)connected;
+#endif
+}
 
-	// Asked once; the shows made before the answer wait for it. An error --
-	// no server, or one that will not say -- counts as no capabilities:
-	// plain text is what every server reads correctly.
+// An id is the server's that gave it, and the next one counts from the start
+// again: ours was then another program's, to be replaced and closed. Some end
+// by themselves when there is nothing to show.
+void qtkit_desktop_notifier::on_server(bool there)
+{
+	const auto gone = std::exchange(m_ids, {});
+#ifdef QTKIT_HAVE_DBUS
+	qCInfo(desktop_log, "the desktop's notification server %s; %d of ours went with the last",
+	       there ? "is another now" : "has ended", int(gone.size()));
+#endif
+	if (there)
+		ask_capabilities();
+	for (auto one = gone.keyBegin(); one != gone.keyEnd(); ++one)
+		Q_EMIT closed(*one);
+}
+
+// The shows made before the answer wait for it. An error -- no server, or one
+// that will not say -- counts as no capabilities: plain text is what every
+// server reads correctly.
+void qtkit_desktop_notifier::ask_capabilities()
+{
+#ifdef QTKIT_HAVE_DBUS
+	m_capabilities_known = false;
 	auto *watcher = new QDBusPendingCallWatcher(
-	    bus.asyncCall(method("GetCapabilities"), k_call_timeout_ms), this);
+	    QDBusConnection(m_connection).asyncCall(method("GetCapabilities"), k_call_timeout_ms), this);
 	connect(watcher, &QDBusPendingCallWatcher::finished, this,
-	        [this](QDBusPendingCallWatcher *done) {
+	        [this, question = ++m_question](QDBusPendingCallWatcher *done) {
 		done->deleteLater();
+		if (question != m_question)
+			return;
 		const QDBusPendingReply<QStringList> reply = *done;
-		if (!reply.isError())
-			m_capabilities = reply.value();
+		m_capabilities = reply.isError() ? QStringList() : reply.value();
 		m_capabilities_known = true;
 		const auto waiting = std::exchange(m_waiting, {});
 		for (const auto &one : waiting)
 			dispatch(one.first, one.second);
 	});
-#else
-	(void)connected;
 #endif
 }
 

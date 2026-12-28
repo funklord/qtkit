@@ -80,7 +80,8 @@ public:
 	// Whether a bus was there to ask. Decided once, at construction.
 	bool on_bus() const { return m_bus; }
 	// What the server said it can do, once it has answered GetCapabilities.
-	// Until then a show waits, so the body is escaped or not correctly.
+	// Until then a show waits, so the body is escaped or not correctly. Asked
+	// again of each server that comes, as after a login or for one that ended.
 	bool capabilities_known() const { return m_capabilities_known; }
 	QStringList capabilities() const { return m_capabilities; }
 
@@ -97,6 +98,8 @@ private:
 	};
 
 	void start(const QString &connection_name, bool connected);
+	void ask_capabilities();
+	void on_server(bool there);
 	void dispatch(const QString &key, const qtkit_notification &notification);
 	void send(const QString &key, const qtkit_notification &notification);
 	void close(uint id);
@@ -107,6 +110,7 @@ private:
 	bool m_own_connection = false;
 	bool m_bus = false;
 	bool m_capabilities_known = false;
+	int m_question = 0; // the last asked; an earlier server's answer is none
 	QStringList m_capabilities;
 	QList<QPair<QString, qtkit_notification>> m_waiting;  // for the capabilities
 	QHash<QString, pending> m_pending;                     // calls unanswered
