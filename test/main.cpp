@@ -825,6 +825,8 @@ void test_notifier_on_a_bus()
 			acted << key + QLatin1Char('=') + action;
 		});
 		check(notifier.on_bus(), "notifier: on the bus it was given");
+		int told = 0;
+		QObject::connect(&notifier, &qtkit_notifier::delivered, [&] { ++told; });
 
 		qtkit_notification first;
 		first.summary = QStringLiteral("Anna");
@@ -899,7 +901,9 @@ void test_notifier_on_a_bus()
 		          fake.last("Notify")->arguments.value(1).toUInt() == 42 &&
 		          fake.last("Notify")->arguments.value(4).toString() == QLatin1String("two"),
 		      "notifier: and then replaces it, not stacked beside it");
-		check(wait_until([&] { return notifier.live() == 2; }), "notifier: two keys, two up");
+		// Up since the first answer; the second is waited for by itself, or what is
+		// shown next takes the place of what is still to be sent.
+		check(wait_until([&] { return told == 4; }) && notifier.live() == 2, "notifier: two keys, two up");
 
 		// One shown as another of its key is told of, with a third waiting.
 		fake.hold = true;
