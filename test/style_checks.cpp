@@ -24,6 +24,7 @@
 #include <QStyleOptionViewItem>
 #include <QTabBar>
 #include <QTableWidget>
+#include <QTest>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -151,6 +152,22 @@ void test_touch(QApplication &application)
 	QScrollBar bar(Qt::Vertical);
 	check(bar.sizeHint().width() == 20 && application.style()->pixelMetric(QStyle::PM_ScrollBarSliderMin, nullptr, &bar) >= 48,
 	      "a scroll bar is broader, and the handle of a long list can be taken hold of");
+	QListWidget chores;
+	chores.addItem(QStringLiteral("a chore"));
+	chores.item(0)->setCheckState(Qt::Unchecked);
+	chores.resize(300, 200);
+	chores.show();
+	QApplication::processEvents();
+	const QRect chore = chores.visualItemRect(chores.item(0));
+	const auto tapped = [&](const QPoint &at) {
+		QTest::mouseClick(chores.viewport(), Qt::LeftButton, Qt::NoModifier, at);
+		return chores.item(0)->checkState() == Qt::Checked;
+	};
+	check(tapped(chore.topLeft() + QPoint(44, 3)) && !tapped(chore.bottomLeft() + QPoint(2, -3)),
+	      "a row's tick box is ticked by a finger beside it");
+	check(!tapped(chore.center()), "and not by one on its words");
+	const QImage row = chores.viewport()->grab(chore).toImage();
+	check(row.pixel(44, 3) == row.pixel(chore.width() - 4, 3), "whose box is drawn no larger");
 	QTabBar tabs;
 	for (int page = 0; page < 30; ++page)
 		tabs.addTab(QStringLiteral("page %1").arg(page));

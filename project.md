@@ -220,6 +220,8 @@ copies of it), fuzzypickles' `gui/src/touch_style`, diskcfgd's
 | No frame nor hover left on what was tapped | fuzzypickles | |
 | A menu item wider by two letters on a phone | hydra | fuzzypickles gave 24 px for the same cut labels; letters follow the font |
 | Qt's own blue a shade darker | fuzzypickles' look at itself, 2026-12-24 | white on `#308cc6` is 3.7 to 1, where 4.5 is wanted for words, and every chosen row stands on it. That one colour alone: any other is somebody's choice. The dark palette's accent likewise, 4.3 to 4.8 |
+| A list's tick box pressed anywhere in the first 48 pixels of its row, for a finger | fuzznet `gui/tasks_view.cpp`, 2026-12-28 | it is about 11 dp there, and a finger at its edge opened the row. fuzznet filters the list's presses; by the style every list has it, and it is drawn as it was |
+| The arrows of a row of tabs 48 wide for a finger | netcfgd's style sheet, 2026-12-28 | 16 of 48 |
 | A check box's square and a radio button's ring three quarters of the text's height at the least | bbq-predictor, 2026-12-24 | Fusion's is of one size, so with a phone's text at twice the size whoever needs it could not see whether the box was ticked. At the usual size nothing changes |
 | Disabled words halfway to their ground, where the platform gives them the enabled ones' colour | diskcfgd, 2026-12-25 | Qt's Android plugin fills that group from the theme's colour for no state at all, which is the enabled one: every disabled button, row and label looked as if it could be used. Mended as it is drawn too, as Qt gives a kind of widget a palette the style is not shown |
 | For a finger the scroll bar is 20 px across and its handle 48 long at least | the holder, 2026-12-25 | in a long list Fusion's handle was a sliver |

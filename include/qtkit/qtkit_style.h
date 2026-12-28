@@ -79,6 +79,7 @@ public:
 	                   QPainter *painter, const QWidget *widget = nullptr) const override;
 	void drawItemText(QPainter *painter, const QRect &rect, int flags, const QPalette &palette, bool enabled,
 	                  const QString &text, QPalette::ColorRole role = QPalette::NoRole) const override;
+	QRect subElementRect(SubElement element, const QStyleOption *option, const QWidget *widget = nullptr) const override;
 	void drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
 	                 const QWidget *widget = nullptr) const override;
 	void drawComplexControl(ComplexControl control, const QStyleOptionComplex *option,
@@ -111,6 +112,7 @@ protected:
 
 private:
 	QString m_base;
+	mutable bool m_drawing_row = false;
 };
 
 #endif

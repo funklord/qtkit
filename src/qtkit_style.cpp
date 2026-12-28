@@ -4,6 +4,7 @@
 
 #include "qtkit/qtkit_contrast.h"
 
+#include <QAbstractScrollArea>
 #include <QAbstractSpinBox>
 #include <QApplication>
 #include <QComboBox>
@@ -13,6 +14,7 @@
 #include <QLoggingCategory>
 #include <QPainter>
 #include <QPointer>
+#include <QScopedValueRollback>
 #include <QStyleFactory>
 #include <QStyleOption>
 
@@ -293,6 +295,30 @@ void qtkit_style::drawPrimitive(PrimitiveElement element, const QStyleOption *op
 	painter->restore();
 }
 
+// Where a list's tick box is, for a press alone: drawn, it is as it was.
+QRect qtkit_style::subElementRect(SubElement element, const QStyleOption *option, const QWidget *widget) const
+{
+	const QRect rect = QProxyStyle::subElementRect(element, option, widget);
+	if (element != SE_ItemViewItemCheckIndicator || m_drawing_row || !qtkit_touch() || !option || !rect.isValid())
+		return rect;
+	// A style sheet over this one asks as it draws, before it has us draw, and
+	// leaves the words out of what it is told.
+	const QAbstractScrollArea *view = qobject_cast<const QAbstractScrollArea *>(widget);
+	if (view && view->viewport()->testAttribute(Qt::WA_WState_InPaintEvent))
+		return rect;
+	const QRect row = option->rect;
+	const QPoint middle = rect.center();
+	QRect target(0, row.top(), k_target, row.height());
+	// From the row's edge where it is beside that.
+	if (rect.right() - row.left() < k_target)
+		target.moveLeft(row.left());
+	else if (row.right() - rect.left() < k_target)
+		target.moveRight(row.right());
+	else
+		target.moveCenter(QPoint(middle.x(), row.center().y()));
+	return target.intersected(row);
+}
+
 void qtkit_style::drawControl(ControlElement element, const QStyleOption *option, QPainter *painter,
                               const QWidget *widget) const
 {
@@ -301,6 +327,7 @@ void qtkit_style::drawControl(ControlElement element, const QStyleOption *option
 	                     element == CE_ToolButtonLabel || element == CE_CheckBox ||
 	                     element == CE_RadioButton;
 	const untouched as_it_was(option, qtkit_touch() && pressed);
+	const QScopedValueRollback<bool> drawing(m_drawing_row, m_drawing_row || element == CE_ItemViewItem);
 	if (const auto *item = qstyleoption_cast<const QStyleOptionViewItem *>(option);
 	    item && element == CE_ItemViewItem && !(item->state & State_Enabled)) {
 		QStyleOptionViewItem mended = *item;
