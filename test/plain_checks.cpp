@@ -4,6 +4,7 @@
 #include "qtkit/qtkit_plain.h"
 
 #include <QApplication>
+#include <QCalendarWidget>
 #include <QHelpEvent>
 #include <QLabel>
 #include <QListWidget>
@@ -67,6 +68,14 @@ void test_plain(QApplication &application)
 	check(tips_of_a_menu().at(1).contains(written) && tips_of_a_menu().constFirst() == QLatin1String("/home/reports") &&
 	          tips_of_a_menu().constLast().isEmpty(),
 	      "and as written, one that looks like markup");
+	QCalendarWidget calendar;
+	calendar.show();
+	calendar.setFocus();
+	QTest::keyClick(calendar.focusProxy() ? calendar.focusProxy() : &calendar, Qt::Key_1);
+	bool typed = false;
+	for (const QLabel *label : calendar.findChildren<QLabel *>())
+		typed = typed || (label->isVisible() && label->text().contains(QLatin1String("<b>")) && label->textFormat() == Qt::AutoText);
+	check(typed, "a date typed over a calendar keeps Qt's bold");
 	QWidget window;
 	QVBoxLayout column(&window);
 	QLabel *guessed = new QLabel(name);

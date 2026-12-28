@@ -6,6 +6,7 @@
 #include <QAbstractItemView>
 #include <QApplication>
 #include <QAction>
+#include <QCalendarWidget>
 #include <QHelpEvent>
 #include <QLabel>
 #include <QLoggingCategory>
@@ -42,6 +43,14 @@ bool in_a_message_box(const QWidget *widget)
 	return false;
 }
 
+// The date being typed over a calendar: Qt has the part under the keys in bold,
+// and does not say that it is markup.
+bool typed_date(const QLabel *label)
+{
+	const QWidget *frame = label->parentWidget();
+	return frame && qobject_cast<const QCalendarWidget *>(frame->parentWidget());
+}
+
 class plain_filter : public QObject {
 public:
 	using QObject::QObject;
@@ -64,7 +73,8 @@ private:
 	static void make_plain(QLabel *label)
 	{
 		// A tooltip is a label as well, of words that have been seen to.
-		if (label->textFormat() != Qt::AutoText || label->inherits("QTipLabel") || in_a_message_box(label))
+		if (label->textFormat() != Qt::AutoText || label->inherits("QTipLabel") || in_a_message_box(label) ||
+		    typed_date(label))
 			return;
 		if (Qt::mightBeRichText(label->text()))
 			qCDebug(plain_log, "a label \"%s\" looks like rich text and did not ask for it; shown as written",

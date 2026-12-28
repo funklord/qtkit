@@ -306,6 +306,7 @@ nothing against it.
 | A tooltip escaped as it is shown, a list item's and a tab's too | fuzznet, its `fzn_plain_tip` | there where it is set; names come mostly by a model's `ToolTipRole` |
 | One escaped already left as it is | new | a view that came with `fzn_plain_tip`'s in it, in a program that makes the call, showed its tags (fuzzypickles, 2026-12-18). The two write the same text, so it is known by its form; one with markup inside is escaped all the same |
 | A message box left alone | new | `about()` is rich and cannot say so; `qtkit_show_message()` is plain |
+| The date typed over a calendar left alone | new | Qt marks the part being typed in bold and does not say so; the tags were shown (2026-12-28) |
 | Opt in | new | a program with rich labels that never said so would show their tags |
 
 **A caption** is `qtkit_plain_caption()` (2026-12-25): five programs double the
