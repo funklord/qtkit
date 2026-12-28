@@ -7,6 +7,7 @@
 
 #include <QApplication>
 #include <QCheckBox>
+#include <QCalendarWidget>
 #include <QComboBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -19,12 +20,15 @@
 #include <QScrollBar>
 #include <QSlider>
 #include <QSpinBox>
+#include <QSplitter>
 #include <QStyleFactory>
 #include <QStyleOptionButton>
+#include <QStyleOptionSpinBox>
 #include <QStyleOptionViewItem>
 #include <QTabBar>
 #include <QTableWidget>
 #include <QTest>
+#include <QTreeWidget>
 #include <QToolButton>
 #include <QVBoxLayout>
 
@@ -124,6 +128,127 @@ void test_contrast()
 	}
 }
 
+// What is pressed inside a control, by pressing it.
+void test_parts()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	QSpinBox number, narrow, far;
+	narrow.setFixedWidth(80);
+	narrow.setRange(0, 10000);
+	far.setRange(0, 65535);
+	QComboBox choice;
+	choice.setEditable(true);
+	choice.addItems({ QStringLiteral("one"), QStringLiteral("two") });
+	QToolButton more;
+	more.setPopupMode(QToolButton::MenuButtonPopup);
+	QLineEdit search;
+	search.setClearButtonEnabled(true);
+	search.setText(QStringLiteral("a word"));
+	QSplitter panes;
+	panes.addWidget(new QListWidget);
+	panes.addWidget(new QListWidget);
+	QTreeWidget sorted;
+	sorted.setSortingEnabled(true);
+	QTreeWidget named;
+	named.header()->setSectionsClickable(false);
+	for (QWidget *each : QWidgetList{ &number, &narrow, &far, &choice, &more, &search, &panes, &sorted, &named })
+		column.addWidget(each);
+	column.setAlignment(&far, Qt::AlignLeft);
+	const int mouse_handle = panes.handleWidth();
+	const int mouse_header = sorted.header()->sizeHint().height();
+	for (const Qt::LayoutDirection way : { Qt::LeftToRight, Qt::RightToLeft }) {
+		window.setLayoutDirection(way);
+		window.resize(360, 900);
+		window.show();
+		qtkit_set_touch(true);
+		QTest::qWait(20);
+		number.setValue(50);
+		const auto from_end = [&](const QWidget &of, int far_in) {
+			return QPoint(way == Qt::LeftToRight ? of.width() - far_in : far_in, of.height() / 2);
+		};
+		// The far edge of each, and its corners up and down.
+		for (const int in : { 3, 44 }) {
+			for (const int down : { 3, number.height() - 4 })
+				QTest::mouseClick(&number, Qt::LeftButton, Qt::NoModifier, QPoint(from_end(number, in).x(), down));
+		}
+		check(number.value() == 54, "a number field's plus is 48 wide and as tall as the field");
+		for (const int in : { 52, 92 })
+			QTest::mouseClick(&number, Qt::LeftButton, Qt::NoModifier, from_end(number, in));
+		check(number.value() == 52, "and its minus is beside it, nearer the number");
+		const QLineEdit *written = number.findChild<QLineEdit *>();
+		check(written->width() > 200 && (way == Qt::LeftToRight ? written->geometry().right() < number.width() - 96
+		                                                        : written->geometry().left() >= 96),
+		      "the number is not under them");
+		far.setValue(65535);
+		const QLineEdit *port = far.findChild<QLineEdit *>();
+		check(far.width() >= 96 + port->fontMetrics().horizontalAdvance(QStringLiteral("65535")) &&
+		          port->width() >= port->fontMetrics().horizontalAdvance(QStringLiteral("65535")),
+		      "one as wide as it asks to be has room for its number");
+		check(narrow.findChild<QLineEdit *>()->width() >= narrow.fontMetrics().horizontalAdvance(QStringLiteral("10000")),
+		      "and one a program made narrow keeps its number, with less to press");
+		QTest::mouseClick(&choice, Qt::LeftButton, Qt::NoModifier, from_end(choice, 44));
+		const bool opened = choice.view()->isVisible();
+		choice.hidePopup();
+		check(opened && choice.lineEdit()->width() < choice.width() - 48, "the arrow of a list to write in is 48 wide");
+		more.resize(more.sizeHint());
+		check(more.sizeHint().width() >= 48 + 10, "and of a button with a menu beside what it does");
+		QToolButton *empty = search.findChild<QToolButton *>();
+		check(empty->width() >= 48 && empty->height() >= 40, "a field is emptied by a finger");
+		QTest::mouseClick(&search, Qt::LeftButton, Qt::NoModifier, QPoint(0, 0));
+		QTest::mouseClick(empty, Qt::LeftButton, Qt::NoModifier, QPoint(3, 3));
+		check(search.text().isEmpty(), "beside its cross too");
+		search.setText(QStringLiteral("a word"));
+		check(panes.handleWidth() == qtkit_style::k_handle, "what is between two panes can be taken hold of");
+		check(sorted.header()->height() >= 48 && named.header()->height() < 40,
+		      "a heading that sorts is 48 tall, and one that names is not");
+		qtkit_set_touch(false);
+		QTest::qWait(20);
+		check(panes.handleWidth() == mouse_handle && sorted.header()->sizeHint().height() == mouse_header &&
+		          written->width() > number.width() - 60 && empty->width() < 30,
+		      "and each is a mouse's again");
+	}
+	qtkit_set_touch(true);
+	QCalendarWidget month;
+	int turns = 0;
+	for (const QToolButton *turn : month.findChildren<QToolButton *>())
+		turns += turn->objectName().endsWith(QLatin1String("month")) && turn->sizeHint().width() >= 48 && turn->sizeHint().height() >= 48;
+	check(turns == 2, "the months of a calendar are turned by a finger");
+	QTabBar closable;
+	closable.setTabsClosable(true);
+	closable.addTab(QStringLiteral("one"));
+	const QWidget *close = closable.tabButton(0, QTabBar::RightSide);
+	check(close && close->width() >= 48 && close->height() >= 38 && closable.sizeHint().height() <= 50,
+	      "a tab's cross is as wide as a finger, and the tab no taller for it");
+	// Held down it is seen, and one that can go no further is grey.
+	QStyleOptionSpinBox option;
+	option.initFrom(&number);
+	option.direction = Qt::LeftToRight;
+	option.rect = QRect(0, 0, 200, 48);
+	option.palette = QApplication::palette();
+	option.state |= QStyle::State_Enabled;
+	option.subControls = QStyle::SC_All;
+	const auto drawn = [&](QAbstractSpinBox::StepEnabled steps, QStyle::SubControls held) {
+		option.stepEnabled = steps;
+		option.activeSubControls = held;
+		option.state.setFlag(QStyle::State_Sunken, held != QStyle::SC_None);
+		QImage image(200, 48, QImage::Format_RGB32);
+		image.fill(Qt::white);
+		QPainter painter(&image);
+		QApplication::style()->drawComplexControl(QStyle::CC_SpinBox, &option, &painter, nullptr);
+		painter.end();
+		return image;
+	};
+	const QAbstractSpinBox::StepEnabled both = QAbstractSpinBox::StepUpEnabled | QAbstractSpinBox::StepDownEnabled;
+	const QImage at_rest = drawn(both, QStyle::SC_None), at_end = drawn(QAbstractSpinBox::StepDownEnabled, QStyle::SC_None),
+	             held = drawn(both, QStyle::SC_SpinBoxUp);
+	const QRect plus(152, 0, 48, 48), minus(104, 0, 48, 48);
+	check(at_rest.copy(plus) != at_end.copy(plus) && at_rest.copy(minus) == at_end.copy(minus),
+	      "the plus of a number that is as high as it goes is grey");
+	check(at_rest.copy(plus) != held.copy(plus) && at_rest.copy(minus) == held.copy(minus), "one held down is seen to be");
+	qtkit_set_touch(false);
+}
+
 void test_touch(QApplication &application)
 {
 	QWidget window;
@@ -209,6 +334,7 @@ void test_touch(QApplication &application)
 	check(button.sizeHint().height() == plain, "and a mouse's again when it is turned off");
 	check(focused(QStyle::State_HasFocus | QStyle::State_KeyboardFocusChange) != focused(QStyle::State_None),
 	      "where the frame is back, for the keys");
+	test_parts();
 	qtkit_set_finger(0);
 }
 

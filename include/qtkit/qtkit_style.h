@@ -13,7 +13,9 @@
 //     fill is taken far enough from the button's colour to be seen.
 //   - An icon that cannot be pressed keeps its shape: grey, as Qt has it, and
 //     half as faded.
-//   - With qtkit_set_touch(), what a finger presses is 48 pixels tall.
+//   - With qtkit_set_touch(), what a finger presses is 48 pixels tall, and
+//     what is pressed inside a control as wide: a number field has a minus and
+//     a plus beside each other for two arrows of 14 by 21.
 //
 // A program following the desktop with qtkit_theme has it already, kept on
 // when the desktop turns dark. One that sets its own styles calls
@@ -60,6 +62,8 @@ public:
 	// A scroll bar's breadth then. Its whole reach is no target: a finger beside
 	// it scrolls what it is the bar of (qtkit_finger.h).
 	static constexpr int k_bar = 20;
+	// Between two panes: 48 would be an empty strip across a phone.
+	static constexpr int k_handle = 24;
 
 	// Over the style of this name, one of QStyleFactory::keys().
 	explicit qtkit_style(const QString &base);
@@ -84,6 +88,8 @@ public:
 	                 const QWidget *widget = nullptr) const override;
 	void drawComplexControl(ComplexControl control, const QStyleOptionComplex *option,
 	                        QPainter *painter, const QWidget *widget = nullptr) const override;
+	QRect subControlRect(ComplexControl control, const QStyleOptionComplex *option, SubControl part,
+	                     const QWidget *widget = nullptr) const override;
 	QSize sizeFromContents(ContentsType type, const QStyleOption *option, const QSize &size,
 	                       const QWidget *widget = nullptr) const override;
 	QPixmap generatedIconPixmap(QIcon::Mode mode, const QPixmap &pixmap,
@@ -111,6 +117,11 @@ protected:
 	bool eventFilter(QObject *watched, QEvent *event) override;
 
 private:
+	// How wide the minus and the plus of a number field are, and the arrow of a
+	// list that can be written in; 0 where they are the base style's.
+	int step_width(const QStyleOptionComplex *option, const QWidget *widget) const;
+	int arrow_width(const QStyleOptionComplex *option, const QWidget *widget) const;
+
 	QString m_base;
 	mutable bool m_drawing_row = false;
 };

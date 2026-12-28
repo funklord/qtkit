@@ -11,12 +11,14 @@
 #include <QEvent>
 #include <QHeaderView>
 #include <QInputDevice>
+#include <QLineEdit>
 #include <QLoggingCategory>
 #include <QPainter>
 #include <QPointer>
 #include <QScopedValueRollback>
 #include <QStyleFactory>
 #include <QStyleOption>
+#include <QToolButton>
 
 #include <cmath>
 #include <utility>
@@ -70,6 +72,31 @@ void darken_blue(QPalette &palette)
 			else if (words == QColor(240, 240, 240))
 				palette.setColor(group, QPalette::Highlight, QColor(0x27, 0x72, 0xa1));
 		}
+}
+
+// What a number or a word keeps of its field beside what is pressed there.
+int room_for_words(const QStyleOption *option)
+{
+	return option->fontMetrics.horizontalAdvance(QStringLiteral("00000")) + 8;
+}
+
+// `part` made `wide`, from the edge of the field it is at.
+QRect widened(QRect part, int wide, const QRect &field)
+{
+	if (part.center().x() > field.center().x())
+		part.setLeft(part.right() + 1 - wide);
+	else
+		part.setRight(part.left() - 1 + wide);
+	return part;
+}
+
+// Drawn and not only asked how large its parts are: Qt asks both the same way.
+bool icon_is_drawn(const QWidget *field)
+{
+	for (const QToolButton *button : field->findChildren<QToolButton *>(Qt::FindDirectChildrenOnly))
+		if (button->testAttribute(Qt::WA_WState_InPaintEvent))
+			return true;
+	return false;
 }
 
 // An option drawn as though never focused nor under a pointer, and handed
@@ -209,6 +236,30 @@ int qtkit_style::pixelMetric(PixelMetric metric, const QStyleOption *option,
 		if (qtkit_touch())
 			return qMax(k_bar, QProxyStyle::pixelMetric(metric, option, widget));
 		break;
+	case PM_SplitterWidth:
+		if (qtkit_touch())
+			return qMax(k_handle, QProxyStyle::pixelMetric(metric, option, widget));
+		break;
+	case PM_TabCloseIndicatorWidth:
+	case PM_TabCloseIndicatorHeight:
+		// Not as tall as its tab, which is made taller round it.
+		if (qtkit_touch())
+			return qMax(metric == PM_TabCloseIndicatorWidth ? k_target : k_target - 10,
+			            QProxyStyle::pixelMetric(metric, option, widget));
+		break;
+	case PM_MenuButtonIndicator:
+		// Of a button with a menu beside what it does: the arrow is pressed by
+		// itself. Any other opens its menu wherever it is pressed.
+		if (const QToolButton *button = qobject_cast<const QToolButton *>(widget);
+		    button && button->popupMode() == QToolButton::MenuButtonPopup && qtkit_touch())
+			return qMax(k_target, QProxyStyle::pixelMetric(metric, option, widget));
+		break;
+	case PM_LineEditIconSize:
+		// Qt makes the button that empties a field 6 wider than its icon. In a
+		// field with no room for both, the words have it.
+		if (widget && qtkit_touch() && widget->width() >= 3 * k_target && !icon_is_drawn(widget))
+			return qMax(k_target - 6, QProxyStyle::pixelMetric(metric, option, widget));
+		break;
 	default:
 		break;
 	}
@@ -342,7 +393,94 @@ void qtkit_style::drawComplexControl(ComplexControl control, const QStyleOptionC
                                      QPainter *painter, const QWidget *widget) const
 {
 	const untouched as_it_was(option, qtkit_touch() && control == CC_ToolButton);
-	QProxyStyle::drawComplexControl(control, option, painter, widget);
+	const auto *number = qstyleoption_cast<const QStyleOptionSpinBox *>(option);
+	if (control != CC_SpinBox || !number || !step_width(option, widget)) {
+		QProxyStyle::drawComplexControl(control, option, painter, widget);
+		return;
+	}
+	QStyleOptionSpinBox field = *number;
+	field.subControls &= ~(SC_SpinBoxUp | SC_SpinBoxDown);
+	field.buttonSymbols = QAbstractSpinBox::NoButtons;
+	QProxyStyle::drawComplexControl(control, &field, painter, widget);
+	painter->save();
+	painter->setRenderHint(QPainter::Antialiasing, false);
+	for (const bool up : { false, true }) {
+		const SubControl part = up ? SC_SpinBoxUp : SC_SpinBoxDown;
+		if (!(number->subControls & part))
+			continue;
+		const QRect inner = subControlRect(control, option, part, widget).adjusted(0, 2, -2, -2);
+		const bool can = (number->state & State_Enabled) &&
+		                 (number->stepEnabled & (up ? QAbstractSpinBox::StepUpEnabled : QAbstractSpinBox::StepDownEnabled));
+		const QColor ground = number->palette.color(QPalette::Base);
+		const QColor text = number->palette.color(can ? QPalette::Active : QPalette::Disabled, QPalette::Text);
+		if (can && (number->state & State_Sunken) && (number->activeSubControls & part))
+			painter->fillRect(inner, held_fill(ground, text));
+		// As the desktop's older number fields have them, GTK's: beside each
+		// other two arrows would say left and right.
+		const int arm = qBound(3, inner.width() / 7, 7);
+		const QPoint middle = inner.center();
+		painter->fillRect(QRect(middle.x() - arm, middle.y(), 2 * arm + 1, 2), text);
+		if (up)
+			painter->fillRect(QRect(middle.x(), middle.y() - arm, 2, 2 * arm + 1), text);
+		const bool from_the_left = number->direction == Qt::LeftToRight;
+		QColor line = text;
+		line.setAlpha(60);
+		painter->fillRect(QRect(from_the_left ? inner.left() : inner.right(), inner.top() + 4, 1, inner.height() - 8), line);
+	}
+	painter->restore();
+}
+
+int qtkit_style::step_width(const QStyleOptionComplex *option, const QWidget *widget) const
+{
+	const auto *number = qstyleoption_cast<const QStyleOptionSpinBox *>(option);
+	if (!qtkit_touch() || !number || number->buttonSymbols == QAbstractSpinBox::NoButtons)
+		return 0;
+	const int wide = qMin(k_target, (number->rect.width() - room_for_words(option)) / 2);
+	const int usual = QProxyStyle::subControlRect(CC_SpinBox, option, SC_SpinBoxUp, widget).width();
+	return wide > usual ? wide : 0;
+}
+
+int qtkit_style::arrow_width(const QStyleOptionComplex *option, const QWidget *widget) const
+{
+	const auto *choice = qstyleoption_cast<const QStyleOptionComboBox *>(option);
+	// One that cannot be written in opens wherever it is pressed.
+	if (!qtkit_touch() || !choice || !choice->editable)
+		return 0;
+	const int wide = qMin(k_target, choice->rect.width() - room_for_words(option));
+	const int usual = QProxyStyle::subControlRect(CC_ComboBox, option, SC_ComboBoxArrow, widget).width();
+	return wide > usual ? wide : 0;
+}
+
+QRect qtkit_style::subControlRect(ComplexControl control, const QStyleOptionComplex *option, SubControl part,
+                                  const QWidget *widget) const
+{
+	const QRect usual = QProxyStyle::subControlRect(control, option, part, widget);
+	if (control == CC_SpinBox && (part == SC_SpinBoxUp || part == SC_SpinBoxDown || part == SC_SpinBoxEditField)) {
+		const int wide = step_width(option, widget);
+		if (!wide)
+			return usual;
+		const QRect all = option->rect;
+		QRect asked(all.right() + 1 - wide, all.top(), wide, all.height());
+		if (part == SC_SpinBoxDown)
+			asked.translate(-wide, 0);
+		if (part == SC_SpinBoxEditField) {
+			const int edge = usual.top() - all.top();
+			asked = QRect(all.left() + edge, usual.top(), all.width() - 2 * wide - edge, usual.height());
+		}
+		return visualRect(option->direction, all, asked);
+	}
+	if (control == CC_ComboBox && (part == SC_ComboBoxArrow || part == SC_ComboBoxEditField)) {
+		const int wide = arrow_width(option, widget);
+		if (!wide)
+			return usual;
+		const QRect arrow = QProxyStyle::subControlRect(control, option, SC_ComboBoxArrow, widget);
+		const QRect larger = widened(arrow, wide, option->rect);
+		if (part == SC_ComboBoxArrow)
+			return larger;
+		return usual.adjusted(qMax(0, larger.right() + 1 - usual.left()) * (larger.left() < usual.left()), 0,
+		                      qMin(0, larger.left() - 1 - usual.right()) * (larger.left() > usual.left()), 0);
+	}
+	return usual;
 }
 
 // A kind of widget may have a palette of its own from the platform, which
@@ -395,10 +533,31 @@ QSize qtkit_style::sizeFromContents(ContentsType type, const QStyleOption *optio
 			break;
 		wanted.setHeight(qMax(wanted.height(), k_target));
 		break;
-	case CT_PushButton:
-	case CT_ToolButton:
-	case CT_ComboBox:
+	case CT_HeaderSection:
+		// One that sorts its list is pressed; one that names a column is not.
+		if (const QHeaderView *header = qobject_cast<const QHeaderView *>(widget);
+		    header && header->orientation() == Qt::Horizontal && header->sectionsClickable() && header->isSortIndicatorShown())
+			wanted.setHeight(qMax(wanted.height(), k_target));
+		break;
 	case CT_SpinBox:
+		if (const auto *number = qstyleoption_cast<const QStyleOptionSpinBox *>(option);
+		    number && number->buttonSymbols != QAbstractSpinBox::NoButtons)
+			wanted.setWidth(qMax(wanted.width(), room_for_words(option)) + 2 * k_target);
+		wanted.setHeight(qMax(wanted.height(), k_target));
+		break;
+	case CT_ComboBox:
+		if (const auto *choice = qstyleoption_cast<const QStyleOptionComboBox *>(option); choice && choice->editable)
+			wanted.rwidth() += k_target;
+		wanted.setHeight(qMax(wanted.height(), k_target));
+		break;
+	case CT_ToolButton:
+		// The two that turn a calendar's months are an arrow each, and 24 wide.
+		if (widget && (widget->objectName() == QLatin1String("qt_calendar_prevmonth") ||
+		               widget->objectName() == QLatin1String("qt_calendar_nextmonth")))
+			wanted.setWidth(qMax(wanted.width(), k_target));
+		wanted.setHeight(qMax(wanted.height(), k_target));
+		break;
+	case CT_PushButton:
 	case CT_CheckBox:
 	case CT_RadioButton:
 	case CT_TabBarTab:

@@ -312,7 +312,8 @@ What a window or a page takes into use itself, each explained in its header unde
 | a file picked on Android, or handed over | `qtkit_picked.h`, `qtkit_opened.h` | `qtkit_open_picked()`, `qtkit_on_opened()` |
 | why the program ended before | `qtkit_ended.h` | `qtkit_ends_since()` |
 
-**A phone's layout** calls `qtkit_set_touch(true)` for controls of a finger's size.
+**A phone's layout** calls `qtkit_set_touch(true)` for controls of a finger's size,
+and what is pressed inside them: a number field then has a minus and a plus.
 To see it on a desktop, `qtkit_set_finger(1)` and `qtkit_set_in_window(true)` at the
 start are a finger and Android's menus inside the window. A menu bar that is hidden
 there takes the shortcuts of its actions with it: add those to the window too.
