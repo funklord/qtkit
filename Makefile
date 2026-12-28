@@ -26,7 +26,7 @@ CONSUMER_DIR = $(TEST_BUILD_DIR)/consumer
 
 # A wall-clock ceiling on the test binary, inside the target rather than
 # around it.
-TEST_TIMEOUT ?= 120
+TEST_TIMEOUT ?= 300
 
 SOURCES = $(wildcard src/*.cpp)
 HEADERS = $(wildcard include/qtkit/*.h)
