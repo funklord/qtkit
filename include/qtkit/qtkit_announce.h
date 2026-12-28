@@ -6,6 +6,7 @@
 
 #include <QString>
 
+class QApplication;
 class QLabel;
 class QObject;
 
@@ -18,5 +19,10 @@ void qtkit_announce(QObject *of, const QString &words);
 // have stood still, so that of a progress only where it stops is heard. A line
 // nobody can see says nothing.
 void qtkit_announce_changes(QLabel *line);
+
+// The parts of every calendar have names: Qt leaves its two arrows without, so
+// that next month and last are both "button", and its days and year too. One
+// the program has named keeps that. Called once, in main().
+void qtkit_name_calendars(QApplication &application);
 
 #endif

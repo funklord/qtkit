@@ -5,6 +5,7 @@
 #include "qtkit/qtkit_start.h"
 
 #include <QApplication>
+#include <QCalendarWidget>
 #include <QClipboard>
 #include <QLabel>
 #include <QListWidget>
@@ -74,4 +75,11 @@ void test_start(QApplication &application)
 	qtkit_start(application);
 	program all;
 	check(QScroller::hasScroller(all.list.viewport()), "nothing left out, lists go with a finger");
+	QCalendarWidget calendar;
+	calendar.findChild<QWidget *>(QStringLiteral("qt_calendar_yearedit"))->setAccessibleName(QStringLiteral("Year of birth"));
+	calendar.show();
+	const auto said = [&](const char *part) { return calendar.findChild<QWidget *>(QLatin1String(part))->accessibleName(); };
+	check(!said("qt_calendar_prevmonth").isEmpty() && said("qt_calendar_prevmonth") != said("qt_calendar_nextmonth") &&
+	          said("qt_calendar_yearedit") == QLatin1String("Year of birth"),
+	      "a calendar's arrows are told apart by a screen reader, and a name of the program's stays");
 }

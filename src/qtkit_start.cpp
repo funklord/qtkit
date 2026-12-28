@@ -3,6 +3,7 @@
 #include "qtkit/qtkit_start.h"
 
 #include "qtkit/qtkit_activity.h"
+#include "qtkit/qtkit_announce.h"
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_fit.h"
@@ -67,4 +68,6 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		qtkit_show_beginnings(application);
 	if (!(without & qtkit_mend_show_menu_tips))
 		qtkit_show_menu_tips(application);
+	if (!(without & qtkit_mend_name_calendars))
+		qtkit_name_calendars(application);
 }

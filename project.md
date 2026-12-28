@@ -577,6 +577,9 @@ on Linux (`atspiadaptor.cpp`, among the events ignored) and on Android
   said again, where fuzznet's are not: the second try failed as the first did.
 - Nothing is announced of what stood there as the window opened: a reader
   finds that by itself.
+- **A calendar's parts have names** (fuzznet `gui/calendar_view.cpp`,
+  2026-12-28): Qt gives its two arrows none, nor its days and its year. By
+  `qtkit_start()`, for every calendar there is.
 
 ## Navigation {#navigation}
 

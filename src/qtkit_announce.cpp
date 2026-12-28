@@ -1,8 +1,11 @@
 // qtkit_announce.cpp -- see include/qtkit/qtkit_announce.h.
 
 #include "qtkit/qtkit_announce.h"
+#include "qtkit_once.h"
 
 #include <QAccessible>
+#include <QApplication>
+#include <QCalendarWidget>
 #include <QEvent>
 #include <QLabel>
 #include <QLoggingCategory>
@@ -51,6 +54,35 @@ private:
 	QString m_seen;
 };
 
+class calendar_namer : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::Polish)
+			if (const QCalendarWidget *calendar = qobject_cast<QCalendarWidget *>(watched))
+				name_parts(calendar);
+		return false;
+	}
+
+private:
+	// Found by the names Qt gives them, for style sheets.
+	static void name_parts(const QCalendarWidget *calendar)
+	{
+		const auto name = [calendar](const char *part, const QString &words) {
+			QWidget *widget = calendar->findChild<QWidget *>(QLatin1String(part));
+			if (widget && widget->accessibleName().isEmpty())
+				widget->setAccessibleName(words);
+		};
+		name("qt_calendar_prevmonth", QCoreApplication::translate("qtkit_calendar", "Previous month"));
+		name("qt_calendar_nextmonth", QCoreApplication::translate("qtkit_calendar", "Next month"));
+		name("qt_calendar_yearedit", QCoreApplication::translate("qtkit_calendar", "Year"));
+		name("qt_calendar_calendarview", QCoreApplication::translate("qtkit_calendar", "Days of the month"));
+	}
+};
+
 }
 
 void qtkit_announce(QObject *of, const QString &words)
@@ -72,4 +104,10 @@ void qtkit_announce_changes(QLabel *line)
 {
 	if (line && !line->findChild<QObject *>(QStringLiteral("qtkit_line_announcer"), Qt::FindDirectChildrenOnly))
 		new line_announcer(line);
+}
+
+void qtkit_name_calendars(QApplication &application)
+{
+	if (qtkit_once(application, "qtkit_name_calendars"))
+		application.installEventFilter(new calendar_namer(&application));
 }
