@@ -35,8 +35,9 @@ QString qtkit_desktop_icon_theme();
 
 // Sets an icon theme that draws, by the steps above, preferring a theme's
 // `-dark` variant on a dark scheme where one is installed. Returns the theme
-// set, "" when none draws. qtkit_follow_desktop calls it; call it again only
-// after changing QIcon's search paths.
+// set, "" when none draws. qtkit_follow_desktop calls it, and again when the
+// desktop turns dark or light; call it yourself only after changing QIcon's
+// search paths.
 QString qtkit_follow_desktop_icons(qtkit_scheme scheme = qtkit_scheme::unknown);
 
 #endif

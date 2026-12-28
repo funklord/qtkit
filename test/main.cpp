@@ -380,8 +380,16 @@ void test_icons_follow()
 	QIcon::setThemeName(QString());
 	write(tde.trinity(), "[Icons]\nTheme=kitpad\n");
 	check(qtkit_follow_desktop_icons(qtkit_scheme::dark) == "kitpad-dark", "a dark scheme takes the -dark variant");
-	QIcon::setThemeName(QString());
-	check(qtkit_follow_desktop_icons(qtkit_scheme::light) == "kitpad", "and a light one the plain");
+	check(qtkit_follow_desktop_icons(qtkit_scheme::light) == "kitpad", "and a light one the plain, while it runs");
+	check(qtkit_follow_desktop_icons(qtkit_scheme::dark) == "kitpad-dark" && qtkit_follow_desktop_icons() == "kitpad-dark",
+	      "and back");
+	QIcon::setThemeName(QStringLiteral("kitpad"));
+	check(qtkit_follow_desktop_icons(qtkit_scheme::dark) == "kitpad", "and one that somebody else set stays");
+	const QString lxqt = tde.root.path() + "/lxqt.conf";
+	write(lxqt, "[General]\ntheme=frost\n");
+	check(qtkit_icon_theme_from({ lxqt }).isEmpty(), "LXQt's panel theme is no icon theme");
+	write(lxqt, "[General]\ntheme=frost\nicon_theme=oxygen\n");
+	check(qtkit_icon_theme_from({ lxqt }) == "oxygen", "and the one after it is");
 	qunsetenv("XDG_DATA_DIRS");
 }
 

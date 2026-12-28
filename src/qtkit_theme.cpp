@@ -526,6 +526,8 @@ qtkit_theme *qtkit_follow_desktop(QApplication &application,
 	// Qt program unless it reads what the desktop wrote down.
 	qtkit_follow_desktop_font();
 	qtkit_follow_desktop_icons(theme->applied());
+	QObject::connect(theme, &qtkit_theme::applied_changed, theme,
+	                 [](qtkit_scheme scheme) { qtkit_follow_desktop_icons(scheme); });
 	return theme;
 }
 

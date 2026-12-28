@@ -5,11 +5,14 @@
 #include <QDir>
 #include <QFile>
 #include <QIcon>
+#include <QLoggingCategory>
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTextStream>
 
 namespace {
+
+Q_LOGGING_CATEGORY(icons_log, "qtkit.icons", QtInfoMsg)
 
 QString home_or(const char *variable, const QString &fallback)
 {
@@ -27,6 +30,9 @@ bool theme_draws()
 	const QIcon probe = QIcon::fromTheme(QStringLiteral("document-open"));
 	return !probe.isNull() && !probe.availableSizes().isEmpty();
 }
+
+// The one set here, which is the only one changed again.
+QString chosen;
 
 // Every XDG data directory's icons, which a Qt with no platform theme does
 // not all search, TDE's own tree, and the per-user one that predates XDG.
@@ -72,8 +78,10 @@ QString variant_for(const QString &theme, qtkit_scheme scheme)
 QString qtkit_icon_theme_from(const QStringList &paths)
 {
 	static const QRegularExpression line_re(
-	    QStringLiteral("^\\s*(?:gtk-icon-theme-name|icon_theme|Theme)\\s*=\\s*\"?([^\"\\r\\n]*?)\"?\\s*$"),
+	    QStringLiteral("^\\s*(?:gtk-icon-theme-name|icon_theme)\\s*=\\s*\"?([^\"\\r\\n]*?)\"?\\s*$"),
 	    QRegularExpression::CaseInsensitiveOption);
+	static const QRegularExpression kde_re(QStringLiteral("^\\s*Theme\\s*=\\s*\"?([^\"\\r\\n]*?)\"?\\s*$"),
+	                                       QRegularExpression::CaseInsensitiveOption);
 	for (const QString &path : paths) {
 		QFile file(path);
 		if (!file.open(QIODevice::ReadOnly | QIODevice::Text))
@@ -94,7 +102,8 @@ QString qtkit_icon_theme_from(const QStringList &paths)
 			}
 			if (!in_icons)
 				continue;
-			const QRegularExpressionMatch match = line_re.match(line);
+			// LXQt's own theme= is that of its panel.
+			const QRegularExpressionMatch match = (sectioned ? kde_re : line_re).match(line);
 			if (match.hasMatch() && !match.captured(1).trimmed().isEmpty())
 				return match.captured(1).trimmed();
 		}
@@ -140,8 +149,18 @@ QString qtkit_follow_desktop_icons(qtkit_scheme scheme)
 {
 	// First, or nothing below can see the themes on disk.
 	seed_search_paths();
-	if (theme_draws())
+	if (theme_draws()) {
+		const QString now = QIcon::themeName();
+		const QString other = now == chosen ? variant_for(now, scheme) : now;
+		if (other != now) {
+			QIcon::setThemeName(other);
+			if (!theme_draws())
+				QIcon::setThemeName(now);
+			chosen = QIcon::themeName();
+			qCDebug(icons_log, "the icons of \"%s\" now, for the other scheme", qPrintable(chosen));
+		}
 		return QIcon::themeName();
+	}
 	// So a theme that inherits still resolves what it does not carry; set
 	// before probing, since a candidate's answer depends on it.
 	QIcon::setFallbackThemeName(QStringLiteral("hicolor"));
@@ -153,8 +172,10 @@ QString qtkit_follow_desktop_icons(qtkit_scheme scheme)
 		tried << candidate;
 		const QString theme = variant_for(candidate, scheme);
 		QIcon::setThemeName(theme);
-		if (theme_draws())
+		if (theme_draws()) {
+			chosen = theme;
 			return theme;
+		}
 	}
 	// A name that draws nothing is worse than none: the next thing to ask
 	// themeName() would believe it.
