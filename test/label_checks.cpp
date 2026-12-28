@@ -9,10 +9,14 @@
 #include <QClipboard>
 #include <QComboBox>
 #include <QFormLayout>
+#include <QHBoxLayout>
 #include <QImage>
+#include <QLabel>
 #include <QLineEdit>
+#include <QPlainTextEdit>
 #include <QPushButton>
 #include <QSpinBox>
+#include <QStyleOptionButton>
 #include <QTest>
 #include <QTextEdit>
 #include <QVBoxLayout>
@@ -253,6 +257,127 @@ void test_notes()
 	column->addWidget(new QPushButton(QStringLiteral("second")));
 	qtkit_attach_notes(column);
 	check(column->count() == 2 && first->parentWidget() != &page, "a column's the same way");
+
+	QWidget rows;
+	rows.resize(400, 500);
+	QVBoxLayout *down = new QVBoxLayout(&rows);
+	QHBoxLayout *row = new QHBoxLayout;
+	QLineEdit *path = new QLineEdit;
+	QPushButton *browse = new QPushButton(QStringLiteral("Browse"));
+	row->addWidget(path);
+	row->addWidget(browse);
+	down->addLayout(row);
+	QLabel *about_path = qtkit_note(sentence);
+	down->addWidget(about_path);
+	QPlainTextEdit *words = new QPlainTextEdit;
+	down->addWidget(words, 1);
+	down->addWidget(qtkit_note(sentence));
+	QPushButton *right = new QPushButton(QStringLiteral("right"));
+	down->addWidget(right, 0, Qt::AlignRight);
+	down->addWidget(qtkit_note(sentence));
+	qtkit_attach_notes(down);
+	rows.show();
+	QTest::qWait(20);
+	check(words->height() > 200, "a text that had the room has it with a note");
+	check(right->mapTo(&rows, QPoint(right->width(), 0)).x() > 350, "and a button at the right stays there");
+	about_path->hide();
+	QTest::qWait(20);
+	check(path->isVisible() && browse->isVisible(), "a note hidden leaves its field and button");
+	path->hide();
+	browse->hide();
+	QTest::qWait(20);
+	check(path->parentWidget()->isHidden(), "until they are hidden too");
+}
+
+// Where what is drawn begins and ends, across.
+QPair<int, int> inked(const QImage &drawn)
+{
+	const QRgb ground = drawn.pixel(0, 0);
+	int first = drawn.width(), last = -1;
+	for (int y = 0; y < drawn.height(); ++y)
+		for (int x = 0; x < drawn.width(); ++x)
+			if (drawn.pixel(x, y) != ground) {
+				first = qMin(first, x);
+				last = qMax(last, x);
+			}
+	return { first, last };
+}
+
+// A word broken is laid out by us, and any other by QLabel: on the same side.
+void test_side()
+{
+	const QString shalom = QString::fromUtf8("\u05e9\u05dc\u05d5\u05dd \u05e2\u05d5\u05dc\u05dd");
+	for (const Qt::LayoutDirection window : { Qt::LeftToRight, Qt::RightToLeft }) {
+		qtkit_wrapping_label hebrew, english;
+		for (qtkit_wrapping_label *each : { &hebrew, &english }) {
+			each->setLayoutDirection(window);
+			each->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+		}
+		// Broken with what is short on a line of its own, first.
+		hebrew.setText(shalom + QLatin1Char('\n') + shalom + QString(60, QChar(0x05d0)));
+		english.setText(QStringLiteral("path\n/") + QString(60, QLatin1Char('k')));
+		const auto top_line = [](QWidget *of) {
+			of->resize(200, of->heightForWidth(200));
+			return inked(of->grab(QRect(0, 0, 200, of->fontMetrics().height() - 2)).toImage());
+		};
+		const auto [hebrew_from, hebrew_to] = top_line(&hebrew);
+		const auto [english_from, english_to] = top_line(&english);
+		check(hebrew_from > 60 && hebrew_to > 180, "Hebrew with a word to break stands at the right");
+		check(english_from < 20 && english_to < 140, "and English at the left, in either window");
+	}
+	qtkit_wrapping_label framed(QStringLiteral("key ") + QString(80, QLatin1Char('k')));
+	QLabel as_qt(QStringLiteral("key k"));
+	for (QLabel *each : QList<QLabel *>{ &framed, &as_qt }) {
+		each->setFrameShape(QFrame::Box);
+		each->setAlignment(Qt::AlignTop | Qt::AlignLeft);
+		each->resize(200, 100);
+	}
+	const auto first_row = [](QLabel *of) {
+		const QImage drawn = of->grab().toImage();
+		for (int y = 4; y < drawn.height() - 4; ++y)
+			for (int x = 4; x < 20; ++x)
+				if (drawn.pixel(x, y) != drawn.pixel(100, 90))
+					return y;
+		return -1;
+	};
+	check(first_row(&framed) == first_row(&as_qt) && first_row(&framed) > 0, "in a frame it is as far down as Qt's");
+}
+
+// Broken by adding up its parts, which is not quite how wide a line is.
+void test_check_lines()
+{
+	const QString long_one = QStringLiteral("Arm a confirm && window; the change is &undone unless it is confirmed, AVAVA To. "
+	                                        "within the time that is given to it, whatever that may be");
+	int over = 0, loose = 0;
+	for (int width = 120; width < 420; width += 7) {
+		qtkit_wrapping_check box(long_one);
+		box.resize(width, box.heightForWidth(width));
+		box.show();
+		struct open_box : qtkit_wrapping_check {
+			using qtkit_wrapping_check::initStyleOption;
+		};
+		QStyleOptionButton option;
+		(box.*(&open_box::initStyleOption))(&option);
+		const int room = box.style()->subElementRect(QStyle::SE_CheckBoxContents, &option, &box).width();
+		const QStringList lines = option.text.split(QLatin1Char('\n'));
+		const auto wide = [&](const QString &text) { return option.fontMetrics.size(Qt::TextShowMnemonic, text).width(); };
+		for (int at = 0; at < lines.size(); ++at) {
+			over += wide(lines.at(at)) > room;
+			if (at + 1 < lines.size())
+				loose += wide(lines.at(at) + QLatin1Char(' ') + lines.at(at + 1).section(QLatin1Char(' '), 0, 0)) < room - 8;
+		}
+	}
+	check(over == 0, "no line of a check box is wider than its room");
+	check(loose == 0, "nor broken where the next word had room");
+	qtkit_wrapping_check box(QStringLiteral("a short one"));
+	const int short_one = box.heightForWidth(150);
+	box.setText(long_one);
+	check(box.heightForWidth(150) > 3 * short_one, "one told something else is as high as that is");
+	const int before = box.heightForWidth(150);
+	QFont larger = box.font();
+	larger.setPointSizeF(larger.pointSizeF() * 2);
+	box.setFont(larger);
+	check(box.heightForWidth(150) > 3 * before / 2, "and in a larger font higher");
 }
 
 }
@@ -266,4 +391,6 @@ void test_labels()
 	test_long_word();
 	test_silent();
 	test_notes();
+	test_side();
+	test_check_lines();
 }

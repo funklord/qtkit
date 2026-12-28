@@ -11,7 +11,11 @@
 #define QTKIT_WRAPPING_CHECK_H
 
 #include <QCheckBox>
+#include <QFontMetrics>
+#include <QList>
 #include <QRadioButton>
+
+#include <optional>
 
 // One of the two below. `button` is Qt's class.
 template <class button> class qtkit_wrapping : public button {
@@ -29,7 +33,20 @@ protected:
 private:
 	// What is beside the words: the box, its gap and an icon.
 	int beside() const;
+	// The text in lines of `width`; and the widest part of it there is no
+	// breaking. Asked several times for each layout, and slow to work out.
+	const QString &lines(int width) const;
+	int widest_part() const;
+	void know() const;
 
+	struct broken_at {
+		int width;
+		QString lines;
+	};
+	mutable QString m_known_text;
+	mutable std::optional<QFontMetrics> m_known_font;
+	mutable QList<broken_at> m_known;
+	mutable int m_widest = -1;
 	bool m_laid_out = false;
 };
 
