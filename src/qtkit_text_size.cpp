@@ -231,7 +231,7 @@ void qtkit_set_text_scale(qreal scale)
 	// Read before any is set, since the application's font reaches widgets
 	// and forgets the classes'.
 	QList<carried> widgets;
-	QWidgetList styled;
+	QList<QPointer<QWidget>> styled;
 	for (QWidget *widget : QApplication::allWidgets()) {
 		if (widget->property(keep_property).toBool())
 			continue;
@@ -265,8 +265,11 @@ void qtkit_set_text_scale(qreal scale)
 	for (const carried &each : std::as_const(widgets))
 		if (each.widget)
 			each.widget->setFont(each.font);
-	// One with a style sheet takes its font as it is polished, and keeps it.
-	for (QWidget *widget : std::as_const(styled)) {
+	// One with a style sheet takes its font as it is polished, and keeps it. One
+	// may be gone by now: a parent made its rows anew as it was told of its font.
+	for (const QPointer<QWidget> &widget : std::as_const(styled)) {
+		if (!widget)
+			continue;
 		widget->style()->unpolish(widget);
 		widget->style()->polish(widget);
 		widget->updateGeometry();

@@ -7,6 +7,7 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QEvent>
 #include <QFile>
 #include <QFontDatabase>
 #include <QFontInfo>
@@ -16,6 +17,7 @@
 #include <QTemporaryDir>
 #include <QTextLayout>
 #include <QVBoxLayout>
+#include <QWidget>
 
 #include <cstdio>
 
@@ -188,11 +190,46 @@ void test_text_size()
 
 }
 
+// Its rows made anew as it is told of its font, each with a style sheet.
+class remade : public QWidget {
+public:
+	void make()
+	{
+		qDeleteAll(findChildren<QLabel *>());
+		for (int row = 0; row < 20; ++row)
+			(new QLabel(QStringLiteral("row"), this))->setStyleSheet(QStringLiteral("color: red"));
+		++made;
+	}
+	int made = 0;
+
+protected:
+	void changeEvent(QEvent *event) override
+	{
+		if (event->type() == QEvent::FontChange)
+			make();
+	}
+};
+
+void test_remade()
+{
+	remade page;
+	QFont own = page.font();
+	own.setPointSizeF(own.pointSizeF() + 3);
+	page.setFont(own);
+	page.show();
+	QApplication::processEvents();
+	const int before = page.made;
+	qtkit_set_text_scale(1.5);
+	check(page.made > before && page.findChildren<QLabel *>().size() == 20, "rows made anew by the size itself are left alone");
+	qtkit_set_text_scale(1);
+}
+
 void test_text(QApplication &application)
 {
 	test_tde_font();
 	test_emoji();
 	test_text_size();
+	test_remade();
 	qtkit_follow_text_size(application);
 	check(qFuzzyCompare(qtkit_text_scale(), 1.0), "and following it changes nothing there");
 }
