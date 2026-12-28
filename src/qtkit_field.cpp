@@ -62,7 +62,15 @@ qtkit_choice_edit::qtkit_choice_edit(const QStringList &choices, QWidget *parent
 
 void qtkit_choice_edit::set_choices(const QStringList &choices)
 {
+	QStringList had;
+	for (int at = 1; at < count(); ++at)
+		had << itemText(at);
+	// Filled again it loses its Undo and the word a phone is still writing.
+	if (count() > 0 && had == choices)
+		return;
 	const QString typed = currentText();
+	const int cursor = lineEdit()->cursorPosition(), from = lineEdit()->selectionStart(),
+	          chosen = int(lineEdit()->selectedText().size());
 	const QSignalBlocker quiet(this);
 	clear();
 	// A blank first, for a value that may be none.
@@ -70,6 +78,12 @@ void qtkit_choice_edit::set_choices(const QStringList &choices)
 	addItems(choices);
 	setCurrentIndex(qMax(0, findText(typed, Qt::MatchExactly | Qt::MatchCaseSensitive)));
 	setEditText(typed);
+	if (from < 0)
+		lineEdit()->setCursorPosition(cursor);
+	else if (cursor == from)
+		lineEdit()->setSelection(from + chosen, -chosen);
+	else
+		lineEdit()->setSelection(from, chosen);
 }
 
 void qtkit_choice_edit::setPlaceholderText(const QString &text)

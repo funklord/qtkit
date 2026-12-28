@@ -495,6 +495,24 @@ void test_beginnings()
 	      "a host is typed as it is");
 }
 
+void test_choices_anew()
+{
+	qtkit_choice_edit choice({ QStringLiteral("eth0") });
+	choice.show();
+	QTest::keyClicks(choice.lineEdit(), QStringLiteral("office"));
+	choice.lineEdit()->setCursorPosition(3);
+	choice.set_choices({ QStringLiteral("eth0") });
+	check(choice.lineEdit()->isUndoAvailable() && choice.lineEdit()->cursorPosition() == 3,
+	      "the same names given again change nothing for who is typing");
+	choice.set_choices({ QStringLiteral("eth0"), QStringLiteral("wlan0") });
+	check(choice.text() == QLatin1String("office") && choice.lineEdit()->cursorPosition() == 3 && choice.count() == 3,
+	      "and others leave the cursor where it was");
+	choice.lineEdit()->setSelection(4, -3);
+	choice.set_choices({ QStringLiteral("eth1") });
+	check(choice.lineEdit()->selectedText() == QLatin1String("ffi") && choice.lineEdit()->cursorPosition() == 1,
+	      "and what is selected");
+}
+
 void test_secret()
 {
 	QClipboard *board = QGuiApplication::clipboard();
@@ -504,6 +522,11 @@ void test_secret()
 	      "a secret is copied, and marked as one");
 	QTest::qWait(150);
 	check(board->text().isEmpty(), "and is gone after its time");
+	qtkit_copy_secret(QStringLiteral("hunter2"), 200);
+	QTest::qWait(100);
+	qtkit_copy_secret(QStringLiteral("hunter2"), 1500);
+	QTest::qWait(300);
+	check(board->text() == QLatin1String("hunter2"), "copied again it has its time again");
 	qtkit_copy_secret(QStringLiteral("hunter2"), 50);
 	board->setText(QStringLiteral("something else"));
 	QTest::qWait(150);
@@ -522,11 +545,6 @@ void test_secret()
 	become(Qt::ApplicationActive);
 	QTest::qWait(700);
 	check(board->text().isEmpty(), "and goes once the program is in front");
-	qtkit_copy_secret(QStringLiteral("hunter2"), 200);
-	QTest::qWait(100);
-	qtkit_copy_secret(QStringLiteral("hunter2"), 1500);
-	QTest::qWait(300);
-	check(board->text() == QLatin1String("hunter2"), "copied again it has its time again");
 	qtkit_set_in_window(false);
 #endif
 
@@ -587,6 +605,7 @@ void test_field()
 {
 	test_commit_by_buttons();
 	test_beginnings();
+	test_choices_anew();
 	test_secret();
 	test_enter_key();
 	test_words();
