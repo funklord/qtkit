@@ -480,6 +480,11 @@ Decides: fit-the-room
   move a small question down from under the status bar; netcfgd leaves a message
   box; beerssh says so for each. Here by what it asks for: two thirds of the
   screen is what Qt gives a window by itself on a desktop, and more was cut off.
+- **Such a dialog has its title and an arrow to close it by** (2026-12-28;
+  dirigent `phone_dialogs`, snurra's cover): Android draws neither over a window.
+  dirigent put them in as the first row, which wants a form or a column; here
+  they are where a layout keeps its menu bar, which every kind has. Not in a
+  wizard, which has a title and a Back of its own.
 - **A window opens within its screen** on a desktop (2026-12-25): hydra
   (`open_at_size`), netcfgd (`ncfg_resize_to_screen`), diskcfgd, beerssh,
   bbq-predictor and snurra each bound some of theirs, with a margin of 40 by 60, a

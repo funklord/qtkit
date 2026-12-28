@@ -538,12 +538,24 @@ def dialogs(device, _):
 		expect(whole == fills, f"with '{words}' the dialog is {width} x {height} of {device.width} x {device.height}")
 		expect(x >= 0 and y >= 0 and x + width <= device.width and y + height <= device.height,
 		       f"with '{words}' it is off the screen: {width} x {height} at {x}, {y}")
+		if fills:
+			_, title, _, tall = device.place("qtkit_heading_back")
+			expect(title >= bar_edges(device)[0] and title + tall <= device.place("d_words")[1],
+			       f"its heading is at {title}, {tall} high, and not between the bar and the dialog's words")
 		_, button, _, high = device.place("d_sheet")
 		expect(button + high <= y + height, f"with '{words}' its last button is outside it")
 		top, bottom = bar_edges(device)
 		_, first, _, _ = device.place("d_words")
 		expect(first >= top and button + high <= bottom,
 		       f"with '{words}' it goes from {first} to {button + high}, and Android's bars leave {top} to {bottom}")
+
+
+# A window's menus are in it, and not in a bar of Android's over its top row.
+def menu_bar(device, _):
+	device.start(device.package, "--menu-bar")
+	_, y, width, height = device.place("menubar")
+	expect(width > device.width * 0.9 and height > 20, f"the menu bar is {width} x {height}")
+	expect(y >= bar_edges(device)[0], f"the menu bar is at {y}, under Android's own")
 
 
 # A window that is a full screen stays one, and one that comes after another's
@@ -1408,7 +1420,7 @@ for name, case in (
 for name, case in (
 	("race", race), ("bars", bars), ("bars-kept", bars_kept("")), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh),
 	("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("paints", paints("")), ("frozen", frozen), ("end", end), ("turned", turned),
-	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("keyboard-asks", keyboard_asks("")), ("notices", notices), ("pages", pages), ("ends", ends),
+	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("menu-bar", menu_bar), ("keyboard-asks", keyboard_asks("")), ("notices", notices), ("pages", pages), ("ends", ends),
 	("reader-return", reader_return), ("old-reader", old_reader),
 ):
 	CASES[name] = (case, "")

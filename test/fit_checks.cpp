@@ -365,6 +365,32 @@ void test_dialogs()
 	check(!fills(wide) && !fills(high), "and so do we with windows to put them in");
 	qtkit_set_in_window(true);
 	check(fills(wide) && fills(high), "on a phone one that asks for most of the screen gets it all");
+	{
+		QDialog titled;
+		titled.setWindowTitle(QStringLiteral("network: <b>home</b>"));
+		QFormLayout form(&titled);
+		QLineEdit first;
+		first.setMinimumSize(wide);
+		form.addRow(QStringLiteral("Name"), &first);
+		titled.show();
+		QTest::qWait(20);
+		QToolButton *back = titled.findChild<QToolButton *>(QStringLiteral("qtkit_heading_back"));
+		const QLabel *title = titled.findChild<QLabel *>(QStringLiteral("qtkit_heading_title"));
+		check(back && title && title->isVisible() && title->text() == titled.windowTitle() &&
+		          title->mapTo(&titled, QPoint(0, title->height())).y() <= first.mapTo(&titled, QPoint()).y() &&
+		          titled.focusWidget() != back,
+		      "with its title over it, as nothing draws one there, and the focus in its form");
+		titled.setWindowTitle(QStringLiteral("another"));
+		check(title && title->text() == QLatin1String("another"), "which follows it");
+		titled.hide();
+		titled.show();
+		check(titled.findChildren<QToolButton *>(QStringLiteral("qtkit_heading_back")).size() == 1, "once");
+		int left = 0;
+		QObject::connect(&titled, &QDialog::rejected, [&] { ++left; });
+		if (back)
+			back->click();
+		check(left == 1 && !titled.isVisible(), "and the arrow closes it");
+	}
 	check(!fills(small) && !fills(wide, "qtkit_own_size"), "but not a small one, nor one that keeps its size");
 	QMessageBox box(QMessageBox::Question, QString(), QStringLiteral("Forget the network \"%1\" and what was typed to join it?")
 	                .arg(QString(screen.width() / 10, QLatin1Char('n'))), QMessageBox::Yes | QMessageBox::No);

@@ -2,6 +2,8 @@
 
 #include "qtkit/qtkit_fit.h"
 #include "qtkit/qtkit_sheet.h"
+#include "qtkit/qtkit_style.h"
+#include "qtkit/qtkit_wrapping_label.h"
 #include "qtkit_once.h"
 
 #include <QApplication>
@@ -27,6 +29,7 @@
 #include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
+#include <QWizard>
 
 Q_LOGGING_CATEGORY(fit_log, "qtkit.fit", QtWarningMsg)
 
@@ -229,8 +232,47 @@ protected:
 			qCDebug(fit_log, "a %s of %d x %d is given the whole screen", dialog->metaObject()->className(),
 			        asked.width(), asked.height());
 			dialog->setWindowState(dialog->windowState() | Qt::WindowMaximized);
+			give_heading(dialog);
 		}
 		return false;
+	}
+
+private:
+	// Android draws no title over a window, nor anything to close it by. Where
+	// a layout keeps its menu bar, which is over all of it in every kind.
+	static void give_heading(QDialog *dialog)
+	{
+		QLayout *layout = dialog->layout();
+		if (!layout || layout->menuBar() || dialog->windowTitle().isEmpty() || qobject_cast<QWizard *>(dialog) ||
+		    dialog->property("qtkit_own_heading").toBool())
+			return;
+		QWidget *heading = new QWidget(dialog);
+		heading->setObjectName(QStringLiteral("qtkit_heading"));
+		QHBoxLayout *row = new QHBoxLayout(heading);
+		row->setContentsMargins(0, 0, 8, 0);
+		QToolButton *back = new QToolButton(heading);
+		back->setObjectName(QStringLiteral("qtkit_heading_back"));
+		back->setIcon(dialog->style()->standardIcon(QStyle::SP_ArrowBack));
+		back->setAutoRaise(true);
+		back->setMinimumSize(qtkit_style::k_target, qtkit_style::k_target);
+		back->setAccessibleName(QCoreApplication::translate("qtkit_heading", "Close"));
+		connect(back, &QToolButton::clicked, dialog, &QDialog::reject);
+		row->addWidget(back);
+		qtkit_wrapping_label *title = new qtkit_wrapping_label(heading);
+		title->setObjectName(QStringLiteral("qtkit_heading_title"));
+		title->setTextFormat(Qt::PlainText);
+		QFont bold = title->font();
+		bold.setBold(true);
+		title->setFont(bold);
+		// "[*]" is where a changed document's star goes.
+		const auto say = [dialog, title] { title->setText(dialog->windowTitle().remove(QLatin1String("[*]"))); };
+		say();
+		connect(dialog, &QWidget::windowTitleChanged, title, say);
+		row->addWidget(title, 1);
+		layout->setMenuBar(heading);
+		// It is no place to begin, in a dialog that has just given its focus.
+		back->setFocusPolicy(Qt::TabFocus);
+		heading->show();
 	}
 };
 

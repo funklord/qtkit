@@ -267,6 +267,12 @@ static QWidget *notices(QApplication &app)
 	return page;
 }
 
+static void fill_bar(QMenuBar *bar)
+{
+	for (const char *name : { "File", "View" })
+		bar->addMenu(name)->addAction("one");
+}
+
 int main(int argc, char **argv)
 {
 	// The scroller's own account of a drag is long, and is asked for.
@@ -291,6 +297,14 @@ int main(int argc, char **argv)
 	watcher watch;
 
 	QMainWindow window;
+	if (app.arguments().contains("--menu-bar")) {
+		QMenuBar *bar = window.menuBar();
+		bar->setObjectName("menubar");
+		fill_bar(bar);
+		QTimer *tell = new QTimer(bar);
+		QObject::connect(tell, &QTimer::timeout, bar, [bar] { where(bar); });
+		tell->start(500);
+	}
 	QWidget *middle = new QWidget;
 	QVBoxLayout *column = new QVBoxLayout(middle);
 	QGridLayout *top = new QGridLayout;
@@ -354,6 +368,10 @@ int main(int argc, char **argv)
 		});
 		QObject::connect(&d, &QDialog::rejected, [] { SAY("dialog rejected"); });
 		QObject::connect(&d, &QDialog::accepted, [] { SAY("dialog accepted"); });
+		QTimer::singleShot(700, &d, [&] {
+			for (QToolButton *back : d.findChildren<QToolButton *>("qtkit_heading_back"))
+				where(back);
+		});
 		QTimer::singleShot(700, &d, [&] { where(words); where(a); where(b); d.setObjectName("dialogbox"); where(&d); });
 		d.exec();
 	});

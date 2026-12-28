@@ -64,7 +64,9 @@ void qtkit_keep_on_screen(QWidget *window);
 // at its own size there, and one laid out for a desktop had its buttons off
 // the edge. A question of a line or two stays as small as it is, and on a
 // tablet most do. Every dialog there will be; one shown full already, and one
-// with the property `qtkit_own_size`, is let be.
+// with the property `qtkit_own_size`, is let be. Its title and an arrow to close
+// it by are put over it, as Android draws neither; not where it has no title, no
+// layout or a menu bar, nor with the property `qtkit_own_heading`.
 void qtkit_fill_screen_by_dialogs(QApplication &application);
 
 // Elsewhere a window opens no larger than its screen leaves, its title bar
