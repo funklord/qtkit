@@ -133,6 +133,24 @@ void test_notice()
 	}
 	check(round == QStringList{ QStringLiteral("Remove"), QStringLiteral("Keep"), QStringLiteral("Dismiss") },
 	      "Tab goes to its actions and then to Dismiss, and not round the page");
+	QLineEdit next_one;
+	column.addWidget(&next_one);
+	next_one.show();
+	next_one.setFocus();
+	bar->findChild<QPushButton *>(QStringLiteral("notice_action_0"))->setFocus(Qt::MouseFocusReason);
+	QTest::keyClick(host.focusWidget(), Qt::Key_Space);
+	check(host.focusWidget() == &next_one, "an action pressed, the focus is back where it was");
+	bar->offer(QStringLiteral("Gone."), { { QStringLiteral("Undo"), [] {} } });
+	next_one.setFocus();
+	bar->findChild<QPushButton *>(QStringLiteral("notice_action_0"))->setFocus(Qt::MouseFocusReason);
+	QLineEdit elsewhere;
+	elsewhere.show();
+	elsewhere.activateWindow();
+	QTest::qWait(50);
+	host.activateWindow();
+	QTest::qWait(50);
+	QTest::keyClick(host.focusWidget(), Qt::Key_Space);
+	check(host.focusWidget() == &next_one, "also with another window used in between");
 	page.setParent(nullptr);
 	bar->clear();
 

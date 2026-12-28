@@ -6,6 +6,7 @@
 #include "qtkit/qtkit_flow_layout.h"
 #include "qtkit/qtkit_wrapping_label.h"
 
+#include <QApplication>
 #include <QBoxLayout>
 #include <QEvent>
 #include <QLoggingCategory>
@@ -44,6 +45,11 @@ qtkit_notice_bar::qtkit_notice_bar(QWidget *parent) : QFrame(parent)
 	m_layout->addWidget(m_text, 1);
 	m_layout->addWidget(m_buttons_row);
 	hide();
+	connect(qApp, &QApplication::focusChanged, this, [this](QWidget *old, QWidget *now) {
+		// Not from another window, which is what had it as this one was left.
+		if (old && now && isAncestorOf(now) && !isAncestorOf(old) && old->window() == window())
+			m_came_from = old;
+	});
 }
 
 void qtkit_notice_bar::say(const QString &text)
@@ -128,12 +134,27 @@ QString qtkit_notice_bar::text() const
 	return m_text->text();
 }
 
+// To where it was before a button here was pressed: Qt gives it to whatever is
+// next as the button is hidden, and the arrow keys moved in no list any more.
+void qtkit_notice_bar::give_focus_back(bool whole)
+{
+	QWidget *has = QApplication::focusWidget();
+	if (!has || !isAncestorOf(has) || !(whole || m_buttons.contains(has)))
+		return;
+	QWidget *back = std::exchange(m_came_from, nullptr);
+	if (!back || !back->isVisible() || !back->isEnabled())
+		return;
+	qCDebug(notice_log, "the focus goes back to %s", back->metaObject()->className());
+	back->setFocus(Qt::OtherFocusReason);
+}
+
 void qtkit_notice_bar::show_text(const QString &text, const QList<qtkit_notice_action> &actions,
                                  bool refresh, bool aloud)
 {
 	m_refresh = refresh && !text.isEmpty();
 	m_actions = actions;
 	m_text->setText(text);
+	give_focus_back(text.isEmpty());
 	// Later: this may be running inside the click of one of them.
 	for (QPushButton *button : std::as_const(m_buttons)) {
 		m_row->removeWidget(button);

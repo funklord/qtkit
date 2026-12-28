@@ -6,6 +6,7 @@
 
 #include <QFrame>
 #include <QList>
+#include <QPointer>
 #include <QString>
 
 #include <functional>
@@ -58,6 +59,7 @@ protected:
 
 private:
 	void settle();
+	void give_focus_back(bool whole);
 	void show_text(const QString &text, const QList<qtkit_notice_action> &actions, bool refresh,
 	               bool aloud = true);
 
@@ -68,6 +70,7 @@ private:
 	QPushButton *m_dismiss;
 	QList<QPushButton *> m_buttons;
 	QList<qtkit_notice_action> m_actions;
+	QPointer<QWidget> m_came_from; // had the focus before a button here
 	bool m_refresh = false;
 	QString m_answer; // what a refresh's words are over
 	QString m_behind; // a refresh's, for when the question is gone
