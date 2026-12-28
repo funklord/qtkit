@@ -47,6 +47,10 @@
 #include <QHBoxLayout>
 #include <QIcon>
 #include <QImage>
+#include <QCheckBox>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
 #include <QStyle>
 #include <QStyleHints>
 #include <QTemporaryDir>
@@ -255,6 +259,29 @@ void test_flow_layout()
 
 	QWidget outer;
 	auto *rows = new qtkit_flow_layout(&outer, 0, 10, 10);
+	{
+		QWidget by_qt, by_us;
+		QHBoxLayout *row = new QHBoxLayout(&by_qt);
+		row->setContentsMargins(0, 0, 0, 0);
+		qtkit_flow_layout *flowing = new qtkit_flow_layout(&by_us, 0, 6, 6);
+		QList<QWidget *> theirs, ours;
+		for (QLayout *layout : { static_cast<QLayout *>(row), static_cast<QLayout *>(flowing) }) {
+			QPushButton *high = new QPushButton(QStringLiteral("high"));
+			high->setFixedHeight(60);
+			for (QWidget *each : QWidgetList{ new QLabel(QStringLiteral("Name")), new QLineEdit, new QCheckBox(QStringLiteral("on")), high }) {
+				layout->addWidget(each);
+				(layout == row ? theirs : ours) << each;
+			}
+		}
+		by_qt.resize(by_qt.sizeHint());
+		by_us.resize(by_us.sizeHint());
+		by_qt.show();
+		by_us.show();
+		bool level = true;
+		for (int at = 0; at < 4; ++at)
+			level = level && theirs.at(at)->y() == ours.at(at)->y() && theirs.at(at)->height() == ours.at(at)->height();
+		check(level && ours.at(1)->y() > 5, "a field, a label and a box stand in a line as a plain row has them");
+	}
 	QWidget *nested = new QWidget;
 	auto *within = new qtkit_flow_layout(nested, 0, 10, 10);
 	for (int i = 0; i < 5; ++i)

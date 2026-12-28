@@ -129,6 +129,17 @@ int qtkit_flow_layout::place(const QRect &rect, bool apply) const
 	int y = area.y();
 	int line_height = 0;
 	bool line_empty = true;
+	// A line is placed once its height is known, and each item is given all of
+	// it, as a QHBoxLayout does: a label is then level with the field beside it.
+	QList<std::pair<QLayoutItem *, QRect>> line;
+	const auto place_line = [&] {
+		for (auto &[item, where] : line) {
+			where.setHeight(line_height);
+			item->setGeometry(QStyle::visualRect(
+			    parentWidget() ? parentWidget()->layoutDirection() : Qt::LeftToRight, area, where));
+		}
+		line.clear();
+	};
 
 	for (QLayoutItem *item : m_items) {
 		if (item->isEmpty())
@@ -137,6 +148,7 @@ int qtkit_flow_layout::place(const QRect &rect, bool apply) const
 		// Wrap when the item would cross the right edge -- unless it is the
 		// first on its line, where wrapping would only find the same edge.
 		if (!line_empty && x + size.width() > area.x() + area.width()) {
+			place_line();
 			x = area.x();
 			y += line_height + down;
 			line_height = 0;
@@ -151,12 +163,11 @@ int qtkit_flow_layout::place(const QRect &rect, bool apply) const
 		if (item->hasHeightForWidth())
 			size.setHeight(qMax(item->heightForWidth(size.width()), item->minimumSize().height()));
 		if (apply)
-			item->setGeometry(QStyle::visualRect(
-			    parentWidget() ? parentWidget()->layoutDirection() : Qt::LeftToRight,
-			    area, QRect(QPoint(x, y), size)));
+			line.append({ item, QRect(QPoint(x, y), size) });
 		x += size.width() + across;
 		line_height = qMax(line_height, size.height());
 		line_empty = false;
 	}
+	place_line();
 	return y + line_height - rect.y() + margins.bottom();
 }
