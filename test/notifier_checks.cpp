@@ -133,6 +133,15 @@ void test_android_notifier()
 		check(android.posted.size() == 1, "allowed in the settings meanwhile, it is shown as the program comes forward");
 
 		android.now = qtkit_notifier::permission::askable;
+		show(android, "n", "older");
+		android.now = qtkit_notifier::permission::allowed;
+		show(android, "n", "newer");
+		android.look_again();
+		check(android.posted.filter(QStringLiteral("n=")).size() == 1 && android.posted.constLast().startsWith(QLatin1String("n=newer")),
+		      "one that waited does not come after a newer one, in its place");
+		android.withdraw(QStringLiteral("n"));
+
+		android.now = qtkit_notifier::permission::askable;
 		show(android, "b", "two");
 		android.ask_permission();
 		android.ask_permission();
@@ -140,7 +149,7 @@ void test_android_notifier()
 		android.person_says(false);
 		check(heard == QStringList({ QStringLiteral("no"), QStringLiteral("b refused") }), "refused, what waited is told so");
 		show(android, "c", "three");
-		check(android.questions == 1 && wanted == 2 && heard.last() == QStringLiteral("c refused"),
+		check(android.questions == 1 && wanted == 3 && heard.last() == QStringLiteral("c refused"),
 		      "and nobody is asked again by itself");
 	}
 	{

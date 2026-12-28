@@ -1610,6 +1610,9 @@ and Android's have in common, `of_platform()` makes the one that fits, and
 | A group of its own for each | hydra | Android puts two together by itself, and a tap on them took both away unopened |
 | Those gone with nothing said looked for as the program comes forward | beerssh | the same, on an Android that groups them all the same |
 | A tap read from the intent, and taken off it | fuzzypickles | else told again as the phone is turned |
+| Heard once, also by a program that Android had ended | new, 2026-12-28 | Android gives a program it starts anew the intent it was first started by, extras and all, so each tap has a number and the last one heard is kept |
+| Clear of what is over the program | new, 2026-12-28 | with Android's settings or a chooser on top a tap made a second activity, which Qt answers by ending the program and starting it, the tap lost |
+| A question that Android takes away is no answer | new, 2026-12-28 | the program ended as it asked for the result, and was not to ask again |
 | Buttons by a broadcast, taking the notification down | beerssh | |
 | A kind the person has turned off is refused, and a manifest without the permission is said in the log | new | both looked like success |
 

@@ -16,8 +16,12 @@ import android.util.Log;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
 
 /*
  * Android's calls for the program's own notifications (project.md, *The Android
@@ -31,9 +35,11 @@ public final class qtkit_notifier {
 	private static final String TAG = "qtkit.notifier";
 	private static final String PERMISSION = "android.permission.POST_NOTIFICATIONS";
 	private static final String ACTION = "se.vibes.qtkit.NOTIFICATION";
-	/* On the intent a tap brings; the C++ half reads it by the same name. */
+	/* On the intent a tap brings. */
 	private static final String KEY = "se.vibes.qtkit.notification";
 	private static final String ACT = "se.vibes.qtkit.act";
+	private static final String TAP = "se.vibes.qtkit.tap";
+	private static final int HEARD = 50;
 	/* Every one is known by its tag, the key, and all have this number, by
 	 * which they are told from the program's other ones. */
 	private static final int ID = 0x71746b;
@@ -85,12 +91,44 @@ public final class qtkit_notifier {
 		}
 	}
 
-	public static void asking(Context context) {
+	public static void was_asked(Context context) {
 		try {
 			asked(context).createNewFile();
 		} catch (IOException e) {
 			Log.w(TAG, "that the person was asked cannot be kept: " + e);
 		}
+	}
+
+	/* The key of the one whose tap this intent is, or null, and each tap is
+	 * heard once. The mark is taken off the intent, for the program turned on its
+	 * side; Android keeps the intent as it was sent, and gives it again to a
+	 * program that it had ended and starts anew: the one it was first started
+	 * by, so the last ones heard are kept in a file, and not only the last. */
+	public static String tapped(Context context, Intent intent) {
+		final String key = intent.getStringExtra(KEY);
+		if (key == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) {
+			return null;
+		}
+		intent.removeExtra(KEY);
+		final String tap = intent.getStringExtra(TAP);
+		if (tap == null) {
+			return key;
+		}
+		final File kept = new File(context.getNoBackupFilesDir(), "qtkit_tap_heard");
+		try {
+			final List<String> heard = new ArrayList<>();
+			if (kept.exists()) {
+				heard.addAll(Files.readAllLines(kept.toPath(), StandardCharsets.UTF_8));
+			}
+			if (heard.contains(tap)) {
+				return null;
+			}
+			heard.add(tap);
+			Files.write(kept.toPath(), heard.subList(Math.max(0, heard.size() - HEARD), heard.size()), StandardCharsets.UTF_8);
+		} catch (IOException e) {
+			Log.w(TAG, "which tap was heard cannot be kept: " + e);
+		}
+		return key;
 	}
 
 	/* Buttons and dismissals, of those a run before this one left up too. */
@@ -142,14 +180,18 @@ public final class qtkit_notifier {
 	}
 
 	/* The program's own first activity by its name. As the launcher starts it,
-	 * a running one may only be brought forward and hear nothing (fuzzypickles). */
+	 * a running one may only be brought forward and hear nothing (fuzzypickles).
+	 * CLEAR_TOP, or with Android's own settings, a file chooser or a question
+	 * over it Android makes a second, which Qt answers by ending the program and
+	 * starting anew, with the tap lost. */
 	private static PendingIntent tap(Context context, String key) {
 		final Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
 		if (launch == null) {
 			return null;
 		}
 		final Intent open = new Intent().setComponent(launch.getComponent()).putExtra(KEY, key)
-		        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+		        .putExtra(TAP, UUID.randomUUID().toString())
+		        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
 		return PendingIntent.getActivity(context, apart(open, key, null), open,
 		                                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 	}

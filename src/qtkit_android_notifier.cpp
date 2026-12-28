@@ -11,6 +11,7 @@
 #include <utility>
 
 #ifdef Q_OS_ANDROID
+#include <QFuture>
 #include <QJniEnvironment>
 #include <QJniObject>
 #include <QMutex>
@@ -46,7 +47,6 @@ QList<qtkit_android_notifier *> &notifiers()
 
 // android/qtkit_notifier.java, in the package by qtkit.pri.
 constexpr char java_class[] = "se/vibes/qtkit/qtkit_notifier";
-constexpr char key_extra[] = "se.vibes.qtkit.notification";
 
 struct word {
 	QString key;
@@ -94,22 +94,18 @@ void told_by_java(JNIEnv *, jclass, jstring key, jstring action)
 	heard(QJniObject(key).toString(), action ? QJniObject(action).toString() : QString());
 }
 
-// The key on the intent a tap brings, taken off it: the program turned on its
-// side, or come back to, would else hear of the tap again.
+// The tap that an intent brings, once.
 void hear_tap(const QJniObject &intent)
 {
-	if (!intent.isValid())
+	const QJniObject here(QNativeInterface::QAndroidApplication::context());
+	if (!intent.isValid() || !here.isValid())
 		return;
-	constexpr jint launched_from_history = 0x00100000; // the recent programs' list, with an old intent
-	const QJniObject name = QJniObject::fromString(QString::fromLatin1(key_extra));
-	const QJniObject key = intent.callObjectMethod("getStringExtra", "(Ljava/lang/String;)Ljava/lang/String;",
-	                                               name.object<jstring>());
+	const QJniObject key = QJniObject::callStaticObjectMethod(
+	    java_class, "tapped", "(Landroid/content/Context;Landroid/content/Intent;)Ljava/lang/String;", here.object(),
+	    intent.object());
 	QJniEnvironment env;
-	if (env.checkAndClearExceptions() || !key.isValid() ||
-	    (intent.callMethod<jint>("getFlags", "()I") & launched_from_history))
-		return;
-	intent.callMethod<void>("removeExtra", "(Ljava/lang/String;)V", name.object<jstring>());
-	heard(key.toString(), QStringLiteral("default"));
+	if (!env.checkAndClearExceptions() && key.isValid())
+		heard(key.toString(), QStringLiteral("default"));
 }
 
 // From the moment the program's library is loaded, which is while its activity
@@ -205,6 +201,8 @@ void qtkit_android_notifier::show(const QString &key, const qtkit_notification &
 	Q_EMIT asked(key, notification.summary, notification.actions);
 	const permission now = may();
 	if (now == permission::allowed) {
+		// Or an older one that waited comes after it, in its place.
+		m_waiting.removeIf([&](const auto &one) { return one.first == key; });
 		put(key, notification);
 		return;
 	}
@@ -347,10 +345,18 @@ void qtkit_android_notifier::request()
 		QMetaObject::invokeMethod(this, [this] { answer(false); }, Qt::QueuedConnection);
 		return;
 	}
-	QJniObject::callStaticMethod<void>(java_class, "asking", "(Landroid/content/Context;)V", context().object());
 	qCInfo(notifier_log, "Android asks whether notifications may be shown");
 	QtAndroidPrivate::requestPermission(QStringLiteral("android.permission.POST_NOTIFICATIONS"))
-	    .then(this, [this](QtAndroidPrivate::PermissionResult) { answer(may() == permission::allowed); });
+	    .then(this, [this](const QFuture<QtAndroidPrivate::PermissionResult> &answered) {
+		    // By the future: a question Android took away, for one of another's or
+		    // as the program was started again, has no result, and asking for it
+		    // ended the program. Nor has the person been asked by then.
+		    if (answered.resultCount() > 0)
+			    QJniObject::callStaticMethod<void>(java_class, "was_asked", "(Landroid/content/Context;)V", context().object());
+		    else
+			    qCInfo(notifier_log, "Android took its question away unanswered; it may be asked again");
+		    answer(may() == permission::allowed);
+	    });
 }
 
 QString qtkit_android_notifier::post(const QString &key, const qtkit_notification &notification,
