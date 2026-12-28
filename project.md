@@ -815,6 +815,13 @@ round, what a program or the piece itself put back undid what the action did, an
 a row renamed by its menu closed at once. Tab stays in the sheet and the window's
 shortcuts wait, as under a menu of Qt's.
 
+**A menu or a list closes with what it was opened on** (fuzznet, 2026-12-28): a
+view made anew while its menu was up left the menu standing, and a row pressed
+then ran for the view that was gone. On a desktop too. And a menu on the caller's
+stack whose parent goes meanwhile was freed twice, which ended the program:
+`qtkit_exec_menu()` takes it from its parent as that says it is going, before it
+frees what is in it. A menu made by `new` is then the caller's to delete.
+
 **A message is as high as its words** (fuzzypickles' About, 2026-12-28). It scrolls
 since the same day where the sheet has no room, and of three lines showed one
 and a half with the screen empty over it: `QScrollArea` makes what is in it as

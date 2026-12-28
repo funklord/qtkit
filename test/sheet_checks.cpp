@@ -291,6 +291,62 @@ void test_gone_under()
 			delete dialog;
 	}
 
+	// What it was opened on goes and the window stays, as a view that is made
+	// anew does; the menu a child of it, on the stack as the caller had it.
+	for (const bool sheets : { true, false }) {
+		qtkit_set_in_window(sheets);
+		QWidget over;
+		QWidget *view = new QWidget(&over);
+		over.show();
+		int acted = 0;
+		QMenu menu(view);
+		menu.addAction(QStringLiteral("one"), [&] { ++acted; });
+		QTimer::singleShot(20, &over, [&] { delete view; });
+		QTimer late;
+		late.setSingleShot(true);
+		QObject::connect(&late, &QTimer::timeout, [] { qFatal("a menu outlived what it was opened on"); });
+		late.start(10000);
+		check(!qtkit_exec_menu(&menu, view, QPoint()) && acted == 0 && !menu.parent() && !qtkit_open_sheet() &&
+		          !menu.isVisible(),
+		      sheets ? "a menu in the window closes with what it was opened on, and is its caller's"
+		             : "and so does one of Qt's");
+
+		QWidget *second = new QWidget(&over);
+		QMenu shown;
+		shown.addAction(QStringLiteral("one"));
+		qtkit_popup_menu(&shown, second, QPoint());
+		QApplication::processEvents();
+		const bool was = sheets ? qtkit_open_sheet() != nullptr : shown.isVisible();
+		delete second;
+		QApplication::processEvents();
+		check(was && !shown.isVisible() && !qtkit_open_sheet(),
+		      sheets ? "one not waited for does too" : "and one of Qt's not waited for");
+		if (!sheets) {
+			// And no other time for that.
+			QWidget *third = new QWidget(&over);
+			qtkit_popup_menu(&shown, third, QPoint());
+			shown.close();
+			qtkit_popup_menu(&shown, &over, QPoint());
+			delete third;
+			QApplication::processEvents();
+			check(shown.isVisible(), "but not with what it was opened on before");
+			shown.close();
+		}
+	}
+	qtkit_set_in_window(true);
+	{
+		QWidget over;
+		qtkit_combo_box *choice = new qtkit_combo_box(&over);
+		choice->addItems({ QStringLiteral("a"), QStringLiteral("b") });
+		over.show();
+		choice->showPopup();
+		QApplication::processEvents();
+		const bool was = qtkit_open_sheet() != nullptr;
+		delete choice;
+		QApplication::processEvents();
+		check(was && !qtkit_open_sheet(), "a combo box's list closes with it");
+	}
+
 	QTextBrowser text;
 	qtkit_menus_in_window(*qApp);
 	QString links;

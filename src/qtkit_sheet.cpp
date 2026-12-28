@@ -35,6 +35,7 @@
 #include <QPointer>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QScopeGuard>
 #include <QScrollBar>
 #include <QTextDocument>
 #include <QTextEdit>
@@ -465,6 +466,20 @@ void fill(row_list *list, QMenu *menu, const QMenu *from)
 	}
 }
 
+// Closes `open`, what lists something of `of`, once `of` is gone: a row chosen
+// then ran for a view that was no more (fuzznet, 2026-12-28). Later, as what is
+// being taken down is half gone when it says so.
+QMetaObject::Connection close_with(QObject *of, QWidget *open)
+{
+	return QObject::connect(of, &QObject::destroyed, open, [open] {
+		// A menu made for one use goes after its sheet has closed.
+		if (!open->isVisible())
+			return;
+		qCInfo(sheet_log, "what a menu or a list was opened for is gone; it is closed, and nothing chosen");
+		QMetaObject::invokeMethod(open, &QWidget::close, Qt::QueuedConnection);
+	});
+}
+
 // `chosen` is told the action, or null, as the sheet closes and before the
 // action runs.
 void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> chosen)
@@ -530,6 +545,8 @@ void menu_sheet(QMenu *menu, QWidget *context, std::function<void(QAction *)> ch
 		if (owner && owner->testAttribute(Qt::WA_DeleteOnClose))
 			owner->deleteLater();
 	});
+	close_with(menu, made);
+	close_with(context, made);
 	show();
 	made->open();
 	// As a menu takes it: for any other reason a field lets go of what is
@@ -825,16 +842,35 @@ void qtkit_set_in_window(bool on)
 
 void qtkit_popup_menu(QMenu *menu, QWidget *context, const QPoint &global)
 {
-	if (in_window)
+	if (in_window) {
 		menu_sheet(menu, context, [](QAction *) {});
-	else
-		menu->popup(global);
+		return;
+	}
+	if (context) {
+		const QMetaObject::Connection until = close_with(context, menu);
+		QObject::connect(menu, &QMenu::aboutToHide, menu, [until] { QObject::disconnect(until); },
+		                 Qt::SingleShotConnection);
+	}
+	menu->popup(global);
 }
 
 QAction *qtkit_exec_menu(QMenu *menu, QWidget *context, const QPoint &global)
 {
-	if (!in_window)
-		return menu->exec(global);
+	// One on the caller's stack was freed by its parent, and again as the caller
+	// left. It is said before a widget frees what is in it, so there is time to
+	// be none of that.
+	const QMetaObject::Connection apart =
+	    menu->parentWidget() ? QObject::connect(menu->parentWidget(), &QObject::destroyed, menu, [menu] {
+		    qCInfo(sheet_log, "a menu's parent is gone while it is open; the menu is its caller's now");
+		    menu->setParent(nullptr, menu->windowFlags());
+	    }) : QMetaObject::Connection();
+	const auto let_go = qScopeGuard([apart] { QObject::disconnect(apart); });
+	if (!in_window) {
+		const QMetaObject::Connection until = context ? close_with(context, menu) : QMetaObject::Connection();
+		QAction *chosen = menu->exec(global);
+		QObject::disconnect(until);
+		return chosen;
+	}
 	// Held by both: a program told to end leaves the loop with the sheet up.
 	struct answer {
 		QEventLoop loop;
@@ -1017,6 +1053,7 @@ bool qtkit_combo_sheet(QComboBox *combo)
 	// Current and not selected: the one selected row of a list cannot be
 	// selected again, which is how a screen reader would choose it.
 	(*list)->setCurrentRow(current, QItemSelectionModel::NoUpdate);
+	close_with(combo, made);
 	made->open();
 	(*list)->setFocus();
 	if (QListWidgetItem *row = (*list)->currentItem())

@@ -33,9 +33,12 @@ class QToolButton;
 bool qtkit_in_window();
 void qtkit_set_in_window(bool on);
 
-// `menu` shown at `global`, or in `context`'s window.
+// `menu` shown at `global`, or in `context`'s window. It closes, with nothing
+// chosen, if `context` goes while it is open.
 void qtkit_popup_menu(QMenu *menu, QWidget *context, const QPoint &global);
-// As QMenu::exec(): the action chosen, which has been triggered, or null.
+// As QMenu::exec(): the action chosen, which has been triggered, or null. A menu
+// may be on the caller's stack and have a parent: if that goes meanwhile, the
+// menu is left to the caller, as one made by new then is too.
 QAction *qtkit_exec_menu(QMenu *menu, QWidget *context, const QPoint &global);
 // A tap or a click that comes while one of Qt's menus is being shown is given
 // to it once it is. On Android showing a window has what is queued handled
