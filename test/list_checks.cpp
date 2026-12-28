@@ -128,6 +128,43 @@ void test_narrowing()
 	QApplication::processEvents();
 	check(!tree.isColumnHidden(1) && tree.isColumnHidden(3),
 	      "a wide one has them back, and not the one the program hid");
+
+	QTreeWidget filled;
+	filled.setHeaderLabels({ QStringLiteral("name"), QStringLiteral("key"), QStringLiteral("notes") });
+	qtkit_fill_column(&filled, 2);
+	qtkit_narrow_columns(&filled, { 1 }, 400);
+	filled.resize(500, 200);
+	filled.show();
+	QTest::qWait(50);
+	const int first = filled.columnWidth(0);
+	filled.resize(300, 200);
+	QTest::qWait(50);
+	check(filled.columnWidth(0) + filled.columnWidth(1) == filled.viewport()->width() &&
+	          filled.horizontalScrollBar()->maximum() == 0,
+	      "with the column that fills hidden the first has its room, and there is nowhere to scroll to");
+	filled.resize(500, 200);
+	QTest::qWait(50);
+	check(filled.columnWidth(0) == first && filled.header()->length() == filled.viewport()->width(),
+	      "and gives it back");
+	filled.resize(300, 200);
+	QTest::qWait(50);
+	filled.setColumnWidth(0, 170);
+	filled.resize(500, 200);
+	QTest::qWait(50);
+	check(filled.columnWidth(0) == 170, "but for a width that the program gave it meanwhile");
+	filled.header()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
+	filled.resize(300, 200);
+	QTest::qWait(50);
+	filled.resize(500, 200);
+	QTest::qWait(50);
+	check(filled.columnWidth(0) == 170, "also beside a column that Qt fits to its words");
+	qtkit_fill_column(&filled, 2);
+	filled.resize(300, 200);
+	QTest::qWait(50);
+	filled.resize(500, 200);
+	QTest::qWait(50);
+	check(filled.columnWidth(0) == 170 && filled.header()->length() == filled.viewport()->width(),
+	      "and where the program asked for it twice");
 }
 
 void test_wrapping()

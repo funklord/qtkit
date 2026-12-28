@@ -31,6 +31,8 @@
 #include <QTimer>
 #include <QTreeView>
 
+#include <utility>
+
 namespace {
 
 Q_LOGGING_CATEGORY(list_log, "qtkit.list", QtInfoMsg)
@@ -52,22 +54,36 @@ public:
 	column_filler(QAbstractItemView *view, QHeaderView *header, int column)
 	    : QObject(view), m_view(view), m_header(header), m_column(column)
 	{
+		setObjectName(name());
 		header->setStretchLastSection(false);
 		header->setSectionResizeMode(QHeaderView::Interactive);
 		view->viewport()->installEventFilter(this);
 		header->viewport()->installEventFilter(this);
-		connect(header, &QHeaderView::sectionResized, this, [this](int section, int, int) {
+		connect(header, &QHeaderView::sectionResized, this, [this](int section, int, int size) {
 			if (m_fitting)
 				return;
+			// About to be hidden, and not yet said to be: given a width again
+			// it was counted for good, as somewhere to scroll to.
+			if (section == m_column && size == 0) {
+				QTimer::singleShot(0, this, [this] { fit(); });
+				return;
+			}
 			// By hand, and not by a program putting back saved widths:
 			// those were last time's fill, not a choice.
 			if (section == m_column && m_held)
 				m_chosen = true;
+			else if (section == 0 && m_lent >= 0) {
+				// Its own from now on, by hand or by the program.
+				m_first_chosen = m_first_chosen || m_held;
+				m_lent = size;
+			}
 			fit();
 		});
 		connect(header, &QHeaderView::sectionCountChanged, this, [this] { fit(); });
 		fit();
 	}
+
+	static QString name() { return QStringLiteral("qtkit_column_filler"); }
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
@@ -96,24 +112,42 @@ protected:
 private:
 	void fit()
 	{
-		if (m_chosen || m_column >= m_header->count() || m_header->isSectionHidden(m_column))
+		if (m_column >= m_header->count())
 			return;
+		// Hidden, as where the view is narrow, the first has the room meanwhile:
+		// the rest was an empty band beside them.
+		const bool away = m_header->isSectionHidden(m_column);
+		if (!away && m_lent >= 0) {
+			m_fitting = true;
+			m_header->resizeSection(0, std::exchange(m_lent, -1));
+			m_fitting = false;
+		}
+		const int column = away ? 0 : m_column;
+		if ((!away && m_chosen) || m_header->isSectionHidden(column) || (away && m_first_chosen))
+			return;
+		// Asked for first: Qt does its own waiting resizes then, and we are in
+		// here again by them.
+		const int own = m_header->sectionSize(0);
+		if (away && m_lent < 0)
+			m_lent = own;
 		int others = 0;
 		for (int at = 0; at < m_header->count(); ++at)
-			if (at != m_column)
+			if (at != column)
 				others += m_header->sectionSize(at);
 		m_fitting = true;
 		// Never nothing: where the others take it all the view scrolls.
-		m_header->resizeSection(m_column, qMax(m_header->minimumSectionSize() * 3,
-		                                       m_view->viewport()->width() - others));
+		m_header->resizeSection(column, qMax(m_header->minimumSectionSize() * 3,
+		                                     m_view->viewport()->width() - others));
 		m_fitting = false;
 	}
 
 	QAbstractItemView *m_view;
 	QHeaderView *m_header;
 	int m_column;
+	int m_lent = -1; // the first's own width, while it has this one's room
 	bool m_held = false;
 	bool m_chosen = false;
+	bool m_first_chosen = false;
 	bool m_fitting = false;
 };
 
@@ -399,8 +433,16 @@ void qtkit_click_by_name(QAbstractItemView *view, std::function<QString(const QM
 
 void qtkit_fill_column(QAbstractItemView *view, int column)
 {
-	if (QHeaderView *header = header_of(view))
-		new column_filler(view, header, column);
+	QHeaderView *header = header_of(view);
+	if (!header)
+		return;
+	// Two would each take the other's filling for a width of its own.
+	if (QObject *before = view->findChild<QObject *>(column_filler::name(), Qt::FindDirectChildrenOnly)) {
+		qCDebug(list_log, "%s %s fills column %d from now on, and no more the one before", view->metaObject()->className(),
+		        qPrintable(view->objectName()), column);
+		delete before;
+	}
+	new column_filler(view, header, column);
 }
 
 void qtkit_narrow_columns(QAbstractItemView *view, const QList<int> &keep, int below)

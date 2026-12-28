@@ -27,7 +27,8 @@ class QTreeView;
 
 // Every column of a tree or a table can be dragged, and `column` has what
 // the others leave -- until it is dragged itself, when that width stays. Qt
-// has one or the other: a Stretch section fills and cannot be dragged.
+// has one or the other: a Stretch section fills and cannot be dragged. One
+// column of a view: called again, the last is it.
 void qtkit_fill_column(QAbstractItemView *view, int column);
 
 // The columns outside `keep` hidden while the view is narrower than `below`
