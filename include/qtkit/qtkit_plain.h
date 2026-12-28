@@ -23,8 +23,9 @@ class QWidget;
 //   unless it was given with qtkit_set_rich_tip(). One that has been through
 //   qtkit_plain_tip() already is not escaped twice.
 //
-// A QMessageBox's text goes on as before, since its about() is rich without
-// saying so: set its textFormat, or use qtkit_show_message().
+// - a QMessageBox with one of Qt's icons, a question or a warning, is plain
+//   unless its textFormat was set. One without goes on as before, since
+//   about() is rich and cannot say so.
 void qtkit_show_words_as_written(QApplication &application);
 
 // `html` as the tooltip of `widget`, styled, with the call above.

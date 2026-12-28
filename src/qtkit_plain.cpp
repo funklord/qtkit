@@ -61,6 +61,8 @@ protected:
 		if (event->type() == QEvent::Polish) {
 			if (QLabel *label = qobject_cast<QLabel *>(watched))
 				make_plain(label);
+			else if (QMessageBox *box = qobject_cast<QMessageBox *>(watched))
+				make_plain(box);
 			return false;
 		}
 		if (event->type() != QEvent::ToolTip)
@@ -80,6 +82,18 @@ private:
 			qCDebug(plain_log, "a label \"%s\" looks like rich text and did not ask for it; shown as written",
 			        qPrintable(label->objectName()));
 		label->setTextFormat(Qt::PlainText);
+	}
+
+	// about() is rich and cannot say so; by its picture, which is the
+	// program's own, it counts as a box with no icon.
+	static void make_plain(QMessageBox *box)
+	{
+		if (box->textFormat() != Qt::AutoText || box->icon() == QMessageBox::NoIcon)
+			return;
+		if (Qt::mightBeRichText(box->text()) || Qt::mightBeRichText(box->informativeText()))
+			qCDebug(plain_log, "a message box \"%s\" looks like rich text and did not ask for it; shown as written",
+			        qPrintable(box->objectName()));
+		box->setTextFormat(Qt::PlainText);
 	}
 
 	// True where it was shown here. A tip that Qt takes for what it is, is

@@ -68,6 +68,16 @@ void test_plain(QApplication &application)
 	check(tips_of_a_menu().at(1).contains(written) && tips_of_a_menu().constFirst() == QLatin1String("/home/reports") &&
 	          tips_of_a_menu().constLast().isEmpty(),
 	      "and as written, one that looks like markup");
+	const auto asks = [](QMessageBox::Icon icon, Qt::TextFormat format = Qt::AutoText) {
+		QMessageBox box(icon, QString(), QStringLiteral("Delete \"<i>junk\"?"), QMessageBox::Yes);
+		box.setTextFormat(format);
+		box.show();
+		return box.textFormat();
+	};
+	check(asks(QMessageBox::Question) == Qt::PlainText && asks(QMessageBox::Warning) == Qt::PlainText,
+	      "a question about a file names the file");
+	check(asks(QMessageBox::NoIcon) == Qt::AutoText && asks(QMessageBox::Question, Qt::RichText) == Qt::RichText,
+	      "about() has no icon and stays rich, and so does one that asked for it");
 	QCalendarWidget calendar;
 	calendar.show();
 	calendar.setFocus();
