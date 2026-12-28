@@ -10,6 +10,7 @@
 #include <QBoxLayout>
 #include <QCalendarWidget>
 #include <QCoreApplication>
+#include <QDataStream>
 #include <QDialog>
 #include <QFormLayout>
 #include <QGuiApplication>
@@ -24,12 +25,17 @@
 #include <QScopedValueRollback>
 #include <QScreen>
 #include <QScrollBar>
+#include <QSet>
+#include <QSplitter>
 #include <QStyle>
 #include <QTableView>
+#include <QTimer>
 #include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
 #include <QWizard>
+
+#include <utility>
 
 Q_LOGGING_CATEGORY(fit_log, "qtkit.fit", QtWarningMsg)
 
@@ -484,6 +490,134 @@ void qtkit_fit_windows_to_screen(QApplication &application)
 {
 	if (qtkit_once(application, "qtkit_fit_windows_to_screen"))
 		application.installEventFilter(new window_fitter(&application));
+}
+
+namespace {
+
+class window_keeper : public QObject {
+public:
+	window_keeper(QWidget *window, std::function<QByteArray(const QString &)> load,
+	              std::function<void(const QString &, const QByteArray &)> save)
+	    : QObject(window), m_window(window), m_save(std::move(save))
+	{
+		setObjectName(QStringLiteral("qtkit_window_keeper"));
+		if (!qtkit_in_window()) {
+			const QByteArray was = load(window_name());
+			if (!was.isEmpty() && !window->restoreGeometry(was))
+				qCInfo(fit_log, "where the window was, %d bytes, cannot be read: it opens as it is made", int(was.size()));
+		}
+		for (QSplitter *splitter : window->findChildren<QSplitter *>()) {
+			if (splitter->objectName().isEmpty())
+				continue;
+			const QByteArray was = load(splitter->objectName());
+			if (!was.isEmpty() && !put_back(splitter, was))
+				qCInfo(fit_log, "how the splitter %s was, %d bytes, is of other panes or cannot be read: it is left as it is made",
+				       qPrintable(splitter->objectName()), int(was.size()));
+			m_splitters << splitter;
+			connect(splitter, &QSplitter::splitterMoved, this, [this, splitter] {
+				m_moved.insert(splitter->objectName());
+				m_wait.start();
+			});
+		}
+		m_wait.setSingleShot(true);
+		m_wait.setInterval(500);
+		connect(&m_wait, &QTimer::timeout, this, &window_keeper::keep);
+		connect(qApp, &QCoreApplication::aboutToQuit, this, &window_keeper::keep_now);
+		window->installEventFilter(this);
+	}
+
+protected:
+	bool eventFilter(QObject *, QEvent *event) override
+	{
+		switch (event->type()) {
+		case QEvent::Move:
+		case QEvent::Resize:
+		case QEvent::WindowStateChange:
+			if (m_window->isVisible())
+				m_wait.start();
+			break;
+		case QEvent::Show:
+			if (m_known.isEmpty())
+				m_opened_large = large();
+			m_wait.start();
+			break;
+		case QEvent::Close:
+			keep_now();
+			break;
+		default:
+			break;
+		}
+		return false;
+	}
+
+private:
+	static QString window_name() { return QStringLiteral("window"); }
+
+	bool large() const { return m_window->isMaximized() || m_window->isFullScreen(); }
+
+	// The sizes alone. Qt's state has what the program set beside them, as it
+	// was when the state was kept, and a pane that has been added since is
+	// nothing wide.
+	static bool put_back(QSplitter *splitter, const QByteArray &was)
+	{
+		QDataStream stream(was);
+		qint32 marker = 0, version = 0;
+		QList<int> sizes;
+		stream >> marker >> version >> sizes;
+		if (stream.status() != QDataStream::Ok || sizes.size() != splitter->count())
+			return false;
+		const Qt::Orientation way = splitter->orientation();
+		const int handle = splitter->handleWidth();
+		const bool collapsible = splitter->childrenCollapsible(), opaque = splitter->opaqueResize();
+		const bool done = splitter->restoreState(was);
+		splitter->setOrientation(way);
+		splitter->setHandleWidth(handle);
+		splitter->setChildrenCollapsible(collapsible);
+		splitter->setOpaqueResize(opaque);
+		return done;
+	}
+
+	void keep_now()
+	{
+		if (!m_wait.isActive())
+			return;
+		m_wait.stop();
+		keep();
+	}
+
+	void keep()
+	{
+		if (!qtkit_in_window()) {
+			const QByteArray now = m_window->saveGeometry();
+			// What it opened as, once a window manager has had its say, is
+			// nobody's choice. But made as large as the screen, it is one.
+			const bool first = m_known.isEmpty();
+			if (first ? large() != m_opened_large : now != m_known)
+				m_save(window_name(), now);
+			m_known = now;
+		}
+		for (const QPointer<QSplitter> &splitter : std::as_const(m_splitters))
+			if (splitter && m_moved.remove(splitter->objectName()))
+				m_save(splitter->objectName(), splitter->saveState());
+	}
+
+	QWidget *m_window;
+	std::function<void(const QString &, const QByteArray &)> m_save;
+	QList<QPointer<QSplitter>> m_splitters;
+	QSet<QString> m_moved;
+	QByteArray m_known;
+	bool m_opened_large = false;
+	QTimer m_wait;
+};
+
+}
+
+void qtkit_keep_window(QWidget *window, std::function<QByteArray(const QString &name)> load,
+                       std::function<void(const QString &name, const QByteArray &bytes)> save)
+{
+	if (window && load && save &&
+	    !window->findChild<QObject *>(QStringLiteral("qtkit_window_keeper"), Qt::FindDirectChildrenOnly))
+		new window_keeper(window, std::move(load), std::move(save));
 }
 
 // Where a layout keeps its menu bar, which is over all of it in every kind.

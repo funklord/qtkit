@@ -486,7 +486,13 @@ Decides: fit-the-room
   dirigent `phone_dialogs`, snurra's cover): Android draws neither over a window.
   dirigent put them in as the first row, which wants a form or a column; here
   they are where a layout keeps its menu bar, which every kind has. Not in a
-  wizard, which has a title and a Back of its own.
+  wizard, which has a title and a Back of its own. `qtkit_give_heading()` for a
+  dialog that is a page of its window (netcfgd, all 26 of its).
+- **A window opens as it was left** (`qtkit_keep_window`, 2026-12-28), and its
+  splitters: hydra, diskcfgd, qtview and dirigent each. Saved soon after a
+  change is hydra's, since the others lost it where the program was killed;
+  before it is shown is diskcfgd's. New: nothing is kept of a window that was only
+  looked at. Where to keep it is the program's, as each has a store of its own.
 - **A window opens within its screen** on a desktop (2026-12-25): hydra
   (`open_at_size`), netcfgd (`ncfg_resize_to_screen`), diskcfgd, beerssh,
   bbq-predictor and snurra each bound some of theirs, with a margin of 40 by 60, a
@@ -1701,6 +1707,14 @@ Reported by the trees since 2026-12-11. What holds each back:
 
 - **The flow layout's third copy** is fuzznet's `flow_row`. fuzznet vendors
   qtkit since 2026-12, so it can go when its session next touches it.
+- **Asking for a permission** (2026-12-28): ten copies of Qt's own switch over its
+  three answers. What differs is all there is to them, the words and what goes on
+  after; `qtkit_open_android_page()` is the button beside a no.
+- **How long ago, in words** (2026-12-28): six, each worded for its own place.
+- **Full screen on another monitor** (2026-12-28; snurra, qtview): two copies, and
+  only qtview's comes back from it. The next to take when either changes.
+- **HTTPS by Android's own stack** (2026-12-28; snurra, beerssh, bbq-predictor): no
+  widget, and Qt has its own where OpenSSL is packed.
 - **An act's answer near the act** (fuzznet `gui/answer_near.h`,
   2026-12-17): the line a view answers on moved under the row whose button
   was pressed, so it is in sight on a phone. One copy, and it rearranges a

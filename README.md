@@ -99,6 +99,9 @@ one call in `main()`, `qtkit_guard_surfaces(app)`, for every window there is.
 label or the tooltip that quotes it in Qt; after one call in `main()`,
 `qtkit_show_words_as_written(app)`, rich text is only what asked to be.
 
+**A window opens as it was left**, splitters too, after
+`qtkit_keep_window(window, load, save)`, also where the program was killed.
+
 **A password that is copied** is gone from the clipboard after half a minute, and
 marked as one for whatever keeps a history. And `qtkit_keep_from_pictures(true)`
 keeps what the program shows out of Android's screenshots and recent programs.

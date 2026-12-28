@@ -5,12 +5,15 @@
 #ifndef QTKIT_FIT_H
 #define QTKIT_FIT_H
 
+#include <QByteArray>
 #include <QLabel>
 #include <QScrollArea>
 #include <QStackedWidget>
 #include <QStringList>
 #include <QTabWidget>
 #include <QWidget>
+
+#include <functional>
 
 class QApplication;
 class QDialog;
@@ -74,6 +77,16 @@ void qtkit_fill_screen_by_dialogs(QApplication &application);
 // which the above leaves alone. Null, with nothing done, where there would be
 // none, or there is one.
 QWidget *qtkit_give_heading(QDialog *dialog);
+
+// `window` opens where and as large as it was left, with each QSplitter in it that
+// has an object name; called with all of them there and before it is shown. The
+// program keeps the bytes: `load` gives what `save` was given for a name, which
+// is "window" or a splitter's, and nothing the first time. Saved half a second
+// after a change, so that a program that is killed has it too, and as the
+// window closes or the program ends; and nothing where nothing was changed. On
+// a phone the splitters alone, as Android has the window's place.
+void qtkit_keep_window(QWidget *window, std::function<QByteArray(const QString &name)> load,
+                       std::function<void(const QString &name, const QByteArray &bytes)> save);
 
 // Elsewhere a window opens no larger than its screen leaves, its title bar
 // counted: a fixed 900 by 600, or a dialog as large as all that is in it, had

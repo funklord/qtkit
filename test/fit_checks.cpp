@@ -12,6 +12,7 @@
 #include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QHash>
 #include <QHelpEvent>
 #include <QImage>
 #include <QLabel>
@@ -23,11 +24,14 @@
 #include <QScreen>
 #include <QScrollArea>
 #include <QScrollBar>
+#include <QSplitter>
 #include <QTableWidget>
 #include <QTest>
 #include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
+
+#include <functional>
 
 #include <cstdio>
 
@@ -365,6 +369,61 @@ void test_opening()
 	      "and one that can be no smaller, or says so");
 }
 
+// Closed and opened again, by way of what the program keeps.
+void test_kept_window()
+{
+	QHash<QString, QByteArray> kept;
+	int saves = 0;
+	QSize left;
+	QList<int> split;
+	int panes = 2;
+	bool large = false;
+	const auto open = [&](const std::function<void(QWidget *, QSplitter *)> &change, int wait = 700) {
+		QWidget window;
+		window.resize(400, 300);
+		QVBoxLayout column(&window);
+		QSplitter *splitter = new QSplitter;
+		splitter->setObjectName(QStringLiteral("sides"));
+		splitter->addWidget(new QLabel(QStringLiteral("one")));
+		splitter->addWidget(new QLabel(QStringLiteral("two")));
+		if (panes == 3)
+			splitter->addWidget(new QLabel(QStringLiteral("three")));
+		column.addWidget(splitter);
+		qtkit_keep_window(&window, [&](const QString &name) { return kept.value(name); },
+		                  [&](const QString &name, const QByteArray &bytes) {
+			++saves;
+			kept.insert(name, bytes);
+		});
+		window.show();
+		QTest::qWait(wait);
+		large = window.isMaximized();
+		left = window.size();
+		split = splitter->sizes();
+		change(&window, splitter);
+		window.close();
+	};
+	open([](QWidget *, QSplitter *) {});
+	check(saves == 0, "a window that was only looked at keeps nothing");
+	open([&](QWidget *window, QSplitter *splitter) {
+		window->resize(520, 340);
+		QTest::qWait(10);
+		class open_splitter : public QSplitter {
+		public:
+			using QSplitter::moveSplitter;
+		};
+		(splitter->*(&open_splitter::moveSplitter))(100, 1);
+	});
+	check(saves == 2 && kept.size() == 2, "one made larger is kept as it closes, and its splitter");
+	open([](QWidget *, QSplitter *) {});
+	check(left == QSize(520, 340) && qAbs(split.value(0) - 100) < 10 && saves == 2, "and opens as it was left");
+	panes = 3;
+	open([](QWidget *, QSplitter *) {});
+	check(split.size() == 3 && split.at(2) > 20, "a pane that is new since then is there to see");
+	open([](QWidget *window, QSplitter *) { window->showMaximized(); }, 0);
+	open([](QWidget *, QSplitter *) {});
+	check(large, "one maximized as soon as it was there is so the next time");
+}
+
 void test_dialogs()
 {
 	const QSize screen = QGuiApplication::primaryScreen()->availableGeometry().size();
@@ -463,6 +522,7 @@ void test_dialogs()
 void test_fit()
 {
 	test_opening();
+	test_kept_window();
 	test_dialogs();
 	test_fold();
 	test_crowding();
