@@ -758,6 +758,11 @@ hydra for a menu, a popup and a dialog); TalkBack is one. Read in full:
 fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
 `gui/menu_exec.h`, `gui/choose_accessible.h` and `gui/press_again.h`.
 
+**A window's menu bar is Qt's own on Android** (2026-12-28), by the same call:
+Qt hides it there and has Android show the menus, in a bar of its own or not at
+all. Five programs turned that off by hand (`AA_DontUseNativeMenuBar`), each in
+its own `main()`.
+
 | Part | Taken from | Why, and what the others did |
 |---|---|---|
 | A sheet in the window lists the menu, the combo box, the message | fuzzypickles | fuzznet's two are hooks for a host to do that with, and need one to |

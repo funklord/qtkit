@@ -122,12 +122,12 @@ spreadsheet, where Qt copies one cell and offers nothing. **Lists that stay wher
 clicked, where Qt moves them half a second later. **A find bar** for whatever a
 program shows.
 
-**A wait bar** for whatever takes time: counted where something can be
 **An empty list** says why it is, in its middle: `qtkit_say_when_empty(view, words)`.
 
 **Colours that can be read**: `qtkit_readable(ink, ground)` moves one until it can
 be, and `qtkit_dim(palette)` is for words that matter less than the rest.
 
+**A wait bar** for whatever takes time: counted where something can be
 counted, moving where not, filling by an estimate where there is one, and
 gone when nothing is coming.
 

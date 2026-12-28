@@ -772,8 +772,14 @@ void qtkit_hold_taps_for_menus(QApplication &application)
 
 void qtkit_menus_in_window(QApplication &application)
 {
-	if (qtkit_once(application, "qtkit_menus_in_window"))
-		application.installEventFilter(new menu_keeper(&application));
+	if (!qtkit_once(application, "qtkit_menus_in_window"))
+		return;
+#ifdef Q_OS_ANDROID
+	// Android's own bar, which Qt has it show for a window's menus, lies over
+	// the window's top row, or is not to be had at all. Read as a bar is made.
+	QCoreApplication::setAttribute(Qt::AA_DontUseNativeMenuBar);
+#endif
+	application.installEventFilter(new menu_keeper(&application));
 }
 
 void qtkit_attach_menu(QToolButton *button, QMenu *menu)
