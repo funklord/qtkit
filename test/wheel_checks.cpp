@@ -115,6 +115,18 @@ void test_wheel()
 	notch(in_row);
 	check(in_row->currentIndex() == 0 && guarded.at() > 0, "past a list with nowhere to scroll, to the page");
 
+	// And where the list is at its own end.
+	for (int more = 0; more < 60; ++more)
+		guarded.list->addItem(QStringLiteral("row"));
+	guarded.list->setFixedHeight(80);
+	QApplication::processEvents();
+	guarded.area.verticalScrollBar()->setValue(0);
+	notch(in_row);
+	check(guarded.at() == 0 && guarded.list->verticalScrollBar()->value() > 0, "a list with more to show goes first");
+	guarded.list->verticalScrollBar()->setValue(guarded.list->verticalScrollBar()->maximum());
+	notch(in_row);
+	check(guarded.at() > 0 && in_row->currentIndex() == 0, "and at its end the page goes on");
+
 	QDialog over_it(guarded.inside);
 	QVBoxLayout in_dialog(&over_it);
 	QComboBox *apart = a_choice();

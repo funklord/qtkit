@@ -73,8 +73,12 @@ private:
 			// touchpad's small steps as ever. Not sent through the
 			// application: that asks filters and then parents, and beerssh's
 			// first version came round to itself until the stack ended.
+			wheel->ignore();
 			static_cast<QObject *>(bar)->event(wheel);
-			wheel->accept();
+			// At its end already: what is round it goes on, as it does under
+			// a label beside the control.
+			if (!wheel->isAccepted())
+				continue;
 			return true;
 		}
 		// Kept from the control all the same on a page that fits: it would
