@@ -5,6 +5,7 @@
 #include "qtkit/qtkit_activity.h"
 #include "qtkit/qtkit_announce.h"
 #include "qtkit/qtkit_field.h"
+#include "qtkit/qtkit_file_list.h"
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_fit.h"
 #include "qtkit/qtkit_focus.h"
@@ -70,4 +71,6 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		qtkit_show_menu_tips(application);
 	if (!(without & qtkit_mend_name_calendars))
 		qtkit_name_calendars(application);
+	if (!(without & qtkit_mend_list_files_by_name))
+		qtkit_list_files_by_name(application);
 }

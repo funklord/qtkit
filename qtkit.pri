@@ -57,6 +57,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_desktop_notifier.cpp \
 	$$QTKIT_ROOT/src/qtkit_ended.cpp \
 	$$QTKIT_ROOT/src/qtkit_field.cpp \
+	$$QTKIT_ROOT/src/qtkit_file_list.cpp \
 	$$QTKIT_ROOT/src/qtkit_find_bar.cpp \
 	$$QTKIT_ROOT/src/qtkit_finger.cpp \
 	$$QTKIT_ROOT/src/qtkit_fit.cpp \
@@ -100,6 +101,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_desktop_notifier.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_ended.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_field.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_file_list.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_find_bar.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_finger.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_fit.h \

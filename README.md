@@ -134,6 +134,10 @@ gone when nothing is coming.
 **A file picked on Android** opens whatever its name; Qt fails at one with
 brackets, and saved it empty.
 
+**A file dialog that opens no file**: Qt's own reads the start of every file in the
+folder that it cannot tell by its name, which takes minutes far away and costs a
+program the locks on its own database.
+
 **A start at the login**, kept where the desktop keeps it, so that its own dialog
 and the program's tick box never say different things.
 

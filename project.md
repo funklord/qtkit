@@ -1376,6 +1376,29 @@ Decides: fields
 - **A value chosen or typed** (netcfgd `gui/src/choice_edit.h`; the holder,
   2026-12-13: text fields where there should be drop-down lists). New: the
   names can be offered anew with what is typed staying, and completion is a
+## Files listed {#file-list}
+
+Status: settled 2026-12-28
+Decides: file-list
+
+`include/qtkit/qtkit_file_list.h`: Qt's own file dialog, and its file system
+model, open every file they list whose name does not say what it is, and read its
+start for an icon and a type. snurra's folder held its database: closing a file
+drops every POSIX lock the process holds on it, SQLite's too, and a second
+snurra deleted the store's log under the first (2026-12-25). qtview's folder tree
+spent minutes in a folder of photographs over it (2026-12-14). Their two icon
+providers are one here, snurra's, which goes by the name; qtview's calls
+everything a file, to be quicker still, and does not look a type up.
+
+- **Every dialog of Qt's by `qtkit_start()`**, where snurra had functions of its
+  own to call in place of `QFileDialog::getOpenFileName()`. The dialog lists its
+  folder in its constructor, before anything of it is polished or shown; the
+  model is made just before the widgets are, and each of those is told to a
+  filter as a child, so it is caught there, before the folder is set.
+- **A model of the program's own is not touched**: it has no parent to be known
+  by. It takes `qtkit_icons_by_name()`.
+- A dialog of the desktop's is another program's, or another toolkit's.
+
   list rather than in the line, where `eth` typed was read as `eth0`
   (measured: the suite shows Qt's own doing it). That list is a window, so in
   the window there is none as one types (netcfgd, 2026-12-24). On a phone its names are the
@@ -1642,11 +1665,6 @@ Reported by the trees since 2026-12-11. What holds each back:
 - **A QR code is fuzznet's, shown and read** (2026-12-25): `gui/qr_view` and
   `gui/camera_feed` there serve every program that pairs. dirigent's
   `phone/code_reader` is the one copy beside them.
-- **A file dialog that opens no file** (snurra `file_dialog`, 2026-12-25). Qt's
-  own reads the start of each file it lists, to know its type; and closing a file
-  drops every POSIX lock the process holds on it, so a folder with the program's
-  own database in it took SQLite's locks away. One copy; it harms only a program
-  that shows such a folder. Taken when a second does.
 - **A page over the window, inside it** (netcfgd `ncfg_exec`, snurra's cover,
   diskcfgd `phone_cover`): three copies, each written for the abort that the guard
   is for (*A second window*). A dialog is safe as it is with it, so none is taken.

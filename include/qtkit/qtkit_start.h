@@ -29,6 +29,7 @@ enum qtkit_mend {
 	qtkit_mend_fit_windows_to_screen = 0x20000,
 	qtkit_mend_keep_bars = 0x40000,
 	qtkit_mend_name_calendars = 0x80000,
+	qtkit_mend_list_files_by_name = 0x100000,
 };
 Q_DECLARE_FLAGS(qtkit_mends, qtkit_mend)
 Q_DECLARE_OPERATORS_FOR_FLAGS(qtkit_mends)
