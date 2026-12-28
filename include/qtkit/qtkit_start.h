@@ -48,7 +48,8 @@ Q_DECLARE_OPERATORS_FOR_FLAGS(qtkit_mends)
 // set (qtkit_plain.h), and lists scroll by a finger, unless they do already.
 //
 // Not here, as they want something of the program: the theme, Back
-// (qtkit_back_key.h), and a page of controls dragged by a finger.
+// (qtkit_back_key.h), a page of controls dragged by a finger, and going on as
+// the program an upgrade has put in its place (qtkit_upgrade.h).
 void qtkit_start(QApplication &application, qtkit_mends without = {});
 
 #endif

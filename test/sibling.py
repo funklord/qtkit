@@ -29,8 +29,9 @@ import re
 import sys
 
 WHOLE = re.compile(r"^\w[\w *]*?\b(qtkit_\w+)\(QApplication &", re.M)
+# The upgrade is for a program with an icon, whose main() returns.
 # The theme takes the name of a program's own variable, and is kept by it.
-ASKS_MORE = {"qtkit_start", "qtkit_follow_desktop"}
+ASKS_MORE = {"qtkit_start", "qtkit_follow_desktop", "qtkit_go_on_as_upgraded"}
 LISTED = re.compile(r"\$\$QTKIT_ROOT/((?:src|include/qtkit)/[\w.]+\.(?:cpp|h))")
 
 
