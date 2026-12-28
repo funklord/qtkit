@@ -553,6 +553,30 @@ void test_slow_portal(QApplication &application)
 	qputenv("DBUS_SESSION_BUS_ADDRESS", "");
 }
 
+// Told to stop, in a process of its own: "running" in exec(), "before" it, and
+// where another handler was there first.
+void of_its_own(int)
+{
+	_exit(3);
+}
+
+int stopped(QApplication &application, const QByteArray &how)
+{
+	if (how == "other")
+		signal(SIGTERM, of_its_own);
+	int times = 0;
+	qtkit_on_stop_signals(how == "other" ? std::function<void(int)>([&](int) { times++; }) : nullptr);
+	QTimer::singleShot(50, [] { raise(SIGTERM); });
+	QTimer::singleShot(5000, [] { _exit(4); });
+	if (how == "running")
+		return application.exec();
+	QEventLoop loop;
+	if (how == "other")
+		QTimer::singleShot(500, [&] { raise(times == 1 ? SIGTERM : SIGKILL); });
+	loop.exec();
+	return 5;
+}
+
 // What keeps things awake, faked: screen saver, portal, power manager and
 // logind, every call kept as "member arguments".
 struct fake_keeper : QDBusVirtualObject {
@@ -695,6 +719,16 @@ void test_stop_signals()
 		as_before = as_before && now.sa_handler == SIG_DFL;
 	}
 	check(as_before, "and another, of either kind, ends a program that hangs");
+	const auto apart = [](const char *how) {
+		QProcess program;
+		program.setProcessChannelMode(QProcess::ForwardedChannels);
+		program.start(QCoreApplication::applicationFilePath(), { QStringLiteral("--stopped"), QString::fromLatin1(how) });
+		check(program.waitForFinished(20000), "a program told to stop ends");
+		return program.exitStatus() == QProcess::CrashExit ? 1000 + program.exitCode() : program.exitCode();
+	};
+	check(apart("running") == 0, "quit in order where it runs");
+	check(apart("before") == 1000 + SIGTERM, "and as ever where it waits in a loop of its own before exec()");
+	check(apart("other") == 3, "a handler of the program's own from before is there for the second");
 	for (int at = 0; at < 3; ++at)
 		sigaction(numbers[at], &before[at], nullptr);
 }
@@ -918,6 +952,8 @@ int main(int argc, char **argv)
 	// desktop under test.
 	qputenv("QT_QPA_PLATFORMTHEME", "");
 	QApplication application(argc, argv);
+	if (application.arguments().value(1) == QLatin1String("--stopped"))
+		return stopped(application, application.arguments().value(2).toLatin1());
 	if (application.arguments().contains(QLatin1String("--start"))) {
 		test_start(application);
 		std::printf("%d check(s) of one call, %d failure(s)\n", checks_made(), checks_failed());

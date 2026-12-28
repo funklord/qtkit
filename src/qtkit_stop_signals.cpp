@@ -3,6 +3,8 @@
 #include "qtkit/qtkit_stop_signals.h"
 
 #include <QCoreApplication>
+#include <QEvent>
+#include <QGuiApplication>
 #include <QLoggingCategory>
 
 #ifdef Q_OS_UNIX
@@ -27,23 +29,42 @@ constexpr int k_signals[] = { SIGTERM, SIGINT, SIGHUP };
 // The process's, as its signals are: a handler is given the number alone.
 int ends[2] = { -1, -1 };
 volatile std::sig_atomic_t ours[3] = { 0, 0, 0 };
+struct sigaction as_before[3];
 
 // Only what POSIX allows in a handler: write() and sigaction(). Qt, or
 // anything that allocates, can wait for a lock that what it interrupted has.
 extern "C" void note_signal(int number)
 {
 	const int error = errno;
-	struct sigaction as_before;
-	as_before.sa_handler = SIG_DFL;
-	sigemptyset(&as_before.sa_mask);
-	as_before.sa_flags = 0;
 	for (int at = 0; at < 3; ++at)
 		if (ours[at])
-			sigaction(k_signals[at], &as_before, nullptr);
+			sigaction(k_signals[at], &as_before[at], nullptr);
 	const char said = char(number);
 	while (write(ends[1], &said, 1) < 0 && errno == EINTR) {
 	}
 	errno = error;
+}
+
+class quit_heard : public QObject {
+public:
+	bool heard = false;
+
+protected:
+	bool eventFilter(QObject *, QEvent *event) override
+	{
+		heard = heard || event->type() == QEvent::Quit;
+		return false;
+	}
+};
+
+// Whether anything was there to quit: before exec(), in a dialog or a loop of
+// the program's own, QCoreApplication::quit() returns and has done nothing.
+bool quits(QCoreApplication *application)
+{
+	quit_heard filter;
+	application->installEventFilter(&filter);
+	QCoreApplication::quit();
+	return filter.heard || !qobject_cast<QGuiApplication *>(application);
 }
 
 #endif
@@ -71,7 +92,7 @@ bool qtkit_on_stop_signals(std::function<void(int)> stop, bool hang_up)
 		fcntl(end, F_SETFL, O_NONBLOCK);
 	}
 	QSocketNotifier *waiting = new QSocketNotifier(ends[0], QSocketNotifier::Read, application);
-	QObject::connect(waiting, &QSocketNotifier::activated, application, [waiting, stop = std::move(stop)] {
+	QObject::connect(waiting, &QSocketNotifier::activated, application, [application, waiting, stop = std::move(stop)] {
 		char number = 0;
 		if (read(ends[0], &number, 1) != 1)
 			return;
@@ -79,10 +100,12 @@ bool qtkit_on_stop_signals(std::function<void(int)> stop, bool hang_up)
 		qCInfo(stop_log, "told to stop by signal %d", int(number));
 		// A copy: what it does may be the end of all this.
 		const std::function<void(int)> told = stop;
-		if (told)
+		if (told) {
 			told(number);
-		else
-			QCoreApplication::quit();
+		} else if (!quits(application)) {
+			qCInfo(stop_log, "the application is not running yet and cannot be quit; signal %d ends it", int(number));
+			std::raise(number);
+		}
 	});
 	struct sigaction action;
 	action.sa_handler = note_signal;
@@ -96,6 +119,7 @@ bool qtkit_on_stop_signals(std::function<void(int)> stop, bool hang_up)
 		if ((k_signals[at] == SIGHUP && !hang_up) || sigaction(k_signals[at], nullptr, &now) != 0 ||
 		    now.sa_handler == SIG_IGN)
 			continue;
+		as_before[at] = now;
 		ours[at] = 1;
 		sigaction(k_signals[at], &action, nullptr);
 	}

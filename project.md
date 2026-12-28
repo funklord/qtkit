@@ -1106,6 +1106,7 @@ its `src/main.cpp`. All write a byte in the handler and work in the loop.
 | `errno` as it was | hydra | |
 | SIGHUP too, unless told otherwise | hydra | diskcfgd reads its settings again by it |
 | One ignored stays so | new | under `nohup` each would have ended with the terminal |
+| Before `exec()` the signal ends it | new (2026-12-28) | `quit()` does nothing there, so a program waiting in a loop of its own, as snurra's `--scan` does, swallowed the first Ctrl-C |
 
 ## Staying awake {#awake}
 
