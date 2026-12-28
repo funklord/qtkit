@@ -78,6 +78,15 @@ void qtkit_fill_screen_by_dialogs(QApplication &application);
 // none, or there is one.
 QWidget *qtkit_give_heading(QDialog *dialog);
 
+// `part`, a heading, a row of tabs or a footer round a form, is gone while the
+// phone's keyboard is up for a field that is not in it, and back as the keyboard
+// goes. With adjustResize the window is made as low as the keyboard leaves, and
+// such parts keep their height: on a phone on its side there was nothing left of
+// the form that was written in. For what can be done without while typing, which
+// only the program knows. While it is away the program hides it by deleting it or
+// not at all: it is shown again whatever is said meanwhile.
+void qtkit_make_way(QWidget *part);
+
 // `window` opens where and as large as it was left, with each QSplitter in it that
 // has an object name; called with all of them there and before it is shown. The
 // program keeps the bytes: `load` gives what `save` was given for a name, which

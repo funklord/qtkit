@@ -744,9 +744,11 @@ could be told otherwise from here, and is not: a page that cannot scroll is
 squeezed by `adjustResize` where it was moved, so it is each program's to take.
 The README asks for it and the log says where it is missing. diskcfgd tried it and
 left it out (2026-12-28): headers, two rows of tabs and a footer kept their height
-over a form that was squeezed to nothing. Whether the parts round a form should go
-while the keyboard is up is open: which of them can is the program's to say, and
-no program has asked for it. Found as
+over a form that was squeezed to nothing. So `qtkit_make_way(part)` has a part the
+program names go while the keyboard is up for a field that is not in it, and come
+back as it goes. Known by the window being lower than three quarters of the screen,
+since Qt's word on the keyboard is wrong as it comes and goes; and for the parts
+named alone, as a footer with the only button to go on by is not to go. Found as
 `finger/step` "failed on slow machines": it failed on a quiet one, in the
 package without it, each time.
 

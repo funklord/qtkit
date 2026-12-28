@@ -720,6 +720,84 @@ void qtkit_keep_window(QWidget *window, std::function<QByteArray(const QString &
 		new window_keeper(window, std::move(load), std::move(save));
 }
 
+namespace {
+
+class way_maker : public QObject {
+public:
+	explicit way_maker(QWidget *part) : QObject(part), m_part(part)
+	{
+		part->installEventFilter(this);
+		connect(qApp, &QApplication::focusChanged, this, [this] { look(); });
+		follow();
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (watched == m_part && (event->type() == QEvent::Show || event->type() == QEvent::ParentChange))
+			follow();
+		// A program may have the keyboard as its layout's margin instead.
+		if (watched == m_window && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest))
+			look();
+		return false;
+	}
+
+private:
+	void follow()
+	{
+		QWidget *window = m_part->window();
+		if (window == m_window)
+			return;
+		if (m_window && m_window != m_part)
+			m_window->removeEventFilter(this);
+		m_window = window;
+		if (window != m_part)
+			window->installEventFilter(this);
+	}
+
+	// By the room and not by the keyboard, of which Qt's word on Android is
+	// wrong as it comes and goes.
+	bool low() const
+	{
+		const QLayout *layout = m_window->layout();
+		const int high = m_window->height() - (layout ? layout->contentsMargins().top() + layout->contentsMargins().bottom() : 0);
+		return high < m_window->screen()->availableGeometry().height() * 3 / 4;
+	}
+
+	void look()
+	{
+		if (!m_window || !m_window->isVisible() || !qtkit_in_window())
+			return;
+		if (m_away) {
+			if (low())
+				return;
+			m_away = false;
+			m_part->show();
+			return;
+		}
+		const QWidget *in = m_window->focusWidget();
+		if (m_part->isHidden() || !in || in != QApplication::focusWidget() || !in->testAttribute(Qt::WA_InputMethodEnabled) ||
+		    m_part->isAncestorOf(in) || !low())
+			return;
+		qCDebug(fit_log, "%s \"%s\" makes way for the keyboard, which leaves %d of the screen", m_part->metaObject()->className(),
+		        qPrintable(m_part->objectName()), m_window->height());
+		m_away = true;
+		m_part->hide();
+	}
+
+	QWidget *m_part;
+	QPointer<QWidget> m_window;
+	bool m_away = false;
+};
+
+}
+
+void qtkit_make_way(QWidget *part)
+{
+	if (part)
+		new way_maker(part);
+}
+
 // Where a layout keeps its menu bar, which is over all of it in every kind.
 QWidget *qtkit_give_heading(QDialog *dialog)
 {

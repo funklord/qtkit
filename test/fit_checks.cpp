@@ -529,6 +529,55 @@ void test_kept_window()
 	check(large, "one maximized as soon as it was there is so the next time");
 }
 
+void test_make_way()
+{
+	const QSize screen = QGuiApplication::primaryScreen()->availableGeometry().size();
+	QWidget window;
+	QVBoxLayout column(&window);
+	column.setContentsMargins(0, 0, 0, 0);
+	QLabel heading(QStringLiteral("a heading"));
+	QPushButton footer(QStringLiteral("Save"));
+	QWidget bar; // before what is in it, which it would free
+	QLineEdit find, name;
+	QVBoxLayout in_bar(&bar);
+	in_bar.addWidget(&find);
+	for (QWidget *each : QWidgetList{ &heading, &bar, &name, &footer })
+		column.addWidget(each);
+	for (QWidget *each : QWidgetList{ &heading, &bar })
+		qtkit_make_way(each);
+	const auto keyboard = [&](bool up) {
+		window.resize(400, up ? screen.height() / 2 : screen.height());
+		QTest::qWait(10);
+	};
+	keyboard(false);
+	window.show();
+	window.activateWindow();
+	name.setFocus();
+	QTest::qWait(20);
+	keyboard(true);
+	check(heading.isVisible(), "a low window of a desktop keeps what is round a form");
+	qtkit_set_in_window(true);
+	keyboard(false);
+	check(heading.isVisible() && bar.isVisible(), "and so does a phone's with no keyboard");
+	keyboard(true);
+	check(!heading.isVisible() && !bar.isVisible() && footer.isVisible() && window.focusWidget() == &name,
+	      "with it up what can be done without makes way");
+	keyboard(false);
+	check(heading.isVisible() && bar.isVisible(), "and is back as it goes");
+	find.setFocus();
+	keyboard(true);
+	check(!heading.isVisible() && bar.isVisible(), "but not what is written in");
+	keyboard(false);
+	footer.setFocus();
+	keyboard(true);
+	check(heading.isVisible(), "nor in half a screen where nothing is");
+	name.setFocus();
+	QTest::qWait(10);
+	check(!heading.isVisible(), "before a field is gone to");
+	keyboard(false);
+	qtkit_set_in_window(false);
+}
+
 void test_dialogs()
 {
 	const QSize screen = QGuiApplication::primaryScreen()->availableGeometry().size();
@@ -638,6 +687,7 @@ void test_fit()
 {
 	test_opening();
 	test_kept_window();
+	test_make_way();
 	test_dialogs();
 	test_fold();
 	test_crowding();

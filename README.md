@@ -285,6 +285,7 @@ What a window or a page takes into use itself, each explained in its header unde
 | For | Header | Call or class |
 |---|---|---|
 | a settings page or a dialog's form | `qtkit_fit.h` | `qtkit_stack_form(form, page)`, then `new qtkit_form_area(page)` |
+| what is round a form, as a phone's keyboard comes up | `qtkit_fit.h` | `qtkit_make_way(part)` |
 | help beside a field | `qtkit_wrapping_label.h` | `qtkit_note(words)` in the form's next row, and `qtkit_attach_notes(form)` when all are there |
 | a tick box with a sentence | `qtkit_wrapping_check.h` | `qtkit_wrapping_check` |
 | the wheel over a page of fields | `qtkit_wheel.h` | `qtkit_wheel_to_page(dialog)` |
