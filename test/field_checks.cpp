@@ -522,6 +522,11 @@ void test_secret()
 	become(Qt::ApplicationActive);
 	QTest::qWait(700);
 	check(board->text().isEmpty(), "and goes once the program is in front");
+	qtkit_copy_secret(QStringLiteral("hunter2"), 200);
+	QTest::qWait(100);
+	qtkit_copy_secret(QStringLiteral("hunter2"), 1500);
+	QTest::qWait(300);
+	check(board->text() == QLatin1String("hunter2"), "copied again it has its time again");
 	qtkit_set_in_window(false);
 #endif
 

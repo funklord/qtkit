@@ -56,9 +56,15 @@ void mark_for_android()
 }
 #endif
 
+// The copy that is to be cleared: the same secret copied again has a time of its
+// own, and was gone by that of the first.
+int last_copy = 0;
+
 // Clears it if it is what was copied.
-void take_back(const QByteArray &print)
+void take_back(const QByteArray &print, int copy)
 {
+	if (copy != last_copy)
+		return;
 	QClipboard *board = QGuiApplication::clipboard();
 	if (print_of(board->text()) != print)
 		return;
@@ -68,21 +74,21 @@ void take_back(const QByteArray &print)
 
 // Android lets nobody read the clipboard from behind, nor before it has given
 // the window the focus, a while after the program is in front.
-void take_back_in_front(const QByteArray &print)
+void take_back_in_front(const QByteArray &print, int copy)
 {
 	constexpr int focus_ms = 500;
 	if (!qtkit_in_window() || QGuiApplication::applicationState() == Qt::ApplicationActive) {
-		take_back(print);
+		take_back(print, copy);
 		return;
 	}
 	qCDebug(secret_log, "a secret stays on the clipboard until the program is in front");
 	QObject *waiting = new QObject(qGuiApp);
-	QObject::connect(qGuiApp, &QGuiApplication::applicationStateChanged, waiting, [waiting, print](Qt::ApplicationState state) {
+	QObject::connect(qGuiApp, &QGuiApplication::applicationStateChanged, waiting, [waiting, print, copy](Qt::ApplicationState state) {
 		if (state != Qt::ApplicationActive)
 			return;
 		QObject::disconnect(qGuiApp, nullptr, waiting, nullptr);
 		waiting->deleteLater();
-		QTimer::singleShot(focus_ms, qGuiApp, [print] { take_back_in_front(print); });
+		QTimer::singleShot(focus_ms, qGuiApp, [print, copy] { take_back_in_front(print, copy); });
 	});
 }
 
@@ -97,7 +103,7 @@ void qtkit_copy_secret(const QString &text, int ms)
 #ifdef Q_OS_ANDROID
 	mark_for_android();
 #endif
-	QTimer::singleShot(ms, qGuiApp, [print = print_of(text)] { take_back_in_front(print); });
+	QTimer::singleShot(ms, qGuiApp, [print = print_of(text), copy = ++last_copy] { take_back_in_front(print, copy); });
 }
 
 QToolButton *qtkit_show_button(QLineEdit *field)
