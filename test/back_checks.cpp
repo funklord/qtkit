@@ -86,6 +86,23 @@ void test_back(QApplication &application)
 	      "a dialog is cancelled");
 
 	{
+		const int before = steps;
+		QDialog loose(&window);
+		loose.show();
+		loose.activateWindow();
+		QTest::qWait(20);
+		check(back(&loose) && !loose.isVisible() && loose.result() == QDialog::Rejected && steps == before && leaves == 1,
+		      "one that is not modal is too, and not the page behind it");
+		loose.show();
+		window.activateWindow();
+		QTest::qWait(20);
+		deeper = true;
+		check(back(&window) && loose.isVisible() && steps == before + 1, "but not while the window behind is in use");
+		loose.close();
+		window.activateWindow();
+		QTest::qWait(20);
+	}
+	{
 		QMessageBox box(QMessageBox::Question, QStringLiteral("Close it?"), QStringLiteral("There is more."),
 		                QMessageBox::NoButton, &window);
 		QPushButton *keep = box.addButton(QStringLiteral("Keep Open"), QMessageBox::RejectRole);

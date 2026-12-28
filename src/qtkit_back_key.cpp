@@ -216,6 +216,15 @@ bool qtkit_back_key::went_back()
 		// Ours if it stayed open too, having a question to ask about it.
 		return true;
 	}
+	// One that leaves the window behind in use, and is in front. On a phone it
+	// lies over the window, whose page was turned with nobody seeing it
+	// (dirigent, 2026-12-28). A dialog that is all there is of a program is its
+	// window.
+	if (QDialog *dialog = qobject_cast<QDialog *>(QApplication::activeWindow()); dialog && dialog->parentWidget()) {
+		qCDebug(back_log, "Back closes the %s in front, which is not modal", dialog->metaObject()->className());
+		dialog->reject();
+		return true;
+	}
 	return m_step && m_step();
 }
 
