@@ -344,6 +344,12 @@ nothing against it.
 session's title among them, which the machine at the other end may set. It is
 the program's to call: an "&" of its own names a key.
 
+**A widget's own tip by where the pointer is comes first** (snurra, 2026-12-28): the long
+one it has for the rest was shown over all of it, since a tip is broken into lines.
+The widget is asked, with its tip as written in place of its own meanwhile, and
+what it shows stands. Asked first and mended after, a name with markup in it would
+have been read as such once, with the files it names.
+
 **A menu's tips** are shown (2026-12-25), as Qt does only where a menu was told
 to: fuzznet, netcfgd, snurra and diskcfgd tell some of theirs, and qtview's
 recent files and hydra's notifications have tips nobody could see.

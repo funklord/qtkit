@@ -31,6 +31,25 @@ QString tip_at(QWidget *widget, const QPoint &at)
 	return QToolTip::isVisible() ? QToolTip::text() : QString();
 }
 
+struct by_place : QWidget {
+	bool event(QEvent *event) override
+	{
+		changes += event->type() == QEvent::ToolTipChange;
+		if (event->type() == QEvent::ToolTip) {
+			++asked;
+			const QHelpEvent *help = static_cast<QHelpEvent *>(event);
+			if (help->pos().x() < 33) {
+				QToolTip::showText(help->globalPos(), QStringLiteral("the left"), this);
+				return true;
+			}
+			if (help->pos().x() > 66)
+				setToolTip(QStringLiteral("<b>ours</b>.txt"));
+		}
+		return QWidget::event(event);
+	}
+	int asked = 0, changes = 0;
+};
+
 // What a menu tells of its entries: a tip of its own, one that looks like
 // markup, and none.
 QStringList tips_of_a_menu()
@@ -161,6 +180,20 @@ void test_plain(QApplication &application)
 	      "one escaped where it was set is not escaped again");
 	guessed->setToolTip(QStringLiteral("<p style='white-space:pre-wrap'><img src='x'></p>"));
 	check(tip_at(guessed, QPoint(2, 2)).contains(QStringLiteral("&lt;img")), "nor is markup let through in its dress");
+
+	// A line of an equaliser says of each part of it what it is, and has words for
+	// the rest.
+	by_place parts;
+	parts.setToolTip(long_one);
+	parts.resize(100, 40);
+	parts.show();
+	QTest::qWait(20);
+	check(tip_at(&parts, QPoint(10, 5)) == QLatin1String("the left") && parts.toolTip() == long_one,
+	      "a widget's tip by where the pointer is comes before its long one");
+	check(tip_at(&parts, QPoint(50, 5)) == qtkit_plain_tip(long_one), "which is shown elsewhere, its line broken");
+	check(tip_at(&parts, QPoint(90, 5)).contains(written) && parts.toolTip() == name && parts.changes == 1,
+	      "one it sets for the place and leaves to Qt is as written");
+	check(parts.asked == 3, "asked once for each");
 
 	QMessageBox box;
 	box.setText(QStringLiteral("<b>About</b>"));

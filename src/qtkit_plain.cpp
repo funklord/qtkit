@@ -7,15 +7,19 @@
 #include <QApplication>
 #include <QAction>
 #include <QCalendarWidget>
+#include <QCoreApplication>
 #include <QHelpEvent>
 #include <QLabel>
 #include <QLoggingCategory>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPointer>
 #include <QTabBar>
 #include <QTextDocument>
 #include <QToolTip>
 #include <QVariant>
+
+#include <utility>
 
 namespace {
 
@@ -78,7 +82,10 @@ protected:
 				make_plain(box);
 			return false;
 		}
-		if (event->type() != QEvent::ToolTip)
+		// What is lent to a widget while it is asked is no change of it.
+		if (event->type() == QEvent::ToolTipChange)
+			return m_asked && watched == m_asked;
+		if (event->type() != QEvent::ToolTip || (m_asked && watched == m_asked))
 			return false;
 		QWidget *widget = qobject_cast<QWidget *>(watched);
 		return widget && show_tip(widget, static_cast<QHelpEvent *>(event));
@@ -111,7 +118,7 @@ private:
 
 	// True where it was shown here. A tip that Qt takes for what it is, is
 	// left to Qt, and so is one a widget makes for itself.
-	static bool show_tip(QWidget *widget, QHelpEvent *help)
+	bool show_tip(QWidget *widget, QHelpEvent *help)
 	{
 		QString tip;
 		QRect within;
@@ -137,7 +144,7 @@ private:
 			// That very text: another set since may be anybody's.
 			if (widget->property(rich_property).toString() == tip)
 				return false;
-			within = QRect();
+			return ask(widget, help);
 		}
 		if (qtkit_plain_tip(tip) == tip || escaped_already(tip))
 			return false;
@@ -145,6 +152,33 @@ private:
 		help->accept();
 		return true;
 	}
+
+	// Of the widget as a whole: it may have another by where the pointer is, by
+	// its own handler or a filter, and is asked with the tip as it is to be shown
+	// in its place (snurra). Never shown first as it is: its markup may be
+	// anybody's, and names files to open.
+	bool ask(QWidget *widget, QHelpEvent *help)
+	{
+		const QString own = widget->toolTip(), plain = qtkit_plain_tip(own);
+		if (plain == own || escaped_already(own))
+			return false;
+		const QPointer<QWidget> still(widget);
+		QWidget *before = std::exchange(m_asked, widget);
+		widget->setToolTip(plain);
+		QCoreApplication::sendEvent(widget, help);
+		// All that is round it has been asked as well.
+		help->accept();
+		// Or it has set one for this place, which it may have left to Qt to show.
+		const QString now = still ? widget->toolTip() : QString();
+		if (still && now == plain)
+			widget->setToolTip(own);
+		m_asked = before;
+		if (still && now != plain && qtkit_plain_tip(now) != now && !escaped_already(now) && QToolTip::text() == now)
+			QToolTip::showText(help->globalPos(), qtkit_plain_tip(now), widget, QRect(), widget->toolTipDuration());
+		return true;
+	}
+
+	QWidget *m_asked = nullptr;
 };
 
 class menu_teller : public QObject {
