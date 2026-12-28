@@ -486,6 +486,30 @@ def behind(device, words):
 		device.shell("input keyevent 224; wm size reset; wm density reset; wm dismiss-keyguard")
 
 
+# A dialog's window is given its surface otherwise than the first. What is on
+# Qt's thread, a call's sound say, is still for as long as this takes.
+def paints(words):
+	def case(device, _):
+		device.start(device.package, "--paints-behind " + words)
+		device.tap_until("dialog", modal=1)
+		for cycle in range(4):
+			device.forget()
+			device.shell("input keyevent 3")
+			end = time.time() + 20
+			took = []
+			while len(took) < 2 and time.time() < end:
+				time.sleep(0.5)
+				said = device.said()
+				took = [int(line.split()[-1]) for line in said if line.startswith("painted behind in ")]
+			if not any(line.startswith("paints behind") for line in said):
+				raise NotSetUp("it did not paint behind")
+			expect(len(took) == 2, f"it stood still behind for good, cycle {cycle + 1}: {took}")
+			expect(max(took) < 3000, f"it stood still behind for {max(took)} ms, cycle {cycle + 1}")
+			device.shell(f"am start -W -n {device.package}/{ACTIVITY}")
+			expect(device.state(25), f"it stood still as it came back, cycle {cycle + 1}")
+	return case
+
+
 # Android stops the whole process a minute or so after it went behind. Come back,
 # nothing of it is to say that Qt's thread alone had stood still.
 def frozen(device, _):
@@ -501,7 +525,7 @@ def frozen(device, _):
 		expect(device.state(25), f"it stood still as it came back, cycle {cycle + 1}")
 		with open(device.log_path, "rb") as log:
 			log.seek(start)
-			hangs = re.findall(rb"(?m)^.*silent for over.*$", log.read())
+			hangs = re.findall(rb"(?m)^.*silent for .* with the activity stopped.*$", log.read())
 		expect(not hangs, f"taken for a hang, cycle {cycle + 1}: {hangs}")
 
 
@@ -516,6 +540,75 @@ def dialogs(device, _):
 		       f"with '{words}' it is off the screen: {width} x {height} at {x}, {y}")
 		_, button, _, high = device.place("d_sheet")
 		expect(button + high <= y + height, f"with '{words}' its last button is outside it")
+		top, bottom = bar_edges(device)
+		_, first, _, _ = device.place("d_words")
+		expect(first >= top and button + high <= bottom,
+		       f"with '{words}' it goes from {first} to {button + high}, and Android's bars leave {top} to {bottom}")
+
+
+# A window that is a full screen stays one, and one that comes after another's
+# has Android's bars back.
+def bars_kept(words):
+	def case(device, _):
+		def clock():
+			said = device.shell("dumpsys window InsetsStateController; dumpsys window displays | grep -i 'type=statusBars'")
+			found = re.findall(r"type=statusBars.*?visible=(true|false)", said)
+			if not found:
+				raise NotSetUp("Android says nothing of its status bar")
+			return found[0] == "true"
+
+		def comes(wanted):
+			end = time.time() + 8
+			while time.time() < end:
+				if clock() == wanted:
+					return True
+				time.sleep(0.5)
+			return False
+		mine = device.package
+		other = mine[:-len("_key")] + "_callback" if mine.endswith("_key") else mine.replace("_callback", "_key")
+		try:
+			device.start(mine, words)
+			expect(comes(True), "no clock over it as it started")
+			# Of what the image has, its camera hides them so that they are still
+			# away as this one is resumed; the other program here did not.
+			said = device.shell("am start -W -a android.media.action.IMAGE_CAPTURE")
+			if "Error" in said or not comes(False):
+				raise NotSetUp(f"no camera here that is a full screen: {said.strip()[:200]}")
+			device.shell("input keyevent 4")
+			time.sleep(3)
+			expect(comes(True), "no clock over it, come back to from the camera")
+			device.start(other, "--full-screen")
+			if not comes(False):
+				raise NotSetUp("the other program is no full screen")
+			for cycle in range(2):
+				device.shell(f"am start -W -n {mine}/{ACTIVITY}")
+				time.sleep(2)
+				expect(comes(True), f"no clock over it, come back to after a full screen, cycle {cycle + 1}")
+				device.shell(f"am start -W -n {other}/{ACTIVITY}")
+				time.sleep(2)
+				expect(comes(False), f"a full screen come back to is none, cycle {cycle + 1}")
+		finally:
+			device.shell(f"am force-stop {other}")
+			device.package = mine
+	return case
+
+
+# With the keyboard asking for the words round the caret all along, a dialog's
+# first drawing finds the lock taken, which ends the program in Qt.
+def keyboard_asks(words):
+	def case(device, _):
+		device.start(device.package, "--keyboard-asks " + words)
+		end = time.time() + 60
+		while time.time() < end:
+			time.sleep(1)
+			done = [line for line in device.said() if line.startswith("dialogs beside the keyboard")]
+			if done and done[-1].endswith(" 12"):
+				expect(device.state(15), "it stood still after the last")
+				return
+			if not device.shell(f"pidof {device.package}").strip():
+				raise AssertionError(f"it ended after {len(done)} dialogs")
+		raise AssertionError(f"{len(done)} dialogs of 12 in a minute")
+	return case
 
 
 # What Android hands its screen readers, read as one of them.
@@ -1313,9 +1406,9 @@ for name, case in (
 ):
 	CASES["finger/" + name] = (case, "")
 for name, case in (
-	("race", race), ("bars", bars), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh),
-	("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("frozen", frozen), ("end", end), ("turned", turned),
-	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("notices", notices), ("pages", pages), ("ends", ends),
+	("race", race), ("bars", bars), ("bars-kept", bars_kept("")), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh),
+	("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("paints", paints("")), ("frozen", frozen), ("end", end), ("turned", turned),
+	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("keyboard-asks", keyboard_asks("")), ("notices", notices), ("pages", pages), ("ends", ends),
 	("reader-return", reader_return), ("old-reader", old_reader),
 ):
 	CASES[name] = (case, "")
@@ -1324,6 +1417,9 @@ CASES["swipe/question"] = (question("--ask"), "swipe")
 CASES["submenu"] = (submenu("--submenu"), "")
 # What Qt does by itself, to see that they are put to the question.
 AS_QT = {"key/question-as-qt": (question("--ask --box-as-qt"), "key"),
+         "bars-kept-as-qt": (bars_kept("--bars-as-qt"), ""),
+         "keyboard-asks-as-qt": (keyboard_asks("--windows-as-qt"), ""),
+         "paints-as-qt": (paints("--behind-as-qt"), ""),
          "submenu-as-qt": (submenu("--submenu --taps-as-qt"), "")}
 CASES.update(AS_QT)
 

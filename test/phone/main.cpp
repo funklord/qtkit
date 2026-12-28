@@ -3,6 +3,10 @@
 // test/phone/run.py works it from outside; see there.
 
 #include <QtWidgets>
+#include <QJniEnvironment>
+#include <QJniObject>
+#include <QOpenGLContext>
+#include <QOpenGLFunctions>
 #include "qtkit/qtkit_activity.h"
 #include "qtkit/qtkit_android_page.h"
 #include "qtkit/qtkit_announce.h"
@@ -173,13 +177,13 @@ static QWidget *in_steps()
 	qtkit_enter_key(name, Qt::EnterKeyDone);
 	QPushButton *next = new QPushButton("Next");
 	say_clicks(next, "next");
+	// Without adjustResize Android moves the whole window for the keyboard, and
+	// for a field right at the top it moves it down, by the bar's height.
+	first->addSpacing(200);
 	first->addWidget(name);
 	first->addWidget(next);
 	first->addStretch(1);
 	QListWidget *list = new QListWidget;
-	// Without adjustResize Android moves the whole window for the keyboard, and
-	// for a field right at the top it moves it down, by the bar's height.
-	first->addSpacing(200);
 	list->setObjectName("people");
 	for (int i = 0; i < 5; ++i) {
 		QListWidgetItem *one = new QListWidgetItem(QString("person %1").arg(i), list);
@@ -200,6 +204,28 @@ static QWidget *in_steps()
 	QObject::connect(name, &QLineEdit::returnPressed, page, on);
 	return page;
 }
+
+// The keyboard's questions, as many as Android's thread has time for: a real
+// one asks in bursts, and to meet one with a window's first drawing took luck.
+struct keyboard_asks : QThread {
+	using QThread::QThread;
+	void run() override
+	{
+		while (!isInterruptionRequested()) {
+			QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] {
+				QJniObject::callStaticMethod<jstring>("org/qtproject/qt/android/QtNativeInputConnection",
+				                                      "getTextBeforeCursor", "(II)Ljava/lang/String;", jint(8), jint(0));
+				QJniEnvironment().checkAndClearExceptions();
+			}).waitForFinished();
+			msleep(1);
+		}
+	}
+	~keyboard_asks() override
+	{
+		requestInterruption();
+		wait(3000);
+	}
+};
 
 // Its own notifications, in place of most of the page: a button for each thing
 // done to them.
@@ -258,6 +284,8 @@ int main(int argc, char **argv)
 	without.setFlag(qtkit_mend_fill_screen_by_dialogs, app.arguments().contains("--dialogs-as-qt"));
 	without.setFlag(qtkit_mend_commit_by_buttons, app.arguments().contains("--focus-as-qt"));
 	without.setFlag(qtkit_mend_hold_taps_for_menus, app.arguments().contains("--taps-as-qt"));
+	without.setFlag(qtkit_mend_guard_surfaces, app.arguments().contains("--windows-as-qt"));
+	without.setFlag(qtkit_mend_keep_bars, app.arguments().contains("--bars-as-qt"));
 	without.setFlag(qtkit_mend_watch_window, app.arguments().contains("--window-as-qt"));
 	qtkit_start(app, without);
 	watcher watch;
@@ -305,7 +333,9 @@ int main(int argc, char **argv)
 		QDialog d(&window);
 		d.setWindowTitle("A question");
 		QVBoxLayout *l = new QVBoxLayout(&d);
-		l->addWidget(new QLabel("Words of the dialog"));
+		QLabel *words = new QLabel("Words of the dialog");
+		words->setObjectName("d_words");
+		l->addWidget(words);
 		// One laid out for a desktop, taller than most of a phone.
 		if (app.arguments().contains("--tall")) {
 			QFormLayout *form = new QFormLayout;
@@ -324,7 +354,7 @@ int main(int argc, char **argv)
 		});
 		QObject::connect(&d, &QDialog::rejected, [] { SAY("dialog rejected"); });
 		QObject::connect(&d, &QDialog::accepted, [] { SAY("dialog accepted"); });
-		QTimer::singleShot(700, &d, [&] { where(a); where(b); d.setObjectName("dialogbox"); where(&d); });
+		QTimer::singleShot(700, &d, [&] { where(words); where(a); where(b); d.setObjectName("dialogbox"); where(&d); });
 		d.exec();
 	});
 	QObject::connect(button("deeper", top), &QPushButton::clicked, [&] {
@@ -463,6 +493,54 @@ int main(int argc, char **argv)
 		where(area);
 	});
 	tell.start(250);
+	// Put away, it paints all its windows once it has heard so, as a picture that
+	// comes in a call does: into surfaces a stopped activity is not given.
+	if (app.arguments().contains("--paints-behind")) {
+		QObject::connect(&app, &QGuiApplication::applicationStateChanged, &window, [](Qt::ApplicationState now) {
+			if (now != Qt::ApplicationSuspended)
+				return;
+			QTimer::singleShot(700, qApp, [] {
+				for (QWidget *w : QApplication::topLevelWidgets()) {
+					if (!w->isVisible() || !w->windowHandle())
+						continue;
+					QElapsedTimer took;
+					took.start();
+					SAY("paints behind");
+					// In the format of the window's own drawing, which the surface has to fit.
+					QSurfaceFormat format = w->windowHandle()->requestedFormat();
+					format.setDepthBufferSize(24);
+					format.setStencilBufferSize(8);
+					QOpenGLContext context;
+					context.setFormat(format);
+					if (context.create() && context.makeCurrent(w->windowHandle())) {
+						context.functions()->glClear(GL_COLOR_BUFFER_BIT);
+						context.swapBuffers(w->windowHandle());
+						context.doneCurrent();
+					}
+					SAY("painted behind in %d", int(took.elapsed()));
+				}
+			});
+		});
+	}
+	// Beside a field that has the focus dialogs come and go, one after another.
+	if (app.arguments().contains("--keyboard-asks")) {
+		field->setFocus();
+		(new keyboard_asks(&window))->start();
+		QTimer *next = new QTimer(&window);
+		QObject::connect(next, &QTimer::timeout, &window, [&window, next, field, done = 0]() mutable {
+			next->stop();
+			QDialog box(&window);
+			QVBoxLayout *l = new QVBoxLayout(&box);
+			l->addWidget(new QPushButton("Close"));
+			QTimer::singleShot(400, &box, &QDialog::accept);
+			box.exec();
+			SAY("dialogs beside the keyboard %d", ++done);
+			field->setFocus();
+			if (done < 12)
+				next->start();
+		});
+		next->start(1500);
+	}
 	// To see it end on an old phone, which the guard is there to prevent.
 	if (app.arguments().contains("--values-told"))
 		qtkit_set_values_told(true);
@@ -480,7 +558,10 @@ int main(int argc, char **argv)
 			SAY("picked qt %d ours %d read %d %s", int(qt), int(wrote), int(read && again.readAll() == "saved"), qPrintable(path));
 		});
 	}
-	window.showMaximized();
+	if (app.arguments().contains("--full-screen"))
+		window.showFullScreen();
+	else
+		window.showMaximized();
 	if (app.arguments().contains("--ask")) {
 		QTimer::singleShot(3000, &window, [&] {
 			// As Android's own box, which Qt has it draw by itself.

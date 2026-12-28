@@ -424,7 +424,6 @@ person, was done for whoever had moved to that row.
 | Its own popup does not hold it | new | a list in a drop-down would never fill |
 | Whatever ends it, looked for every 50 ms while something is owed | new | a menu, a combo box's list and a sheet each end in their own way |
 
-**A combo box filled at each look** is `qtkit_fill_combo()` (2026-12-25), from
 **Rows of one name in one place** (2026-12-28) are told apart by their order,
 as long as they are as many as before the refill: of two the second was chosen,
 and afterwards the first, for Delete to act on. With one more or fewer nobody
@@ -432,6 +431,7 @@ can say which is which, and none is chosen; the first was, for wanting to
 choose something. `qtkit_fill_combo()` goes by the order as well, and takes the
 last there is, as a combo box shows something in any case.
 
+**A combo box filled at each look** is `qtkit_fill_combo()` (2026-12-25), from
 fuzznet's `fzn_combo_fill` and fuzzypickles' `fzp_fill_combo`. Both leave the
 same entries alone, and wait while the list is open; fuzznet's did not know of
 qtkit's sheet, which fuzzypickles shows its combo boxes in. The combo box says
@@ -1578,11 +1578,17 @@ Reported by the trees since 2026-12-11. What holds each back:
 - **A size in words is not a piece** (2026-12-20): fuzznet and fuzzypickles
   each write one, and `QLocale::formattedDataSize()` does it in the person's
   own language.
-- **A QR code read by the camera** (2026-12-25): netcfgd's and dirigent's
-  `phone/code_reader.cpp`, on the same quirc. netcfgd's tries a mirrored code
-  again and dirigent's stops only when hidden. It brings quirc and Qt Multimedia
-  with it, so it would be a `.pri` of its own; taken when a third wants it or one
-  of the two is faulty.
+- **A QR code is fuzznet's, shown and read** (2026-12-25): `gui/qr_view` and
+  `gui/camera_feed` there serve every program that pairs. dirigent's
+  `phone/code_reader` is the one copy beside them.
+- **A file dialog that opens no file** (snurra `file_dialog`, 2026-12-25). Qt's
+  own reads the start of each file it lists, to know its type; and closing a file
+  drops every POSIX lock the process holds on it, so a folder with the program's
+  own database in it took SQLite's locks away. One copy; it harms only a program
+  that shows such a folder. Taken when a second does.
+- **A page over the window, inside it** (netcfgd `ncfg_exec`, snurra's cover,
+  diskcfgd `phone_cover`): three copies, each written for the abort that the guard
+  is for (*A second window*). A dialog is safe as it is with it, so none is taken.
 - **A tray icon is not a piece** (2026-12-20): hydra, netcfgd, diskcfgd and
   dirigent each have one, read in full, and what they share is
   `QSystemTrayIcon`. The menu and the state drawn are each program's own.
