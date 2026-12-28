@@ -78,6 +78,8 @@ bool qtkit_refill::eventFilter(QObject *watched, QEvent *event)
 			break;
 		Q_FALLTHROUGH();
 	case QEvent::TouchEnd:
+	// Of a row dragged, whose release the drag took.
+	case QEvent::Drop:
 	case QEvent::TouchCancel:
 	case QEvent::Hide:
 		// The view has yet to take the release, and a program that fills on

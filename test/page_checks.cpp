@@ -12,6 +12,10 @@
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_wait_bar.h"
 
+#include <memory>
+#include <QMimeData>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QAccessible>
 #include <QApplication>
 #include <QComboBox>
@@ -682,6 +686,17 @@ void test_refill()
 	menu.close();
 	QTest::qWait(150);
 	check(news == 4 && !refill.held(), "nor longer where the menu had the press's release");
+	QTest::mousePress(list.viewport(), Qt::LeftButton, {}, bob);
+	refill.ask();
+	list.setDragDropMode(QAbstractItemView::DragDrop);
+	const std::unique_ptr<QMimeData> row(list.model()->mimeData({ list.model()->index(0, 0) }));
+	QDragEnterEvent over(bob, Qt::CopyAction, row.get(), Qt::NoButton, Qt::NoModifier);
+	QApplication::sendEvent(list.viewport(), &over);
+	QDropEvent drop(bob, Qt::CopyAction, row.get(), Qt::NoButton, Qt::NoModifier);
+	QApplication::sendEvent(list.viewport(), &drop);
+	QTest::qWait(150);
+	check(news == 5, "nor after a row was dragged, which has it too");
+	QTest::mouseRelease(list.viewport(), Qt::LeftButton, {}, bob);
 }
 
 void test_buttons()
