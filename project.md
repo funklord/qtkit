@@ -769,6 +769,13 @@ round, what a program or the piece itself put back undid what the action did, an
 a row renamed by its menu closed at once. Tab stays in the sheet and the window's
 shortcuts wait, as under a menu of Qt's.
 
+**A message is as high as its words** (fuzzypickles' About, 2026-12-28). It scrolls
+since the same day where the sheet has no room, and of three lines showed one
+and a half with the screen empty over it: `QScrollArea` makes what is in it as
+high as its least hint, which `QLabel` guesses for a narrower width. The bar is
+asked for by the whole width, as one that shows makes the words need it. Tried
+at 420 sizes under Qt 6.8 and 6.12, 290 of them wrong before and none after.
+
 **A window's menu bar is Qt's own on Android** (2026-12-28), by the same call:
 Qt hides it there and has Android show the menus, in a bar of its own or not at
 all. Five programs turned that off by hand (`AA_DontUseNativeMenuBar`), each in

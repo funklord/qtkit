@@ -70,6 +70,7 @@ public:
 		m_panel->setFrameShape(QFrame::StyledPanel);
 		m_panel->setAutoFillBackground(true);
 		m_content = new QVBoxLayout(m_panel);
+		m_panel->installEventFilter(this);
 		window->installEventFilter(this);
 		m_had = window->focusWidget();
 	}
@@ -112,6 +113,8 @@ protected:
 		// margin with it a moment later, the sheet stayed in mid-screen
 		// (fuzzypickles, 2026-12-24).
 		if (watched == m_window && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest))
+			place();
+		if (watched == m_panel && event->type() == QEvent::LayoutRequest)
 			place();
 		// The program put the window away, which leaves nobody to answer; not
 		// a window made small, which is said to be hidden as well.
@@ -337,6 +340,30 @@ public:
 	QSize minimumSizeHint() const override
 	{
 		return QSize(widget() ? widget()->minimumSizeHint().width() : 0, fontMetrics().lineSpacing());
+	}
+
+protected:
+	// Its words are larger now, as when a phone's text size is changed.
+	bool viewportEvent(QEvent *event) override
+	{
+		if (event->type() == QEvent::LayoutRequest) {
+			updateGeometry();
+			ask_for_bar();
+		}
+		return QScrollArea::viewportEvent(event);
+	}
+	void resizeEvent(QResizeEvent *event) override
+	{
+		ask_for_bar();
+		QScrollArea::resizeEvent(event);
+	}
+
+private:
+	// By the whole width: a bar shown while it was lower makes the words
+	// narrower and so higher, and they then want the bar.
+	void ask_for_bar()
+	{
+		setVerticalScrollBarPolicy(heightForWidth(width()) <= height() ? Qt::ScrollBarAlwaysOff : Qt::ScrollBarAsNeeded);
 	}
 };
 
@@ -868,6 +895,10 @@ void qtkit_show_message(QWidget *context, const QString &title, const QString &t
 	body->setObjectName(QStringLiteral("qtkit_sheet_text"));
 	body->setTextFormat(format);
 	body->setText(text);
+	// The least a QLabel asks for is as high as its words are at a width it
+	// guesses, and the area made it so: three lines stood in the middle of four,
+	// scrolled, and the last was cut (fuzzypickles, 2026-12-28).
+	body->setMinimumHeight(1);
 	message_area *area = new message_area(made);
 	area->setWidget(body);
 	qtkit_scroll_by_finger(area);

@@ -322,6 +322,27 @@ void test_gone_under()
 	          ok->height() >= ok->sizeHint().height() && ok->geometry().bottom() < ok->parentWidget()->height(),
 	      "a message longer than the sheet is scrolled, over its OK");
 	close_open();
+	int cut = 0;
+	for (int more = 0; more < 10; ++more) {
+		qtkit_show_message(&window, QStringLiteral("Title"),
+		                   QStringLiteral("<b>name</b> version<br><br>copyright") + QStringLiteral(" and more").repeated(more),
+		                   Qt::RichText);
+		QApplication::processEvents();
+		// Not the window's: those before it are not deleted yet.
+		area = qtkit_open_sheet()->findChild<QScrollArea *>();
+		cut += area->verticalScrollBar()->maximum() > 0;
+		if (more == 9) {
+			words = qtkit_open_sheet()->findChild<QLabel *>(QStringLiteral("qtkit_sheet_text"));
+			QFont large = words->font();
+			large.setPointSizeF(large.pointSizeF() * 2);
+			words->setFont(large);
+			QTest::qWait(20);
+			check(area->verticalScrollBar()->maximum() == 0 && area->height() >= words->heightForWidth(words->width()),
+			      "one whose words are made larger has room for them");
+		}
+		close_open();
+	}
+	check(cut == 0, "a message of a few lines is shown whole");
 }
 
 void test_described()
