@@ -1,6 +1,7 @@
 #include "list_checks.h"
 
 #include "check.h"
+#include "qtkit/qtkit_contrast.h"
 #include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_style.h"
 
@@ -10,10 +11,13 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QHeaderView>
+#include <QImage>
 #include <QInputMethodQueryEvent>
+#include <QItemSelectionModel>
 #include <QKeyEvent>
-#include <QLineEdit>
 #include <QLabel>
+#include <QLineEdit>
+#include <QListView>
 #include <QListWidget>
 #include <QMenu>
 #include <QMouseEvent>
@@ -375,6 +379,36 @@ void test_empty()
 	tree->setModel(&model);
 	check(!shown(), "and by the model it is given later");
 	delete tree;
+
+	QListView dark;
+	dark.setStyleSheet(QStringLiteral("QListView { background: #202020; color: #e0e0e0; }"));
+	dark.resize(300, 200);
+	qtkit_say_when_empty(&dark, QStringLiteral("WWWW WWWW"));
+	dark.show();
+	QTest::qWait(40);
+	const QImage drawn = dark.viewport()->grab().toImage();
+	double most = 0;
+	for (int y = 0; y < drawn.height(); ++y)
+		for (int x = 0; x < drawn.width(); ++x)
+			most = qMax(most, qtkit_contrast(drawn.pixelColor(x, y), QColor(0x20, 0x20, 0x20)));
+	check(most >= 4.4, "on a style sheet's ground it can be read");
+}
+
+void test_many_chosen()
+{
+	QTableWidget table(1500, 5);
+	for (int row = 0; row < table.rowCount(); ++row)
+		for (int column = 0; column < table.columnCount(); ++column)
+			table.setItem(row, column, new QTableWidgetItem(QString::number(row)));
+	table.selectAll();
+	int told = 0;
+	QObject::connect(table.selectionModel(), &QItemSelectionModel::selectionChanged, [&] { ++told; });
+	{
+		const qtkit_keep_place place(&table);
+		table.clearSelection();
+		told = 0;
+	}
+	check(told == 1 && table.selectionModel()->selectedIndexes().size() == 7500, "many cells are chosen again at once");
 }
 
 void test_clicks()
@@ -739,6 +773,7 @@ void test_list()
 	test_keys();
 	test_find_by_keys();
 	test_empty();
+	test_many_chosen();
 	test_clicks();
 	test_filling();
 	test_narrowing();

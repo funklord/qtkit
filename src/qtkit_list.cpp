@@ -615,13 +615,18 @@ void qtkit_keep_place::restore()
 		    items->selectionBehavior() == QAbstractItemView::SelectRows
 		        ? QItemSelectionModel::Select | QItemSelectionModel::Rows
 		        : QItemSelectionModel::SelectionFlags(QItemSelectionModel::Select);
+		// All at once: one by one each is weighed against all before it, and two
+		// thousand rows took a second.
+		QItemSelection chosen;
 		for (const row_name &row : std::as_const(m_chosen)) {
 			if (const QModelIndex at = now_at(row); at.isValid())
-				items->selectionModel()->select(at, how);
+				chosen.select(at, at);
 			else
 				qCDebug(list_log, "the chosen row \"%s\" is gone from %s after its refill; not chosen again",
 				        qPrintable(row.own), items->metaObject()->className());
 		}
+		if (!chosen.isEmpty())
+			items->selectionModel()->select(chosen, how);
 		// The bars' range is worked out with the rows, and a value past it
 		// now would be cut to the top.
 		items->doItemsLayout();
@@ -838,27 +843,37 @@ protected:
 	void paintEvent(QPaintEvent *) override
 	{
 		QPainter painter(this);
-		painter.setPen(qtkit_dim(palette()));
+		// The view's, which has a style sheet's colours; this has not.
+		painter.setPen(qtkit_dim(parentWidget()->parentWidget()->palette()));
 		constexpr int round = 8;
 		painter.drawText(rect().adjusted(round, round, -round, -round), Qt::AlignCenter | Qt::TextWordWrap, text());
 	}
 
 private:
-	static bool shows_none(const QAbstractItemView *view)
+	bool shows_none(const QAbstractItemView *view)
 	{
 		const QModelIndex root = view->rootIndex();
 		const int rows = view->model() ? view->model()->rowCount(root) : 0;
 		const QTreeView *tree = qobject_cast<const QTreeView *>(view);
 		const QTableView *table = qobject_cast<const QTableView *>(view);
 		const QListView *list = qobject_cast<const QListView *>(view);
-		for (int row = 0; row < rows; ++row)
-			if (!(tree    ? tree->isRowHidden(row, root)
-			      : table ? table->isRowHidden(row)
-			      : list  ? list->isRowHidden(row)
-			              : false))
+		const auto shown = [&](int row) {
+			return !(tree    ? tree->isRowHidden(row, root)
+			         : table ? table->isRowHidden(row)
+			         : list  ? list->isRowHidden(row)
+			                 : false);
+		};
+		// The one found last is asked first: at each painting of a long list
+		// with all but its end filtered away, every row was asked.
+		if (m_shown < rows && shown(m_shown))
+			return false;
+		for (m_shown = 0; m_shown < rows; ++m_shown)
+			if (shown(m_shown))
 				return false;
 		return true;
 	}
+
+	int m_shown = 0;
 };
 
 }
