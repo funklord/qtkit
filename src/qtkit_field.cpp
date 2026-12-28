@@ -24,6 +24,7 @@
 #include <QPointer>
 #include <QScrollBar>
 #include <QSignalBlocker>
+#include <QStyleHints>
 #include <QTextBlock>
 #include <QTextDocument>
 #include <QTextLayout>
@@ -31,6 +32,7 @@
 #include <QWindow>
 
 #include <limits>
+#include <utility>
 
 #ifdef Q_OS_ANDROID
 #include <QFuture>
@@ -713,6 +715,62 @@ private:
 	static constexpr char k_seen[] = "qtkit_shows_beginning";
 };
 
+}
+
+namespace {
+
+constexpr int caret_rests_ms = 10000;
+
+class caret_rester : public QObject {
+public:
+	explicit caret_rester(QApplication *application) : QObject(application)
+	{
+		m_wait.setSingleShot(true);
+		m_wait.setInterval(caret_rests_ms);
+		connect(&m_wait, &QTimer::timeout, this, [this] {
+			QStyleHints *hints = QGuiApplication::styleHints();
+			// None, or somebody else's rest.
+			if (hints->cursorFlashTime() <= 0)
+				return;
+			m_flash = hints->cursorFlashTime();
+			hints->setCursorFlashTime(0);
+			qCDebug(field_log, "no key or press for %d ms: the text's cursor stands", m_wait.interval());
+		});
+		application->installEventFilter(this);
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		switch (event->type()) {
+		case QEvent::FocusIn:
+		case QEvent::KeyPress:
+		case QEvent::InputMethod:
+		case QEvent::MouseButtonPress:
+		case QEvent::TouchBegin:
+			if (!watched->isWidgetType())
+				break;
+			if (const int flash = std::exchange(m_flash, 0); flash > 0 && QGuiApplication::styleHints()->cursorFlashTime() == 0)
+				QGuiApplication::styleHints()->setCursorFlashTime(flash);
+			m_wait.start();
+			break;
+		default:
+			break;
+		}
+		return false;
+	}
+
+private:
+	QTimer m_wait;
+	int m_flash = 0; // what it is given back
+};
+
+}
+
+void qtkit_rest_caret(QApplication &application)
+{
+	if (qtkit_once(application, "qtkit_rest_caret"))
+		new caret_rester(&application);
 }
 
 void qtkit_show_beginnings(QApplication &application)

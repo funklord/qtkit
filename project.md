@@ -1678,6 +1678,9 @@ Decides: fields
   name offered for changing is written on from its end. Not as the focus leaves
   a line that was typed in, which hydra's address does: a picker beside a line
   puts its letters where the cursor is, and would put them first.
+- **The cursor stands after ten seconds** with no key or press (`qtkit_rest_caret`,
+  2026-12-28), snurra's `motion.cpp`, by GTK's rule: a window left with a field
+  open was drawn twice a second for good. By every one through `qtkit_start()`.
 - **The keyboard for a field the program gave the focus** (`qtkit_bring_keyboard`;
   hydra's find bar, beerssh's password prompt, ours): Android brings it for a
   finger alone.

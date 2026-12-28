@@ -32,6 +32,7 @@ enum qtkit_mend {
 	qtkit_mend_list_files_by_name = 0x100000,
 	qtkit_mend_keep_field_in_sight = 0x200000,
 	qtkit_mend_name_fields = 0x400000,
+	qtkit_mend_rest_caret = 0x800000,
 };
 Q_DECLARE_FLAGS(qtkit_mends, qtkit_mend)
 Q_DECLARE_OPERATORS_FOR_FLAGS(qtkit_mends)

@@ -63,6 +63,12 @@ void qtkit_commit_by_buttons(QApplication &application);
 // writes at the beginning, then, unless end(false) comes between.
 void qtkit_show_beginnings(QApplication &application);
 
+// The cursor in a text stands still ten seconds after the last key, press or
+// field gone to, as in GTK's, and blinks again at the next: a window left with a
+// field open was drawn anew twice a second for as long as it was there. Where
+// the desktop has it stand, nothing. Called once, in main().
+void qtkit_rest_caret(QApplication &application);
+
 // Android's keyboard comes up for a finger on a field, and not for setFocus():
 // for one the program has just given the focus, a search or a password asked for.
 // It comes once the menu or the button that asked has gone, if the field still

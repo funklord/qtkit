@@ -24,6 +24,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSpinBox>
+#include <QStyleHints>
 #include <QTableWidget>
 #include <QTest>
 #include <QTextCursor>
@@ -647,8 +648,32 @@ void test_commit_by_buttons()
 
 }
 
+// Ten seconds are waited for, and no less would tell.
+void test_caret()
+{
+	QStyleHints *hints = QGuiApplication::styleHints();
+	const int was = hints->cursorFlashTime();
+	hints->setCursorFlashTime(1000);
+	QWidget window;
+	QVBoxLayout column(&window);
+	QLineEdit line;
+	column.addWidget(&line);
+	window.show();
+	qtkit_rest_caret(*qApp);
+	window.activateWindow();
+	line.setFocus();
+	QTest::keyClick(&line, Qt::Key_A);
+	QTest::qWait(8000);
+	const bool blinked = hints->cursorFlashTime() == 1000;
+	check(blinked && QTest::qWaitFor([&] { return hints->cursorFlashTime() == 0; }, 5000), "a text's cursor stands when nobody has typed for a while");
+	QTest::keyClick(&line, Qt::Key_B);
+	check(hints->cursorFlashTime() == 1000, "and blinks again at the next key");
+	hints->setCursorFlashTime(was);
+}
+
 void test_field()
 {
+	test_caret();
 	test_commit_by_buttons();
 	test_beginnings();
 	test_choices_anew();

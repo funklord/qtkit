@@ -77,4 +77,6 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		qtkit_keep_field_in_sight(application);
 	if (!(without & qtkit_mend_name_fields))
 		qtkit_name_fields(application);
+	if (!(without & qtkit_mend_rest_caret))
+		qtkit_rest_caret(application);
 }
