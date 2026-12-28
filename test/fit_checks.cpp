@@ -2,6 +2,7 @@
 
 #include "check.h"
 #include "qtkit/qtkit_fit.h"
+#include "qtkit/qtkit_full_screen.h"
 #include "qtkit/qtkit_font.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_wrapping_check.h"
@@ -625,4 +626,58 @@ void test_fit()
 	test_elided();
 	test_form();
 	test_fonts();
+}
+
+void test_full_screen()
+{
+	const QList<QScreen *> screens = QGuiApplication::screens();
+	check(screens.size() == 2, "there are two screens");
+	if (screens.size() != 2)
+		return;
+	QScreen *home = screens[0], *other = screens[1];
+	const QRect place(60, 80, 420, 300);
+	QWidget window;
+	window.setGeometry(place);
+	window.show();
+	QTest::qWait(50);
+	check(qtkit_other_screen(&window) == other && !qtkit_fills_screen(&window), "the other screen is known");
+	qtkit_fill_screen(&window, other);
+	QTest::qWait(50);
+	check(window.isFullScreen() && window.screen() == other && window.geometry() == other->geometry() &&
+	      qtkit_fills_screen(&window), "a window fills the screen it is sent to");
+	window.showNormal();
+	QTest::qWait(200);
+	check(!window.isFullScreen() && window.screen() == home && window.geometry() == place && !qtkit_fills_screen(&window),
+	      "and is back where it was, as large as it was");
+	window.showMaximized();
+	QTest::qWait(50);
+	qtkit_fill_screen(&window, other);
+	QTest::qWait(50);
+	qtkit_fill_screen(&window, home);
+	QTest::qWait(50);
+	check(window.isFullScreen() && window.screen() == home, "from the one to the other");
+	window.showNormal();
+	QTest::qWait(600);
+	check(window.isMaximized() && window.screen() == home, "one that was maximized is so again");
+	qtkit_fill_screen(&window);
+	QTest::qWait(50);
+	window.showNormal();
+	QTest::qWait(600);
+	check(window.isMaximized(), "also from its own screen");
+
+	// What is shown on the projector is not how the program opens next.
+	QHash<QString, QByteArray> kept;
+	QWidget film;
+	film.setGeometry(place);
+	qtkit_keep_window(&film, [&](const QString &name) { return kept.value(name); },
+	                  [&](const QString &name, const QByteArray &value) { kept[name] = value; });
+	film.show();
+	QTest::qWait(600);
+	film.resize(400, 280);
+	QTest::qWait(600);
+	const QByteArray before = kept.value(QStringLiteral("window"));
+	qtkit_fill_screen(&film, other);
+	QTest::qWait(700);
+	film.close();
+	check(!before.isEmpty() && kept.value(QStringLiteral("window")) == before, "a film on another screen is not kept as the window's place");
 }

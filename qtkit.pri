@@ -65,6 +65,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_flow_layout.cpp \
 	$$QTKIT_ROOT/src/qtkit_focus.cpp \
 	$$QTKIT_ROOT/src/qtkit_font.cpp \
+	$$QTKIT_ROOT/src/qtkit_full_screen.cpp \
 	$$QTKIT_ROOT/src/qtkit_icons.cpp \
 	$$QTKIT_ROOT/src/qtkit_list.cpp \
 	$$QTKIT_ROOT/src/qtkit_login_start.cpp \
@@ -111,6 +112,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_flow_layout.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_focus.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_font.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_full_screen.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_icons.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_list.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_login_start.h \

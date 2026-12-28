@@ -1141,6 +1141,37 @@ its `src/main.cpp`. All write a byte in the handler and work in the loop.
 | One ignored stays so | new | under `nohup` each would have ended with the terminal |
 | Before `exec()` the signal ends it | new (2026-12-28) | `quit()` does nothing there, so a program waiting in a loop of its own, as snurra's `--scan` does, swallowed the first Ctrl-C |
 
+## Full screen {#full-screen}
+
+Status: settled 2026-12-28
+Decides: full-screen
+
+`qtkit_fill_screen(window, screen)`, from snurra's `full_screen_on` and qtview's
+`toggle_fullscreen`: what is shown to a room, on the projector. Sent there a
+window has to be given a place on that screen first, and that place is then what
+Qt goes back to. snurra's window came back as large as the projector's screen and
+on it; qtview's put its place back by hand, twice, and lost that it had been
+maximized, which any `showNormal()` out of a full screen does.
+
+- **Whoever ends it**, the program's `showNormal()` or the desktop's own key, the
+  window is as it was: the change of its state is what is acted on, so there is no
+  second call to forget.
+- **What the window system says comes later**, a step at a time, so for 150 ms
+  nothing it says is taken for the window having left, and the place and maximized
+  are asked for again 150 and 450 ms after it did. twin's late word of a window
+  that had been maximized was taken for that, one time in two, and it came back
+  small.
+- **`qtkit_keep_window()` keeps nothing meanwhile**: a film on the projector is
+  not how the program opens next.
+- With no window manager a full screen is as large as it was before, so it is given
+  the screen's size.
+
+Tried with two monitors made by `xrandr --setmonitor` in an Xvfb, under twin
+(TDE's) and with no window manager: there, from one to the other, back to its
+place, and maximized again. xfwm4 does not see such monitors. The suite has two
+screens of Qt's offscreen platform. Not tried under Wayland, where a program does
+not place its windows and Qt asks for the screen by the window's own.
+
 ## Staying awake {#awake}
 
 Status: settled 2026-12-20
@@ -1786,8 +1817,6 @@ Reported by the trees since 2026-12-11. What holds each back:
   three answers. What differs is all there is to them, the words and what goes on
   after; `qtkit_open_android_page()` is the button beside a no.
 - **How long ago, in words** (2026-12-28): six, each worded for its own place.
-- **Full screen on another monitor** (2026-12-28; snurra, qtview): two copies, and
-  only qtview's comes back from it. The next to take when either changes.
 - **HTTPS by Android's own stack** (2026-12-28; snurra, beerssh, bbq-predictor): no
   widget, and Qt has its own where OpenSSL is packed.
 - **An act's answer near the act** (fuzznet `gui/answer_near.h`,

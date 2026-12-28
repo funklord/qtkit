@@ -2,6 +2,7 @@
 
 #include "qtkit/qtkit_fit.h"
 #include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_full_screen.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_wrapping_label.h"
@@ -675,7 +676,7 @@ private:
 
 	void keep()
 	{
-		if (!qtkit_in_window()) {
+		if (!qtkit_in_window() && !qtkit_fills_screen(m_window)) {
 			const QByteArray now = m_window->saveGeometry();
 			// What it opened as, once a window manager has had its say, is
 			// nobody's choice. But made as large as the screen, it is one.

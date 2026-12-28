@@ -41,6 +41,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QProcess>
+#include <QTemporaryFile>
 #include <QTimer>
 #include <QVariantMap>
 #include <QDir>
@@ -1024,6 +1025,20 @@ void test_choice_names()
 	check(qtkit_choice_name(qtkit_choice::system) == "system", "system by name");
 }
 
+// Qt's platform for no display takes its screens from a file.
+void test_two_screens()
+{
+	QTemporaryFile screens;
+	check(screens.open(), "a file of two screens can be written");
+	screens.write(R"({ "screens": [
+		{ "name": "desk", "x": 0, "y": 0, "width": 1000, "height": 700, "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1 },
+		{ "name": "room", "x": 1000, "y": 0, "width": 1280, "height": 720, "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1 } ] })");
+	screens.close();
+	check(QProcess::execute(QCoreApplication::applicationFilePath(),
+	                        { QStringLiteral("-platform"), QStringLiteral("offscreen:configfile=") + screens.fileName(),
+	                          QStringLiteral("--screens") }) == 0, "full screen, with two screens");
+}
+
 }
 
 int main(int argc, char **argv)
@@ -1037,6 +1052,11 @@ int main(int argc, char **argv)
 	if (application.arguments().contains(QLatin1String("--start"))) {
 		test_start(application);
 		std::printf("%d check(s) of one call, %d failure(s)\n", checks_made(), checks_failed());
+		return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
+	}
+	if (application.arguments().contains(QLatin1String("--screens"))) {
+		test_full_screen();
+		std::printf("%d check(s) of two screens, %d failure(s)\n", checks_made(), checks_failed());
 		return checks_failed() == 0 && checks_made() > 0 ? 0 : 1;
 	}
 	// By itself, while it is worked on: it waits for true time throughout.
@@ -1065,6 +1085,7 @@ int main(int argc, char **argv)
 	test_wheel();
 	test_list();
 	test_fit();
+	test_two_screens();
 	test_field();
 	test_finger();
 	test_opened();
