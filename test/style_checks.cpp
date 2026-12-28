@@ -298,6 +298,26 @@ class own_style : public QProxyStyle {};
 
 }
 
+// A button held down, on every grey there is.
+void test_held()
+{
+	int hard = 0, same = 0;
+	for (int grey = 0; grey < 256; ++grey) {
+		QToolButton button;
+		button.setPalette(QPalette(QColor(grey, grey, grey)));
+		button.setCheckable(true);
+		button.resize(60, 40);
+		const QColor up = button.grab().toImage().pixelColor(8, 20);
+		button.setChecked(true);
+		const QColor down = button.grab().toImage().pixelColor(8, 20);
+		const QColor words = button.palette().color(QPalette::ButtonText);
+		hard += qtkit_contrast(words, down) < qMin(4.0, qtkit_contrast(words, up) - 0.2);
+		same += qtkit_contrast(up, down) < 1.3;
+	}
+	check(hard == 0, "a held button's words can be read on any grey");
+	check(same == 0, "and it is seen to be held");
+}
+
 void test_style(QApplication &application)
 {
 	qtkit_set_finger(0);
@@ -458,5 +478,10 @@ void test_style(QApplication &application)
 		theme.set_choice(qtkit_choice::light);
 		check(page().edge() == 4, "and when it turns light again");
 	}
+	test_held();
 	qtkit_set_finger(-1);
+	application.setStyleSheet(QStringLiteral("QLabel#none { color: red; }"));
+	check(qtkit_style::install(application, QStringLiteral("Fusion")) && qtkit_style::install(application),
+	      "it is known to be there under a style sheet of the application's");
+	application.setStyleSheet(QString());
 }

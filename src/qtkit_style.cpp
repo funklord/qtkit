@@ -12,6 +12,7 @@
 #include <QInputDevice>
 #include <QLoggingCategory>
 #include <QPainter>
+#include <QPointer>
 #include <QStyleFactory>
 #include <QStyleOption>
 
@@ -28,21 +29,31 @@ bool touch_asked = false;
 // What a button that is on is filled with: away from its own colour, in the
 // direction with the room, until the two are told apart without looking. Not
 // the highlight, which is the desktop's and may be anything beside it.
-QColor held_fill(const QColor &button)
+QColor held_fill(const QColor &button, const QColor &words)
 {
 	// Two grounds beside each other, not a word on one: less than text needs.
 	constexpr double wanted = 1.6;
-	const bool lighter = qtkit_contrast(button, Qt::white) > qtkit_contrast(button, Qt::black);
+	constexpr double for_words = 4.5;
 	// Fusion draws a button lighter than the palette says, so a fill that
 	// clears the palette's colour alone had not cleared the one beside it.
 	const QColor drawn = button.lighter(133);
-	QColor fill = button;
-	for (int step = 0; step < 96; ++step) {
-		if (qtkit_contrast(fill, button) >= wanted && qtkit_contrast(fill, drawn) >= wanted)
-			break;
-		fill = lighter ? fill.lighter(105) : fill.darker(105);
-	}
-	return fill;
+	const auto moved = [&](bool lighter) {
+		// Black times anything is black.
+		QColor fill = lighter && button.value() < 16 ? QColor(16, 16, 16) : button;
+		for (int step = 0; step < 96; ++step) {
+			if (qtkit_contrast(fill, button) >= wanted && qtkit_contrast(fill, drawn) >= wanted)
+				break;
+			fill = lighter ? fill.lighter(105) : fill.darker(105);
+		}
+		return fill;
+	};
+	const bool lighter = qtkit_contrast(button, Qt::white) > qtkit_contrast(button, Qt::black);
+	const QColor fill = moved(lighter);
+	if (qtkit_contrast(fill, words) >= for_words)
+		return fill;
+	// On a mid-grey the further way may be towards the words.
+	const QColor other = moved(!lighter);
+	return qtkit_contrast(other, words) > qtkit_contrast(fill, words) ? other : fill;
 }
 
 // Qt's own blue, where no desktop has named one, has white on it at 3.7 to 1,
@@ -128,7 +139,9 @@ qtkit_style::qtkit_style(const QString &base) : QProxyStyle(base), m_base(base.t
 
 bool qtkit_style::install(QApplication &application, const QString &base)
 {
-	const qtkit_style *ours = dynamic_cast<qtkit_style *>(application.style());
+	// Kept, as the application's style is one of Qt's over it once the
+	// application has a style sheet; gone with whatever is put in its place.
+	static QPointer<qtkit_style> ours;
 	if (ours && (base.isEmpty() || ours->m_base == base.toLower()))
 		return true;
 	const QString name = base.isEmpty() ? application.style()->name() : base;
@@ -139,7 +152,8 @@ bool qtkit_style::install(QApplication &application, const QString &base)
 		        qPrintable(name), application.style()->metaObject()->className());
 		return false;
 	}
-	application.setStyle(new qtkit_style(name));
+	ours = new qtkit_style(name);
+	application.setStyle(ours);
 	qCDebug(style_log, "qtkit's style put over %s; %s", qPrintable(name),
 	        qtkit_finger() ? "there is a finger, so gaps and rows are the style's own"
 	                       : "no finger, so gaps are 4 px and table rows their text's height");
@@ -249,7 +263,7 @@ void qtkit_style::drawPrimitive(PrimitiveElement element, const QStyleOption *op
 		// its own panel on top and nothing is seen to change.
 		const QRect inner = option->rect.adjusted(1, 1, -1, -1);
 		if (!inner.isEmpty())
-			painter->fillRect(inner, held_fill(option->palette.color(QPalette::Button)));
+			painter->fillRect(inner, held_fill(option->palette.color(QPalette::Button), option->palette.color(QPalette::ButtonText)));
 		return;
 	}
 	const bool round = element == PE_IndicatorRadioButton;
