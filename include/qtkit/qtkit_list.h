@@ -77,6 +77,12 @@ void qtkit_open_by_keys(QAbstractItemView *view, std::function<void(const QModel
 void qtkit_find_by_keys(QLineEdit *find, QAbstractItemView *view,
                         std::function<void(const QModelIndex &)> open = {});
 
+// `words` in the middle of the list while it shows no row, having none or with
+// all of them hidden by a filter: a blank rectangle is as well one that is
+// still loading, or broken. Called again it says something else, such as what
+// was looked for and not found; and with no words, nothing.
+void qtkit_say_when_empty(QAbstractItemView *view, const QString &words);
+
 // No list, tree or table of the program does by itself what a press on it did
 // not ask for: Qt scrolls to the row half a second later, and a tree sideways
 // too, to where its column begins; and it asks a phone for its keyboard,
@@ -96,8 +102,8 @@ void qtkit_copy_from_lists(QApplication &application);
 QString qtkit_chosen_text(const QAbstractItemView *view);
 
 // A reader's place, kept while what is shown is cleared and filled again:
-// where it was scrolled, and in an item view the rows chosen, the current
-// one, and which branches were open. Made before the refill; the destructor
+// where it was scrolled, and in an item view the rows or cells chosen, the
+// current one, and which branches were open. Made before the refill; the destructor
 // puts it back, or restore() before. Rows are known again by the text of
 // `column`, or by what it holds under `role`, and a tree's by those of the
 // branches it is in; one no longer there is chosen no more. Several of one
@@ -116,6 +122,7 @@ private:
 	// A row by the names on the way to it, and by its own.
 	struct row_name {
 		QString way, own;
+		int column = 0;
 	};
 	row_name name_of(const QModelIndex &index) const;
 	QStringList called(const QModelIndex &parent) const;

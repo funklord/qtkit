@@ -13,12 +13,14 @@
 #include <QInputMethodQueryEvent>
 #include <QKeyEvent>
 #include <QLineEdit>
+#include <QLabel>
 #include <QListWidget>
 #include <QMenu>
 #include <QMouseEvent>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QStandardItemModel>
 #include <QTableWidget>
 #include <QTest>
 #include <QTreeWidget>
@@ -82,6 +84,21 @@ void test_filling()
 	tree.resize(900, 200);
 	QApplication::processEvents();
 	check(header->sectionSize(1) == mine + 60, "dragged itself, the width is the person's from then on");
+
+	QTreeWidget menued;
+	menued.setHeaderLabels({ QStringLiteral("a"), QStringLiteral("title") });
+	qtkit_fill_column(&menued, 1);
+	menued.resize(400, 200);
+	menued.show();
+	QApplication::processEvents();
+	QTest::mousePress(menued.header()->viewport(), Qt::RightButton, {}, QPoint(20, 5));
+	menued.header()->resizeSection(1, 90);
+	menued.resize(500, 200);
+	QApplication::processEvents();
+	check(across(menued.header()) == menued.viewport()->width(),
+	      "a right press, whose menu takes the release, is no hold on a column");
+	// Let go of elsewhere: QTest has it down in every check after this.
+	QTest::mouseRelease(&menued, Qt::RightButton);
 
 	QTableWidget table(2, 3);
 	qtkit_fill_column(&table, 0);
@@ -286,6 +303,26 @@ void test_place()
 		      "and so with branches, and what is in them");
 	}
 
+	{
+		QTableWidget cells(3, 3);
+		const auto fill = [&] {
+			cells.setRowCount(0);
+			cells.setRowCount(3);
+			for (int cell = 0; cell < 9; ++cell)
+				cells.setItem(cell / 3, cell % 3, new QTableWidgetItem(QString::number(cell)));
+		};
+		fill();
+		cells.setCurrentCell(1, 2);
+		cells.item(2, 1)->setSelected(true);
+		{
+			const qtkit_keep_place place(&cells);
+			fill();
+		}
+		check(cells.currentRow() == 1 && cells.currentColumn() == 2, "the cell somebody has come to by the keys is kept");
+		check(cells.selectedItems().size() == 2 && cells.item(1, 2)->isSelected() && cells.item(2, 1)->isSelected(),
+		      "and the cells chosen, where cells are");
+	}
+
 	QPlainTextEdit log;
 	log.resize(200, 100);
 	log.show();
@@ -298,6 +335,46 @@ void test_place()
 		log.setPlainText(lines);
 	}
 	check(log.verticalScrollBar()->value() == 50, "a text's place is kept too");
+}
+
+void test_empty()
+{
+	QListWidget list;
+	list.resize(300, 200);
+	list.show();
+	qtkit_say_when_empty(&list, QStringLiteral("No hosts yet"));
+	const QLabel *words = list.findChild<QLabel *>(QStringLiteral("qtkit_empty_words"));
+	const auto shown = [&] {
+		QTest::qWait(40);
+		return words && words->isVisible();
+	};
+	check(shown() && words->text() == QLatin1String("No hosts yet") && words->size() == list.viewport()->size(),
+	      "an empty list says why");
+	list.addItems({ "one", "two" });
+	check(!shown(), "and nothing over a row");
+	list.item(0)->setHidden(true);
+	list.item(1)->setHidden(true);
+	qtkit_say_when_empty(&list, QStringLiteral("No host has that in it"));
+	check(shown() && list.findChildren<QLabel *>(QStringLiteral("qtkit_empty_words")).size() == 1,
+	      "with every row hidden by a filter it says so");
+	list.item(1)->setHidden(false);
+	check(!shown(), "until one is found");
+	list.clear();
+	check(shown(), "cleared, it says it again");
+	qtkit_say_when_empty(&list, QString());
+	check(!shown(), "and with no words, nothing");
+
+	QStandardItemModel model(1, 1), none;
+	QTreeView *tree = new QTreeView;
+	tree->setModel(&none);
+	tree->resize(300, 200);
+	tree->show();
+	qtkit_say_when_empty(tree, QStringLiteral("Nothing"));
+	words = tree->findChild<QLabel *>(QStringLiteral("qtkit_empty_words"));
+	check(shown(), "a tree the same");
+	tree->setModel(&model);
+	check(!shown(), "and by the model it is given later");
+	delete tree;
 }
 
 void test_clicks()
@@ -661,6 +738,7 @@ void test_list()
 	test_copying();
 	test_keys();
 	test_find_by_keys();
+	test_empty();
 	test_clicks();
 	test_filling();
 	test_narrowing();

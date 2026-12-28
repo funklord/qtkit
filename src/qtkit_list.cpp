@@ -3,6 +3,7 @@
 #include "qtkit/qtkit_list.h"
 #include "qtkit_once.h"
 
+#include "qtkit/qtkit_contrast.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 
@@ -16,10 +17,13 @@
 #include <QInputMethodQueryEvent>
 #include <QItemSelectionModel>
 #include <QKeyEvent>
+#include <QLabel>
 #include <QLineEdit>
+#include <QListView>
 #include <QLoggingCategory>
 #include <QMenu>
 #include <QMouseEvent>
+#include <QPainter>
 #include <QScrollBar>
 #include <QSet>
 #include <QSignalBlocker>
@@ -78,7 +82,9 @@ protected:
 		case QEvent::MouseButtonPress:
 		case QEvent::MouseButtonDblClick:
 		case QEvent::MouseButtonRelease:
-			if (watched != m_view->viewport())
+			// The menu of a right press takes its release, and the column was
+			// held for good (snurra).
+			if (watched != m_view->viewport() && static_cast<QMouseEvent *>(event)->button() == Qt::LeftButton)
 				m_held = event->type() != QEvent::MouseButtonRelease;
 			break;
 		default:
@@ -456,10 +462,11 @@ qtkit_keep_place::qtkit_keep_place(QAbstractScrollArea *view, int column, int ro
 	if (!items || !items->model() || !items->selectionModel())
 		return;
 	m_current = name_of(items->currentIndex());
-	// Rows, whatever of them was chosen: a cell's row may be elsewhere now.
+	// Rows, whatever of them was chosen, but where it is cells that are.
+	const bool by_cell = items->selectionBehavior() != QAbstractItemView::SelectRows;
 	QSet<QString> seen;
 	for (const QModelIndex &index : items->selectionModel()->selectedIndexes())
-		if (const row_name row = name_of(index); !row.own.isEmpty() && !seen.contains(row.way)) {
+		if (const row_name row = name_of(index); !row.own.isEmpty() && (by_cell || !seen.contains(row.way))) {
 			seen << row.way;
 			m_chosen << row;
 			m_had.insert(row.own, 0);
@@ -514,7 +521,7 @@ qtkit_keep_place::row_name qtkit_keep_place::name_of(const QModelIndex &index) c
 			m_called.insert(at.parent(), called(at.parent()));
 		way += m_called.value(at.parent()).value(at.row());
 	}
-	return { way, key_of(index) };
+	return { way, key_of(index), index.column() };
 }
 
 void qtkit_keep_place::note(const QModelIndex &parent, const QString &way)
@@ -575,10 +582,13 @@ QModelIndex qtkit_keep_place::now_at(const row_name &row) const
 {
 	if (row.own.isEmpty())
 		return QModelIndex();
-	if (const auto found = m_found.constFind(row.way); found != m_found.cend())
-		return *found;
-	const QModelIndexList named = m_named.value(row.own);
-	return named.size() == 1 && m_had.value(row.own) <= 1 ? named.constFirst() : QModelIndex();
+	QModelIndex at = m_found.value(row.way);
+	if (const QModelIndexList named = m_named.value(row.own); !at.isValid() && named.size() == 1 && m_had.value(row.own) <= 1)
+		at = named.constFirst();
+	// In the cell it was in: somebody going along a row by the keys was put
+	// back to its start at each refill (fuzznet).
+	const QModelIndex cell = at.siblingAtColumn(row.column);
+	return cell.isValid() ? cell : at;
 }
 
 void qtkit_keep_place::restore()
@@ -783,6 +793,82 @@ private:
 	}
 };
 
+}
+
+namespace {
+
+// Laid over the viewport, which it goes with. What is asked of the view is
+// asked at the viewport's own painting: a model set later, and rows that a
+// filter hides, are told to nobody.
+class empty_words : public QLabel {
+public:
+	explicit empty_words(QWidget *viewport) : QLabel(viewport)
+	{
+		setObjectName(QStringLiteral("qtkit_empty_words"));
+		setTextFormat(Qt::PlainText);
+		// The list under it is still what is clicked.
+		setAttribute(Qt::WA_TransparentForMouseEvents);
+		setGeometry(viewport->rect());
+		hide();
+		viewport->installEventFilter(this);
+		look();
+	}
+
+	void look()
+	{
+		// While the view is being destroyed this says that it is one no more.
+		const QAbstractItemView *view = qobject_cast<const QAbstractItemView *>(parentWidget()->parentWidget());
+		if (view)
+			setVisible(!text().isEmpty() && shows_none(view));
+	}
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() == QEvent::Resize) {
+			setGeometry(parentWidget()->rect());
+		} else if (event->type() == QEvent::Paint && watched == parentWidget()) {
+			const QAbstractItemView *view = qobject_cast<const QAbstractItemView *>(watched->parent());
+			if (view && isHidden() == (!text().isEmpty() && shows_none(view)))
+				QTimer::singleShot(0, this, [this] { look(); });
+		}
+		return QLabel::eventFilter(watched, event);
+	}
+
+	void paintEvent(QPaintEvent *) override
+	{
+		QPainter painter(this);
+		painter.setPen(qtkit_dim(palette()));
+		constexpr int round = 8;
+		painter.drawText(rect().adjusted(round, round, -round, -round), Qt::AlignCenter | Qt::TextWordWrap, text());
+	}
+
+private:
+	static bool shows_none(const QAbstractItemView *view)
+	{
+		const QModelIndex root = view->rootIndex();
+		const int rows = view->model() ? view->model()->rowCount(root) : 0;
+		const QTreeView *tree = qobject_cast<const QTreeView *>(view);
+		const QTableView *table = qobject_cast<const QTableView *>(view);
+		const QListView *list = qobject_cast<const QListView *>(view);
+		for (int row = 0; row < rows; ++row)
+			if (!(tree    ? tree->isRowHidden(row, root)
+			      : table ? table->isRowHidden(row)
+			      : list  ? list->isRowHidden(row)
+			              : false))
+				return false;
+		return true;
+	}
+};
+
+}
+
+void qtkit_say_when_empty(QAbstractItemView *view, const QString &words)
+{
+	QLabel *label = view->viewport()->findChild<QLabel *>(QStringLiteral("qtkit_empty_words"), Qt::FindDirectChildrenOnly);
+	empty_words *there = label ? static_cast<empty_words *>(label) : new empty_words(view->viewport());
+	there->setText(words);
+	there->look();
 }
 
 void qtkit_still_lists(QApplication &application)

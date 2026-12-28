@@ -367,15 +367,25 @@ Decides: lists
 |---|---|---|
 | A column that fills and can be dragged | hydra, src/list_columns.h | a `Stretch` section fills and cannot be dragged; eight more views in four trees have one (2026-12-17) |
 | Only the mouse makes it a person's width | new | hydra took any resize for a drag, so a program restoring saved widths stopped the column filling for good |
+| Only its left button | snurra b43706c | a right press opens a menu, which takes the release, and every later resize was a person's |
 | Tables too, and columns made after the call | new | hydra's was for a `QTreeView` with its columns there |
 | Text that wraps in its column | hydra `wrapping_delegate` in `notification_window.cpp` | `setWordWrap` wraps what a tree draws and leaves the row one line high: measured 17 pixels where 102 were needed |
 | Its height asked of the style, told the column's width | new | hydra measured the text itself with margins guessed to match; the style ignores a rectangle with no height, so it is given one |
 | Columns hidden in a narrow view | fuzzypickles `gui/src/narrow_tree.h` | by the view's own width here; fuzzypickles' host says when. One the program hid stays hidden |
 | The place kept by scroll and by the chosen row's key | fuzznet `gui/keep_place.h` | fuzzypickles `gui/src/keep_scroll.h` kept the scroll alone, for any scroll area, which this does too |
+| The cell, and not its row alone | fuzznet `gui/keep_place.h` | the first column was made current, and a person going along a row by the keys was back at its start with each refill (2026-12-28) |
 | Every chosen row, and what was open | snurra, src/library.cpp | fuzznet kept one row, and a tree came back shut |
 | A click on a row remade meanwhile | snurra, src/library.cpp | Qt goes by the index, which a refill drops, and says nothing: no folder opened while ten thousand tunes were read. The row goes by a name the program gives; snurra's was inside its own view, and mended a double click and a folder's tap |
 | A branch and a row known by the names on the way to it | new | of two called `src` the first was opened or shut as the last had been, and of two rows the first was chosen for the other (2026-12-28). One that moved goes by its own name, where no other has it |
 | The scroll last, after the layout | all three | choosing a row scrolls to it, and the bar's range is not known before |
+
+**An empty list says why** (`qtkit_say_when_empty`, hydra
+`src/empty_state`, 2026-12-28; beerssh had a row that was none). hydra's
+reasons are kept: the words are in the list and not under it, a click goes
+through them, and the view is asked nothing while it is destroyed, when it is
+a view no longer. New: it looks as the viewport is painted, and so sees a model
+set later and rows that a filter hides, which no signal tells; and its words
+can be read, where hydra's took the Disabled colour (*Readable colours*).
 
 **By the keyboard and a remote** (`qtkit_open_by_keys`, beerssh
 `src/ui/list_keys`, 2026-12-18): a list a tap opens, by `clicked()`, did
