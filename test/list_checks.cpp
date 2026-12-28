@@ -19,6 +19,7 @@
 #include <QLabel>
 #include <QLineEdit>
 #include <QListView>
+#include <QTimer>
 #include <QListWidget>
 #include <QMenu>
 #include <QMouseEvent>
@@ -835,6 +836,70 @@ protected:
 	}
 };
 
+struct listed : QDialog {
+	listed() : column(this)
+	{
+		list.addItem(QStringLiteral("row"));
+		column.addWidget(&list);
+		show();
+	}
+	// How many rows a right click's menu has.
+	qsizetype offered()
+	{
+		ask_menu(list.viewport(), list.visualItemRect(list.item(0)).center());
+		QMenu *menu = qobject_cast<QMenu *>(QApplication::activePopupWidget());
+		const qsizetype rows = menu ? menu->actions().size() : 0;
+		if (menu)
+			menu->close();
+		return rows;
+	}
+	QVBoxLayout column;
+	QListWidget list;
+};
+
+struct listed_with_menu : listed {
+	void contextMenuEvent(QContextMenuEvent *event) override
+	{
+		QMenu menu;
+		menu.addAction(QStringLiteral("one"));
+		menu.addAction(QStringLiteral("two"));
+		QTimer::singleShot(0, &menu, [&] {
+			++shown;
+			menu.close();
+		});
+		menu.exec(event->globalPos());
+	}
+	int shown = 0;
+};
+
+// Opened by what its owner's menu was asked for, as Settings is.
+struct opener : QWidget {
+	void contextMenuEvent(QContextMenuEvent *) override
+	{
+		listed one;
+		QTimer::singleShot(0, &one, [&] {
+			offered = one.offered();
+			one.close();
+		});
+		one.exec();
+	}
+	qsizetype offered = -1;
+};
+
+void test_copying_in_dialogs()
+{
+	check(listed().offered() == 1, "a list in a dialog has its Copy");
+	listed_with_menu own;
+	check(own.offered() == 0 && own.shown == 1, "but where the dialog has a menu that is all");
+	opener around;
+	QVBoxLayout in(&around);
+	QListWidget *bare = new QListWidget;
+	in.addWidget(bare);
+	around.show();
+	ask_menu(bare->viewport(), QPoint(5, 5));
+	check(around.offered == 1, "and in one opened by a menu's row");
+}
+
 void test_copying()
 {
 	QTreeWidget tree;
@@ -919,6 +984,7 @@ void test_copying()
 	around.show();
 	ask_menu(bare->viewport(), QPoint(5, 5));
 	check(around.asked == 1, "what a view stands in is asked for a menu once");
+	test_copying_in_dialogs();
 }
 
 }

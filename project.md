@@ -427,7 +427,11 @@ columns and dragged rows go as they are shown, hidden ones not at all (rows
 that a filter hid in a table since 2026-12-28: Qt chooses those too), and a
 cell not chosen beside one that is keeps its place; a view
 with a menu by its own event handler keeps it, which nothing else tells of;
-and where nothing can be chosen the row pointed at is copied.
+and where nothing can be chosen the row pointed at is copied. A `QDialog` takes
+every such question, for the What's This it mostly has none of, so no list in a
+dialog had a Copy until 2026-12-28; now it counts as answered there only if
+something was shown. Nor had one in a window opened from a menu's row, the menu
+being asked for still.
 
 **Still under a finger** (`qtkit_still_lists`, one call for every list): what
 Qt does by itself after a press, and nobody asked for.

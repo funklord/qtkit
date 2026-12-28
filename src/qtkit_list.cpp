@@ -13,6 +13,7 @@
 #include <QClipboard>
 #include <QContextMenuEvent>
 #include <QCoreApplication>
+#include <QDialog>
 #include <QElapsedTimer>
 #include <QEvent>
 #include <QHeaderView>
@@ -30,6 +31,7 @@
 #include <QSet>
 #include <QSignalBlocker>
 #include <QTableView>
+#include <QThread>
 #include <QTimer>
 #include <QTreeView>
 
@@ -815,7 +817,18 @@ protected:
 			return view && static_cast<QKeyEvent *>(event)->matches(QKeySequence::Copy) &&
 			       copy(qtkit_chosen_text(view));
 		}
-		return event->type() == QEvent::ContextMenu && !m_asking && watched->isWidgetType() &&
+		// While somebody is asked, all that he shows for it, in a loop of its own
+		// as well.
+		if (event->type() == QEvent::Show && m_asked.level >= 0 && watched->isWidgetType()) {
+			const QWidget *shown = static_cast<QWidget *>(watched);
+			m_asked.shown |= shown->isWindow() || shown == qtkit_open_sheet();
+		}
+		if (asking()) {
+			if (event->type() == QEvent::ContextMenu)
+				m_asked.dialog = qobject_cast<QDialog *>(watched);
+			return false;
+		}
+		return event->type() == QEvent::ContextMenu && watched->isWidgetType() &&
 		       offer(static_cast<QWidget *>(watched), static_cast<QContextMenuEvent *>(event));
 	}
 
@@ -837,10 +850,12 @@ private:
 		// Everybody who may have a menu for it is asked first, the view and
 		// what it stands in: a view that has one by its own event handler
 		// says nowhere that it has.
-		m_asking = true;
+		const asked before = std::exchange(m_asked, asked{ QThread::currentThread()->loopLevel() });
 		QCoreApplication::sendEvent(on, event);
-		m_asking = false;
-		const bool taken = event->isAccepted();
+		const asked answer = std::exchange(m_asked, before);
+		// A dialog takes every one, for its What's This, and mostly has none: a
+		// list in one had no menu at all.
+		const bool taken = event->isAccepted() && (!answer.dialog || answer.shown);
 		// Or Qt asks what the view stands in once more.
 		event->accept();
 		if (taken || !view)
@@ -864,7 +879,17 @@ private:
 		return true;
 	}
 
-	bool m_asking = false;
+	struct asked {
+		int level = -1; // the event loop it is asked in
+		bool dialog = false; // who had it last is one
+		bool shown = false;
+	};
+
+	// Not in a loop further in: a window opened by the menu that was asked for
+	// has lists of its own.
+	bool asking() const { return m_asked.level == QThread::currentThread()->loopLevel(); }
+
+	asked m_asked;
 };
 
 }
