@@ -22,7 +22,9 @@
 #include <QStyleFactory>
 #include <QStyleOptionButton>
 #include <QStyleOptionViewItem>
+#include <QTabBar>
 #include <QTableWidget>
+#include <QToolButton>
 #include <QVBoxLayout>
 
 #include <cmath>
@@ -149,6 +151,16 @@ void test_touch(QApplication &application)
 	QScrollBar bar(Qt::Vertical);
 	check(bar.sizeHint().width() == 20 && application.style()->pixelMetric(QStyle::PM_ScrollBarSliderMin, nullptr, &bar) >= 48,
 	      "a scroll bar is broader, and the handle of a long list can be taken hold of");
+	QTabBar tabs;
+	for (int page = 0; page < 30; ++page)
+		tabs.addTab(QStringLiteral("page %1").arg(page));
+	tabs.resize(300, tabs.sizeHint().height());
+	tabs.show();
+	QApplication::processEvents();
+	int arrows = 0;
+	for (const QToolButton *arrow : tabs.findChildren<QToolButton *>())
+		arrows += arrow->isVisible() && arrow->width() >= 48 && arrow->height() >= 48;
+	check(arrows == 2, "the arrows of a row of tabs can be hit");
 	QSpinBox number;
 	QComboBox choice;
 	choice.setEditable(true);

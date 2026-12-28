@@ -184,6 +184,11 @@ int qtkit_style::pixelMetric(PixelMetric metric, const QStyleOption *option,
 		if (qtkit_touch())
 			return qMax(k_target, QProxyStyle::pixelMetric(metric, option, widget));
 		break;
+	case PM_TabBarScrollButtonWidth:
+		// The arrows of a row with more tabs than it has room for.
+		if (qtkit_touch())
+			return qMax(k_target, QProxyStyle::pixelMetric(metric, option, widget));
+		break;
 	case PM_ScrollBarExtent:
 		if (qtkit_touch())
 			return qMax(k_bar, QProxyStyle::pixelMetric(metric, option, widget));
