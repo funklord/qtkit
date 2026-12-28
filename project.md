@@ -1158,6 +1158,30 @@ Decides: single-instance
 ruin, and for that a lock in the directory is right. **qtview's remote
 control** keeps its socket too: its commands are its own.
 
+## Upgraded under it {#upgrade}
+
+Status: settled 2026-12-28
+Decides: go-on-as-upgraded
+
+`include/qtkit/qtkit_upgrade.h`. Written twice on one day, both read in full:
+diskcfgd's `src/self_replaced` with its `main()`, and dirigent's
+`src/core/process.cpp` with `src/gui/main.cpp`. A program behind its icon in the
+panel runs the old file until the next login; diskcfgd's window showed for four days
+a fault that its upgrade had mended. netcfgd, hydra, beerssh and bbq-predictor
+have such an icon too.
+
+| Part | Taken from | Why, and what the other did |
+|---|---|---|
+| The kernel's word that the file is gone, at two looks a minute apart | both | dpkg may not have done with what it needs |
+| The same file at both, by its number, size and time | new | another upgrade may come between |
+| The new one asked for its version first | dirigent | diskcfgd ended, and was gone where the new one did not start |
+| Asked without waiting for it | new | dirigent's window waits up to five seconds |
+| Only with no window shown, the panel's own not counted | dirigent | diskcfgd goes on with its window up where there is no panel, and it opens again |
+| The program asked too | dirigent, for its drafts | |
+| Run as `main()` has returned | both | what is kept is written, and the name the next copy asks for is free |
+| The words as the kernel has them | new | `QApplication` takes its own out of `main()`'s; both keep a copy from before |
+| `qtkit_went_on()`, by the process's number in the environment | new | dirigent takes `--window` out of the words, which is its own; what the program starts has the variable too, and another number |
+
 ## Told to stop {#stop-signals}
 
 Status: settled 2026-12-20

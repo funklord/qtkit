@@ -4,6 +4,7 @@
 #include "qtkit/qtkit_login_start.h"
 #include "qtkit/qtkit_picked.h"
 #include "qtkit/qtkit_single_instance.h"
+#include "qtkit/qtkit_upgrade.h"
 
 #include <QApplication>
 #include <QDir>
@@ -14,11 +15,14 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QTest>
+#include <QTimer>
 #include <QWidget>
 
 #include <atomic>
 #include <csignal>
 #include <cstddef>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <functional>
 #include <thread>
@@ -298,4 +302,78 @@ void test_instance()
 	qtkit_bring_forward(&window);
 	check(window.isVisible() && window.isMaximized() && !window.isMinimized(),
 	      "a window brought forward is as large as it was");
+}
+
+// Says so as it starts, and is at a window for the first half second.
+int upgraded(QApplication &application)
+{
+	std::printf("started %d %s\n", qtkit_went_on(), application.arguments().last().toLocal8Bit().constData());
+	std::fflush(stdout);
+	if (qtkit_went_on())
+		return 0;
+	application.setQuitOnLastWindowClosed(false);
+	QWidget window;
+	window.show();
+	QTimer::singleShot(500, &window, &QWidget::hide);
+	bool late = false;
+	QTimer::singleShot(30000, &application, [&] {
+		late = true;
+		application.quit();
+	});
+	qtkit_go_on_as_upgraded(application, [&] {
+		// Asked only with nobody at a window.
+		if (window.isVisible())
+			std::printf("asked at a window\n");
+		return !QFile::exists(QCoreApplication::applicationDirPath() + QStringLiteral("/busy"));
+	});
+	const int code = application.exec();
+	if (late)
+		std::_Exit(3);
+	std::printf("ended\n");
+	return code;
+}
+
+void test_upgrade()
+{
+	QTemporaryDir folder;
+	const QString program = folder.filePath(QStringLiteral("a program")), next = folder.filePath(QStringLiteral("next")),
+	              busy = folder.filePath(QStringLiteral("busy"));
+	check(QFile::copy(QCoreApplication::applicationFilePath(), program), "a program to upgrade");
+	const auto put = [&](const QString &what) {
+		// As dpkg does.
+		check(rename(QFile::encodeName(what).constData(), QFile::encodeName(program).constData()) == 0, "another in its place");
+	};
+	const auto made = [](const QString &path, const QByteArray &text) {
+		QFile file(path);
+		return file.open(QIODevice::WriteOnly) && file.write(text) == text.size() &&
+		       file.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+	};
+	QProcess run;
+	QProcessEnvironment around = QProcessEnvironment::systemEnvironment();
+	around.insert(QStringLiteral("QTKIT_UPGRADE_MS"), QStringLiteral("50"));
+	run.setProcessEnvironment(around);
+	run.start(program, { QStringLiteral("--upgraded"), QStringLiteral("a word") });
+	QByteArray said, logged;
+	const auto until = [&](const QByteArray &words, int ms) {
+		return QTest::qWaitFor([&] {
+			said += run.readAllStandardOutput();
+			logged += run.readAllStandardError();
+			return said.contains(words) || logged.contains(words);
+		}, ms);
+	};
+	check(until("started 0 a word\n", 15000), "it starts as itself");
+	check(made(next, "#!/bin/sh\nexit 1\n"), "one that does not start");
+	put(next);
+	check(until("does not start", 15000) && run.state() == QProcess::Running, "and stays that where the new one does not start");
+	check(made(busy, "x") && QFile::copy(QCoreApplication::applicationFilePath(), next), "one that does");
+	put(next);
+	check(!until("started 1", 700) && run.state() == QProcess::Running, "nor while the program is at something");
+	const qint64 number = run.processId();
+	QFile::remove(busy);
+	check(until("started 1 a word\n", 15000) && said.contains("ended\nstarted 1") && run.processId() == number,
+	      "then it ends as ever and goes on as the new one, with the words it had");
+	check(run.waitForFinished(15000) && run.exitCode() == 0 && !said.contains("asked at a window"),
+	      "having waited for its window to be closed");
+	run.kill();
+	run.waitForFinished(5000);
 }

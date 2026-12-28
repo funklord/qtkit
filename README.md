@@ -308,6 +308,7 @@ What a window or a page takes into use itself, each explained in its header unde
 | colours of one's own | `qtkit_contrast.h` | `qtkit_readable()`, `qtkit_dim()` |
 | a notification | `qtkit_notifier.h` | `qtkit_notifier::of_platform()` |
 | a start at the login | `qtkit_login_start.h` | `qtkit_start_with_login()` |
+| a program behind its icon, upgraded | `qtkit_upgrade.h` | `qtkit_go_on_as_upgraded()`, and `qtkit_went_on()` before showing a window |
 | the screen kept on | `qtkit_awake.h` | `qtkit_awake` |
 | a full screen, on another monitor too | `qtkit_full_screen.h` | `qtkit_fill_screen()` |
 | a file picked on Android, or handed over | `qtkit_picked.h`, `qtkit_opened.h` | `qtkit_open_picked()`, `qtkit_on_opened()` |

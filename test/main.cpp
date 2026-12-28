@@ -60,6 +60,7 @@
 
 #include <csignal>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 #include <memory>
 #include <utility>
@@ -1046,7 +1047,12 @@ int main(int argc, char **argv)
 	// Before the application exists, so no platform theme answers for the
 	// desktop under test.
 	qputenv("QT_QPA_PLATFORMTHEME", "");
+	// The upgraded one is asked it first.
+	if (argc == 2 && std::strcmp(argv[1], "--version") == 0)
+		return 0;
 	QApplication application(argc, argv);
+	if (application.arguments().value(1) == QLatin1String("--upgraded"))
+		return upgraded(application);
 	if (application.arguments().value(1) == QLatin1String("--stopped"))
 		return stopped(application, application.arguments().value(2).toLatin1());
 	if (application.arguments().contains(QLatin1String("--start"))) {
@@ -1093,6 +1099,7 @@ int main(int argc, char **argv)
 	test_back(application);
 	test_sheet(application);
 	test_instance();
+	test_upgrade();
 	test_start_apart();
 	test_text(application);
 	test_plain(application);
