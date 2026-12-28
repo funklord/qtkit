@@ -714,7 +714,11 @@ moves it *down* by 120 pixels, a black strip over it, with qtkit's bars mend or
 without. Qt chooses that in `QtInputDelegate.updateSoftInputMode()`. Qt's class
 could be told otherwise from here, and is not: a page that cannot scroll is
 squeezed by `adjustResize` where it was moved, so it is each program's to take.
-The README asks for it and the log says where it is missing. Found as
+The README asks for it and the log says where it is missing. diskcfgd tried it and
+left it out (2026-12-28): headers, two rows of tabs and a footer kept their height
+over a form that was squeezed to nothing. Whether the parts round a form should go
+while the keyboard is up is open: which of them can is the program's to say, and
+no program has asked for it. Found as
 `finger/step` "failed on slow machines": it failed on a quiet one, in the
 package without it, each time.
 

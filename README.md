@@ -184,7 +184,10 @@ started anew. `qtkit_start(app)` does it with the rest.
 manifest, and put a form in `qtkit_form_area()`: the window is then as high as
 the keyboard leaves it, and the field written in stays in sight. Without it Qt
 has Android move the whole window, and for a field at the top of it that is
-down: a black strip where the clock was, and the page lower by as much.
+down: a black strip where the clock was, and the page lower by as much. Not where
+what stands over and under the form is itself as high as the keyboard leaves the
+window: the form is what gives way, down to nothing (diskcfgd). There, put those
+parts into what scrolls, or leave the line out.
 
 **On a phone before Android 11** Qt ends a program that has a scroll bar as
 soon as a screen reader asks about it. With qtkit in the program it does not,
@@ -235,18 +238,92 @@ As a submodule, and one line in the program's `.pro`:
     QT += dbus                      # optional: the portal and the notifier
     include(qtkit/qtkit.pri)
 
-after the `.pro`'s own `SOURCES =` line; then, after the `QApplication`
-exists:
+after the `.pro`'s own `SOURCES =` line. Then a whole `main()`, in the order that
+each part needs of the others:
 
+    #include "qtkit/qtkit_back_key.h"
+    #include "qtkit/qtkit_single_instance.h"
     #include "qtkit/qtkit_start.h"
+    #include "qtkit/qtkit_stop_signals.h"
     #include "qtkit/qtkit_theme.h"
 
-    qtkit_follow_desktop(application);
-    qtkit_start(application);
+    int main(int argc, char **argv)
+    {
+        QApplication application(argc, argv);
+        QGuiApplication::setDesktopFileName("se.example.thing");
+        QStringList files;                      // whole paths: the copy that runs
+        for (const QString &file : application.arguments().mid(1))  // has its own folder
+            files << QFileInfo(file).absoluteFilePath();
+        qtkit_single_instance one("thing");
+        if (one.claim(files) == qtkit_single_instance::outcome::another)
+            return 0;
+        qtkit_theme *theme = qtkit_follow_desktop(application);
+        theme->set_choice(qtkit_choice_from_name(QSettings().value("theme").toString()));
+        qtkit_start(application);
+        qtkit_on_stop_signals();
+        main_window window(theme);
+        qtkit_back_key back(application);
+        one.on_asked([&](const QStringList &given) {
+            qtkit_bring_forward(&window);
+            window.open(given);
+        });
+        window.open(files);
+        window.show();
+        return application.exec();
+    }
 
-The second puts on every mend of a whole program named above, and those that
-come later. One that a program does its own way is left out by name, as in
-`qtkit_start(application, qtkit_mend_scroll_lists_by_finger)`.
+Two of them are the least: `qtkit_follow_desktop()`, and `qtkit_start()`, which
+puts on every mend that asks nothing of the program, and those that come later.
+One that a program does its own way is left out by name, as in
+`qtkit_start(application, qtkit_mend_scroll_lists_by_finger)`. `set_choice()` is
+for a setting of light, dark or as the desktop has it, and works at once; "as the
+desktop has it" is best kept as no key at all.
+
+What a window or a page takes into use itself, each explained in its header under
+`include/qtkit/`:
+
+| For | Header | Call or class |
+|---|---|---|
+| a settings page or a dialog's form | `qtkit_fit.h` | `qtkit_stack_form(form, page)`, then `new qtkit_form_area(page)` |
+| help beside a field | `qtkit_wrapping_label.h` | `qtkit_note(words)` in the form's next row, and `qtkit_attach_notes(form)` when all are there |
+| a tick box with a sentence | `qtkit_wrapping_check.h` | `qtkit_wrapping_check` |
+| the wheel over a page of fields | `qtkit_wheel.h` | `qtkit_wheel_to_page(dialog)` |
+| a page dragged by a finger | `qtkit_finger.h` | `qtkit_scroll_by_finger(area)` |
+| a window that opens as it was left | `qtkit_fit.h` | `qtkit_keep_window(window, load, save)` |
+| pages, tabs, a cut label, a fold | `qtkit_fit.h` | `qtkit_page_stack`, `qtkit_tabs`, `qtkit_elided_label`, `qtkit_fold` |
+| a list's columns | `qtkit_list.h` | `qtkit_fill_column()`, `qtkit_narrow_columns()`, `qtkit_wrap_columns()` |
+| a list by the keys, and its search field | `qtkit_list.h` | `qtkit_open_by_keys()`, `qtkit_find_by_keys()` |
+| an empty list | `qtkit_list.h` | `qtkit_say_when_empty()` |
+| a list filled again | `qtkit_list.h`, `qtkit_refill.h` | `qtkit_keep_place`, and `qtkit_refill` for when |
+| a menu at a place, a message | `qtkit_sheet.h` | `qtkit_popup_menu()`, `qtkit_show_message()` |
+| what happened, an undo | `qtkit_notice.h` | `qtkit_notice_bar` |
+| progress | `qtkit_wait_bar.h` | `qtkit_wait_bar` |
+| finding in a text | `qtkit_find_bar.h` | `qtkit_find_bar`, which asks the program to search |
+| tabs with long names, a phone's sections | `qtkit_navigation.h` | `qtkit_tab_strip`, `qtkit_bottom_bar` |
+| buttons that wrap | `qtkit_flow_layout.h` | `qtkit_flow_layout` |
+| "?", three dots, a button that is on | `qtkit_button.h` | `qtkit_help_button()`, `qtkit_overflow_button()`, `qtkit_show_active()` |
+| a field with names to choose from, or that grows | `qtkit_field.h` | `qtkit_choice_edit`, `qtkit_line_box` |
+| a password | `qtkit_secret.h` | `qtkit_show_button(field)`, `qtkit_copy_secret(text)` |
+| colours of one's own | `qtkit_contrast.h` | `qtkit_readable()`, `qtkit_dim()` |
+| a notification | `qtkit_notifier.h` | `qtkit_notifier::of_platform()` |
+| a start at the login | `qtkit_login_start.h` | `qtkit_start_with_login()` |
+| the screen kept on | `qtkit_awake.h` | `qtkit_awake` |
+| a file picked on Android, or handed over | `qtkit_picked.h`, `qtkit_opened.h` | `qtkit_open_picked()`, `qtkit_on_opened()` |
+| why the program ended before | `qtkit_ended.h` | `qtkit_ends_since()` |
+
+**A phone's layout** calls `qtkit_set_touch(true)` for controls of a finger's size.
+To see it on a desktop, `qtkit_set_finger(1)` and `qtkit_set_in_window(true)` at the
+start are a finger and Android's menus inside the window. A menu bar that is hidden
+there takes the shortcuts of its actions with it: add those to the window too.
+
+**On Android** Qt 6.12 is what this is tried with, and Qt's private headers are
+used. Begin from Qt's own `AndroidManifest.xml`, and give the activity
+`android:windowSoftInputMode="adjustResize"`, `density` among its `configChanges`
+for the display size, and, to go on in the background,
+`<meta-data android:name="android.app.background_running" android:value="true"/>`.
+A drawable named `ic_notification` is a notification's small picture.
+
+Why each is as it is, and what was tried instead, is in [project.md](project.md).
 
 ## Building
 
