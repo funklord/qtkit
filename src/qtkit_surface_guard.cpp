@@ -10,6 +10,8 @@
 #include <QAccessible>
 #include <QElapsedTimer>
 #include <QEvent>
+#include <QInputMethod>
+#include <QInputMethodQueryEvent>
 #include <QJniEnvironment>
 #include <QJniObject>
 #include <QLoggingCategory>
@@ -30,6 +32,7 @@
 
 #include <memory>
 #include <typeinfo>
+#include <utility>
 
 namespace {
 
@@ -42,6 +45,8 @@ constexpr int k_arrive_ms = 1000;  // for Android's thread to come
 // takes the lock meanwhile.
 constexpr int k_hold_ms = 50;
 constexpr int k_settled_ms = 300; // after a window came or went
+// The keyboard goes on asking for so long after its field has lost the focus.
+constexpr int k_keyboard_ms = 5000;
 constexpr int k_android_content = 0x01020002; // android.R.id.content
 
 struct meeting {
@@ -49,10 +54,11 @@ struct meeting {
 	QSemaphore go;
 };
 
-// Qt 6.12 makes a window's surface at its first drawing, and aborts where an
-// accessibility query is under way at that moment: both want the one lock
+// Qt 6.12 makes a window's surface at its first drawing, and aborts where a
+// query of Android's is under way at that moment: both want the one lock
 // that keeps its thread and Android's from waiting for each other. TalkBack
-// asks about a window just as it comes up.
+// asks about a window just as it comes up; and the keyboard asks what is round
+// the caret, and is still at it when a button beside the field opens a dialog.
 //
 // So the surface is made here first, at a moment chosen for it: the queries
 // under way answered, Android's thread held so that no other begins, and the
@@ -75,6 +81,11 @@ public:
 			if (m_away)
 				m_made.clear();
 		});
+		connect(qGuiApp, &QGuiApplication::focusObjectChanged, this, [this](QObject *now) {
+			if (std::exchange(m_in_field, takes_text(now)))
+				m_field_left.start();
+		});
+		m_in_field = takes_text(QGuiApplication::focusObject());
 	}
 
 protected:
@@ -93,17 +104,36 @@ protected:
 			if (m_made.remove(watched) && QAccessible::isActive())
 				m_settled.start();
 		} else if (event->type() == QEvent::Expose && !m_making && !(m_away && behind()) &&
-		           QAccessible::isActive() &&
+		           asked_about() &&
 		           window->isTopLevel() && window->isVisible() && !m_made.contains(watched)) {
 			m_made.insert(watched);
 			make_surface(window);
-			lift_the_reader();
-			m_settled.start();
+			if (QAccessible::isActive()) {
+				lift_the_reader();
+				m_settled.start();
+			}
 		}
 		return false;
 	}
 
 private:
+	static bool takes_text(QObject *object)
+	{
+		if (!object)
+			return false;
+		QInputMethodQueryEvent asked(Qt::ImEnabled);
+		QCoreApplication::sendEvent(object, &asked);
+		return asked.value(Qt::ImEnabled).toBool();
+	}
+
+	// Whether Android may be asking this program something: a reader at any
+	// time, the keyboard while there is a field for it and a while after.
+	bool asked_about() const
+	{
+		return QAccessible::isActive() || m_in_field || QGuiApplication::inputMethod()->isVisible() ||
+		       (m_field_left.isValid() && m_field_left.elapsed() < k_keyboard_ms);
+	}
+
 	static bool behind() { return QGuiApplication::applicationState() <= Qt::ApplicationHidden; }
 
 	void make_surface(QWindow *window)
@@ -131,8 +161,8 @@ private:
 			held = QtAndroidPrivate::acquireAndroidDeadlockProtector();
 		}
 		if (!held) {
-			qCWarning(surface_log, "a window's surface is left to Qt, which may end the program: an "
-			          "accessibility query kept the lock for %lld ms", waited.elapsed());
+			qCWarning(surface_log, "a window's surface is left to Qt, which may end the program: a "
+			          "query of Android's kept the lock for %lld ms", waited.elapsed());
 			return;
 		}
 		if (!still) {
@@ -295,6 +325,8 @@ private:
 	bool m_making = false;
 	// Put behind, which is not to be taken for the state it starts in.
 	bool m_away = false;
+	bool m_in_field = false; // the focus
+	QElapsedTimer m_field_left;
 	QTimer m_settled;
 	QPointer<QWindow> m_dot;
 };

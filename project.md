@@ -803,6 +803,17 @@ the program ended in 10 tries of 10, with it in 0 of 10**. beerssh had 25 of
 25 and 0 of 25 in its own. A window took 0.2 to 0.5 s to come up with it on
 that loaded machine, where beerssh measured 0.1.
 
+**The keyboard asks as a reader does** (2026-12-27). Until then the guard slept
+while no accessibility service ran. But whatever Android's keyboard asks, the
+words round the caret or that it stop composing, takes the same lock until Qt's
+thread has answered, and is under way just as a button beside the field opens a
+dialog: diskcfgd's phone program ended so for somebody with no reader, as it
+joined (2026-12-25, `runOnQtThread()` in Android's log), and laid its page inside
+the window for it. So it works while a field has the focus and for five seconds
+after, and does then only what the abort needs, nothing that is for a reader.
+`make test-phone`, `keyboard-asks`, has the keyboard asking all along as twelve
+dialogs open.
+
 **Both are wanted, and for different things.** A dialog of Qt's is read and
 worked by TalkBack as it should be, so the guard is all it needs. **A menu of
 Qt's is not**: an entry chosen by a double tap does its work and the menu
