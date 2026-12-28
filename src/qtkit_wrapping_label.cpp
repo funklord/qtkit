@@ -12,6 +12,7 @@
 #include <QGuiApplication>
 #include <QMenu>
 #include <QPainter>
+#include <QPointer>
 #include <QResizeEvent>
 #include <QStyle>
 #include <QTextLayout>
@@ -28,12 +29,20 @@ constexpr int k_longest_word = 24;
 constexpr int k_note_gap = 2;
 const char *const note_property = "qtkit_note";
 
+// As QLabel, by what it says and not by the window: a label that had to break
+// a word jumped to the other side.
+Qt::LayoutDirection direction_of(const QString &text)
+{
+	return text.isRightToLeft() ? Qt::RightToLeft : Qt::LeftToRight;
+}
+
 // Lays `text` out in lines of `width`; its height, and in `overflows`
 // whether a line was wider still.
 qreal lay_out(QTextLayout &layout, int width, QTextOption::WrapMode mode, Qt::Alignment alignment,
               bool *overflows = nullptr)
 {
 	QTextOption option(alignment);
+	option.setTextDirection(direction_of(layout.text()));
 	option.setWrapMode(mode);
 	layout.setTextOption(option);
 	qreal height = 0;
@@ -74,20 +83,24 @@ public:
 		// The control at the width it had: a combo box is its own size and
 		// stays it, a field that grew across the form still does.
 		const bool grows = control->expandingDirections() & Qt::Horizontal;
+		const bool taller = control->expandingDirections() & Qt::Vertical;
+		const Qt::Alignment put = control->alignment();
 		if (QWidget *widget = control->widget()) {
-			column->addWidget(widget, 0, grows ? Qt::Alignment() : Qt::AlignLeft);
+			column->addWidget(widget, taller ? 1 : 0, put || grows ? put : Qt::AlignLeft);
 			m_parts << widget;
 		} else if (QLayout *row = control->layout()) {
 			row->setParent(nullptr);
-			column->addLayout(row);
+			column->addLayout(row, taller ? 1 : 0);
+			column->setAlignment(row, put);
+			widgets_of(row);
 		}
 		column->addWidget(note);
 		m_parts << note;
-		for (QWidget *part : std::as_const(m_parts))
+		for (const QPointer<QWidget> &part : std::as_const(m_parts))
 			part->installEventFilter(this);
 		// Its height depends on its width, through the note's, and a form
 		// asks only a widget whose policy says so.
-		QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Minimum);
+		QSizePolicy policy(QSizePolicy::Expanding, taller ? QSizePolicy::MinimumExpanding : QSizePolicy::Minimum);
 		policy.setHeightForWidth(true);
 		setSizePolicy(policy);
 		follow();
@@ -102,11 +115,23 @@ protected:
 	}
 
 private:
+	// Of a row all its widgets: by the note alone, a note hidden took the field
+	// and its button with it.
+	void widgets_of(QLayout *row)
+	{
+		for (int at = 0; at < row->count(); ++at) {
+			if (QWidget *widget = row->itemAt(at)->widget())
+				m_parts << widget;
+			else if (QLayout *inner = row->itemAt(at)->layout())
+				widgets_of(inner);
+		}
+	}
+
 	void follow()
 	{
 		bool any = false;
-		for (const QWidget *part : std::as_const(m_parts))
-			any = any || !part->isHidden();
+		for (const QPointer<QWidget> &part : std::as_const(m_parts))
+			any = any || (part && !part->isHidden());
 		// Never shown with no parent: that would be a window of its own.
 		if (!any)
 			hide();
@@ -114,7 +139,7 @@ private:
 			show();
 	}
 
-	QWidgetList m_parts;
+	QList<QPointer<QWidget>> m_parts;
 };
 
 // A widget comes in an item that is its taker's to free; a layout is its own.
@@ -180,12 +205,13 @@ void attach_in_column(QBoxLayout *column)
 		QWidget *note = column->itemAt(at)->widget();
 		if (!is_note(note) || !takes_a_note(column->itemAt(at - 1)))
 			continue;
+		const int stretch = qMax(column->stretch(at - 1), column->stretch(at));
 		QLayoutItem *taken_note = column->takeAt(at);
 		QLayoutItem *taken = column->takeAt(at - 1);
 		QWidget *pair = new note_pair(taken, note, column->parentWidget());
 		drop_item(taken_note);
 		drop_item(taken);
-		column->insertWidget(at - 1, pair);
+		column->insertWidget(at - 1, pair, stretch);
 		--at;
 	}
 }
@@ -243,7 +269,7 @@ QRect qtkit_wrapping_label::text_rect(const QSize &size) const
 	const QMargins around = contentsMargins();
 	const int edge = margin();
 	QRect rect = QRect(QPoint(), size).marginsRemoved(around + QMargins(edge, edge, edge, edge));
-	const Qt::Alignment across = QStyle::visualAlignment(layoutDirection(), alignment());
+	const Qt::Alignment across = QStyle::visualAlignment(direction_of(text()), alignment());
 	// Half an x where the label has a frame and was told none, as QLabel.
 	const int inner = indent() >= 0 ? indent()
 	                  : frameWidth() > 0 ? fontMetrics().horizontalAdvance(QLatin1Char('x')) / 2 - edge
@@ -252,6 +278,10 @@ QRect qtkit_wrapping_label::text_rect(const QSize &size) const
 		rect.setLeft(rect.left() + inner);
 	if (inner > 0 && (across & Qt::AlignRight))
 		rect.setRight(rect.right() - inner);
+	if (inner > 0 && (across & Qt::AlignTop))
+		rect.setTop(rect.top() + inner);
+	if (inner > 0 && (across & Qt::AlignBottom))
+		rect.setBottom(rect.bottom() - inner);
 	return rect;
 }
 
@@ -337,7 +367,7 @@ void qtkit_wrapping_label::paintEvent(QPaintEvent *event)
 	QPainter painter(this);
 	drawFrame(&painter);
 	const QRect within = text_rect(size());
-	const Qt::Alignment aligned = QStyle::visualAlignment(layoutDirection(), alignment());
+	const Qt::Alignment aligned = QStyle::visualAlignment(direction_of(text()), alignment());
 	QTextLayout layout(in_lines(text()), font());
 	const qreal height = lay_out(layout, within.width(), QTextOption::WrapAtWordBoundaryOrAnywhere,
 	                             aligned & Qt::AlignHorizontal_Mask);
