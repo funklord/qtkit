@@ -2,6 +2,7 @@
 
 #include "qtkit/qtkit_single_instance.h"
 
+#include <QCryptographicHash>
 #include <QDataStream>
 #include <QIODevice>
 #include <QLoggingCategory>
@@ -31,8 +32,13 @@ Q_LOGGING_CATEGORY(instance_log, "qtkit.single_instance", QtInfoMsg)
 // More than a command line is, and a bound on what is read before it is known
 // to be ours.
 constexpr qsizetype k_most = 4 * 1024 * 1024;
-// A copy that has stopped answering is not waited for longer than this.
+// A copy whose queue is full is not waited for longer than this, nor one that
+// has yet to hear what it was sent, which may be making its window still.
 constexpr int k_patience_ms = 2000;
+constexpr int k_hearing_ms = 5000;
+// One that has the name and does not listen yet is about to, or has just ended.
+constexpr int k_attempts = 40;
+constexpr int k_between_us = 5000;
 // The other side writes as it connects; this is for one put aside between.
 constexpr int k_read_ms = 250;
 
@@ -94,6 +100,28 @@ bool read_all(int socket, QByteArray *said)
 	return false;
 }
 
+enum class hearing { heard, gone, silent };
+
+// The other side closes once it has read to the end. One that ends without
+// having taken this up is told of by the kernel in another way.
+hearing wait_heard(int socket)
+{
+	shutdown(socket, SHUT_WR);
+	QElapsedTimer clock;
+	clock.start();
+	for (;;) {
+		const int left = int(k_hearing_ms - clock.elapsed());
+		pollfd ready = { socket, POLLIN, 0 };
+		const int now = left > 0 ? poll(&ready, 1, left) : 0;
+		if (now < 0 && errno == EINTR)
+			continue;
+		if (now <= 0)
+			return hearing::silent;
+		char none;
+		return read(socket, &none, 1) >= 0 ? hearing::heard : hearing::gone;
+	}
+}
+
 #endif
 
 }
@@ -110,6 +138,12 @@ qtkit_single_instance::qtkit_single_instance(const QString &program, QObject *pa
 	m_name += '-' + QByteArray::number(qulonglong(getuid()));
 #endif
 	m_name += '-' + display;
+#ifdef Q_OS_LINUX
+	// The kernel's room for one; what is past it was cut off, and two programs
+	// alike until there were one.
+	if (m_name.size() > qsizetype(sizeof(sockaddr_un::sun_path)) - 1)
+		m_name = "qtkit-" + QCryptographicHash::hash(m_name, QCryptographicHash::Sha256).toHex();
+#endif
 }
 
 #if defined(Q_OS_LINUX) && !defined(Q_OS_ANDROID)
@@ -143,7 +177,7 @@ bool qtkit_single_instance::listen_on(const QByteArray &name)
 qtkit_single_instance::outcome qtkit_single_instance::claim(const QStringList &words, bool ask)
 {
 	// Again where the one that had the name ended between the two questions.
-	for (int attempt = 0; attempt < 3; ++attempt) {
+	for (int attempt = 0; attempt < k_attempts; ++attempt) {
 		if (m_held >= 0 || listen_on(m_name))
 			return outcome::first;
 		if (errno != EADDRINUSE) {
@@ -163,8 +197,10 @@ qtkit_single_instance::outcome qtkit_single_instance::claim(const QStringList &w
 		if (::connect(other, reinterpret_cast<sockaddr *>(&address), length) != 0) {
 			const int why = errno;
 			close(other);
-			if (why == ECONNREFUSED)
+			if (why == ECONNREFUSED) {
+				usleep(k_between_us);
 				continue;
+			}
 			qCWarning(instance_log, "the copy that runs already does not answer (%s)", std::strerror(why));
 			return outcome::another;
 		}
@@ -179,10 +215,20 @@ qtkit_single_instance::outcome qtkit_single_instance::claim(const QStringList &w
 			QDataStream stream(&said, QIODevice::WriteOnly);
 			stream.setVersion(QDataStream::Qt_6_0);
 			stream << words;
-			m_handed_over = said.size() <= k_most && send_all(other, said);
+			const hearing now = said.size() > k_most        ? hearing::silent
+			                    : !send_all(other, said) ? (errno == EPIPE || errno == ECONNRESET ? hearing::gone
+			                                                                                     : hearing::silent)
+			                                             : wait_heard(other);
+			if (now == hearing::gone) {
+				close(other);
+				qCInfo(instance_log, "the copy that ran ended as it was asked");
+				usleep(k_between_us);
+				continue;
+			}
+			m_handed_over = now == hearing::heard;
 			if (!m_handed_over)
-				qCWarning(instance_log, "the copy that runs already did not take %lld word(s)",
-				          qlonglong(words.size()));
+				qCWarning(instance_log, "the copy that runs already has not taken %lld word(s) in %d ms",
+				          qlonglong(words.size()), k_hearing_ms);
 		}
 		close(other);
 		qCInfo(instance_log, "a copy runs already%s", m_handed_over ? ", and was asked" : "");

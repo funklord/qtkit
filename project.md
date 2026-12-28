@@ -1081,8 +1081,9 @@ Decides: single-instance
 | Words handed over, files or addresses | hydra, qtview | the others say "show" and nothing more |
 | What came before there was a window kept for it | hydra, netcfgd | one that comes at a login, before the window is made |
 | Looked for and not asked, at a login | netcfgd, dirigent | |
-| No wait on a copy that hangs past two seconds | new | connecting to one waits for good once its queue is full, in netcfgd's and diskcfgd's: every later launch hung |
-| Claimed after all where the other ended meanwhile | new | netcfgd's and diskcfgd's went on without the name, and the next launch made two |
+| Said to have the words once it has read them | new (2026-12-28) | they were in the kernel's queue and nobody's: a copy that hung was "brought forward" sixteen times, and one that was ending took the files with it. Now that one's name is claimed |
+| No wait on a copy that hangs past a few seconds | new | connecting to one waits for good once its queue is full, in netcfgd's and diskcfgd's: every later launch hung |
+| Claimed after all where the other ended meanwhile | new | netcfgd's and diskcfgd's went on without the name, and the next launch made two. Tried for 200 ms: another that is just taking the name does not listen yet, and one pair in 400 started together both went on |
 | The window raised as large as it was | netcfgd, diskcfgd | dirigent's `showNormal()` makes a maximised one small |
 
 **hydra keeps its own**: what it guards is a directory that two writers

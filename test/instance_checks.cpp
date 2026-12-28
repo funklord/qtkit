@@ -16,11 +16,16 @@
 #include <QTest>
 #include <QWidget>
 
+#include <atomic>
+#include <csignal>
 #include <cstddef>
 #include <cstring>
+#include <functional>
+#include <thread>
 
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 namespace {
@@ -134,6 +139,86 @@ void test_login_start()
 
 }
 
+// claim() of a copy that finds another, beside this program's loop, which is
+// the other's: it waits to hear that its words were read.
+outcome ask_apart(qtkit_single_instance &later, const QStringList &words, bool ask = true)
+{
+	outcome found = outcome::first;
+	std::atomic<bool> done{ false };
+	std::thread apart([&] {
+		found = later.claim(words, ask);
+		done = true;
+	});
+	(void)QTest::qWaitFor([&] { return done.load(); }, 20000);
+	apart.join();
+	return found;
+}
+
+// The first copy of `program`, a process that does `then` once it is that.
+pid_t first_apart(const QString &program, const std::function<void()> &then)
+{
+	int told[2];
+	if (pipe(told) != 0)
+		return -1;
+	const pid_t child = fork();
+	if (child == 0) {
+		alarm(30);
+		qtkit_single_instance *one = new qtkit_single_instance(program);
+		const char said = one->claim() == outcome::first ? 'y' : 'n';
+		(void)!write(told[1], &said, 1);
+		then();
+		_exit(0);
+	}
+	char said = 'n';
+	(void)!read(told[0], &said, 1);
+	close(told[0]);
+	close(told[1]);
+	check(child > 0 && said == 'y', "a copy apart is the first");
+	return child;
+}
+
+void test_instance_apart()
+{
+	const QString hangs = QStringLiteral("qtkit-suite-hangs-%1").arg(getpid());
+	const pid_t hung = first_apart(hangs, [] { pause(); });
+	kill(hung, SIGSTOP);
+	QElapsedTimer clock;
+	clock.start();
+	qtkit_single_instance later(hangs);
+	check(later.claim({ "a" }) == outcome::another && !later.handed_over() && clock.elapsed() < 10000,
+	      "words that a hung copy never read are not said to be handed over");
+	kill(hung, SIGKILL);
+	waitpid(hung, nullptr, 0);
+
+	const QString ends = QStringLiteral("qtkit-suite-ends-%1").arg(getpid());
+	const pid_t ending = first_apart(ends, [] { usleep(700000); });
+	qtkit_single_instance after(ends);
+	check(after.claim({ "a" }) == outcome::first, "and the name of one that was ending is claimed");
+	waitpid(ending, nullptr, 0);
+
+	// Another copy between taking the name and listening for it.
+	const QString starts = QStringLiteral("qtkit-suite-starts-%1").arg(getpid());
+	const QByteArray name = "qtkit-" + starts.toUtf8() + '-' + QByteArray::number(qulonglong(getuid())) + "-:7";
+	sockaddr_un address = {};
+	address.sun_family = AF_UNIX;
+	std::memcpy(address.sun_path + 1, name.constData(), size_t(name.size()));
+	const int starting = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
+	check(bind(starting, reinterpret_cast<sockaddr *>(&address),
+	           socklen_t(offsetof(sockaddr_un, sun_path) + 1 + size_t(name.size()))) == 0, "a name is taken");
+	std::thread listens([&] {
+		usleep(30000);
+		listen(starting, 16);
+	});
+	qtkit_single_instance beside(starts);
+	check(beside.claim({}, false) == outcome::another, "two started together are not both alone");
+	listens.join();
+	close(starting);
+
+	const QString same = QString(120, QLatin1Char('x'));
+	qtkit_single_instance one(same + QLatin1Char('1')), two(same + QLatin1Char('2'));
+	check(one.claim() == outcome::first && two.claim() == outcome::first, "two long names alike at the start are two");
+}
+
 void test_instance()
 {
 	test_login_start();
@@ -146,7 +231,7 @@ void test_instance()
 		qtkit_single_instance one(program);
 		check(one.claim() == outcome::first && one.claim() == outcome::first, "the first copy is the one");
 		qtkit_single_instance second(program);
-		check(second.claim({ "a file\nof two lines", QString::fromUtf8("\xc3\xa5") }) == outcome::another &&
+		check(ask_apart(second, { "a file\nof two lines", QString::fromUtf8("\xc3\xa5") }) == outcome::another &&
 		          second.handed_over(),
 		      "the second is told so, and hands over its words");
 		QTest::qWait(20);
@@ -155,7 +240,7 @@ void test_instance()
 		      "which are kept until there is a window to show them in");
 		qputenv("DISPLAY", ":7.1");
 		qtkit_single_instance third(program);
-		check(third.claim() == outcome::another, "another screen is the same desktop");
+		check(ask_apart(third, {}) == outcome::another, "another screen is the same desktop");
 		QTest::qWait(20);
 		check(heard.size() == 2 && heard.last().isEmpty(), "no words ask for the window alone");
 		qputenv("DISPLAY", ":8");
@@ -179,11 +264,14 @@ void test_instance()
 		close(peer);
 		check(heard.size() == 2 && clock.elapsed() < 2000, "what makes no sense is not followed, nor waited for long");
 
-		// It hangs: nobody answers, and its queue fills.
+		// It hangs: nobody answers, and its queue is full.
+		QList<int> queued;
+		for (int waiting = 0; waiting < 17; ++waiting)
+			queued << strange_peer(name);
 		clock.restart();
 		QList<qtkit_single_instance::outcome> found;
 		bool last_taken = true;
-		for (int launch = 0; launch < 40 && last_taken; ++launch) {
+		for (int launch = 0; launch < 3 && last_taken; ++launch) {
 			qtkit_single_instance late(program);
 			found << late.claim({ "y" });
 			last_taken = late.handed_over();
@@ -191,9 +279,12 @@ void test_instance()
 		check(!last_taken && !found.contains(outcome::first) && !found.contains(outcome::alone) &&
 		          clock.elapsed() < 10000,
 		      "a copy that hangs does not hold the next launch, which still knows of it");
+		for (const int each : std::as_const(queued))
+			close(each);
 	}
 	qtkit_single_instance after(program);
 	check(after.claim() == outcome::first, "and once it has ended, however it did, the name is free");
+	test_instance_apart();
 	qputenv("DISPLAY", display_was);
 	if (!wayland_was.isEmpty())
 		qputenv("WAYLAND_DISPLAY", wayland_was);

@@ -44,8 +44,9 @@ public:
 	// copy is only looked for, as at a login, where none wants a window.
 	outcome claim(const QStringList &words = {}, bool ask = true);
 
-	// Whether `another` took the words. False where it has stopped answering,
-	// and somebody may want to be told that nothing will open.
+	// Whether `another` took the words, which claim() waits some seconds to
+	// hear. False where it has stopped answering, and somebody may want to be
+	// told that nothing will open.
 	bool handed_over() const { return m_handed_over; }
 
 	// What to do with a later copy's words, those included that came before
