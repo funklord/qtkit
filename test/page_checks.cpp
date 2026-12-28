@@ -14,20 +14,20 @@
 #include "qtkit/qtkit_wait_bar.h"
 
 #include <memory>
-#include <QMimeData>
-#include <QDragEnterEvent>
-#include <QDropEvent>
 #include <QAccessible>
 #include <QApplication>
 #include <QComboBox>
-#include <QLineEdit>
 #include <QDialog>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QFocusFrame>
 #include <QHelpEvent>
 #include <QImage>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
+#include <QMimeData>
 #include <QPlainTextEdit>
 #include <QPushButton>
 #include <QScrollArea>
@@ -560,6 +560,19 @@ void test_focus(QApplication &application)
 	window.activateWindow();
 	QTest::qWait(20);
 	check(stood && !meanwhile && framed(), "a dialog closed again leaves the frame where it was");
+
+	qtkit_set_in_window(true);
+	away.show();
+	away.setFocus();
+	QTest::keyClick(&away, Qt::Key_Tab);
+	const bool before_menu = framed();
+	QMenu menu;
+	menu.addAction(QStringLiteral("one"));
+	qtkit_popup_menu(&menu, &list, QPoint());
+	QTest::keyClick(window.focusWidget(), Qt::Key_Escape);
+	QTest::qWait(20);
+	check(before_menu && framed(), "and after a menu's sheet closed by the keys");
+	qtkit_set_in_window(false);
 }
 
 void test_tables(QApplication &application)

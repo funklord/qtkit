@@ -1,6 +1,7 @@
 // qtkit_focus.cpp -- see include/qtkit/qtkit_focus.h.
 
 #include "qtkit/qtkit_focus.h"
+#include "qtkit/qtkit_sheet.h"
 #include "qtkit_once.h"
 
 #include <QAbstractItemView>
@@ -75,8 +76,9 @@ protected:
 				const bool by_keys = back || (m_key_last && (why == Qt::TabFocusReason ||
 				                                             why == Qt::BacktabFocusReason ||
 				                                             why == Qt::ShortcutFocusReason));
-				// A dialog's own widgets have it meanwhile.
-				if (m_left && m_left->window() == widget->window())
+				// A dialog's own widgets have it meanwhile, or a sheet's.
+				const QWidget *sheet = qtkit_open_sheet();
+				if (m_left && m_left->window() == widget->window() && !(sheet && sheet->isAncestorOf(widget)))
 					m_left = nullptr;
 				if (by_keys && shows_nothing(widget))
 					m_ring = new ring(widget);
