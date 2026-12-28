@@ -58,8 +58,7 @@ protected:
 		}
 		event->accept();
 		if (event->type() == QEvent::WhatsThis)
-			QWhatsThis::showText(static_cast<QHelpEvent *>(event)->globalPos(),
-			                     Qt::mightBeRichText(text) ? text : text.toHtmlEscaped(), widget);
+			QWhatsThis::showText(static_cast<QHelpEvent *>(event)->globalPos(), text, widget);
 		return true;
 	}
 };
@@ -142,12 +141,25 @@ void qtkit_show_active(QAbstractButton *button, bool active)
 		return;
 	}
 	button->setProperty(plain_property, button->styleSheet());
+	// As large as before: a style sheet knows nothing of the size the style
+	// gives a button, and the row moved at each lighting.
+	const QSize before = button->sizeHint();
 	// White on this green is 4.9 to 1, whatever the desktop's colours.
-	button->setStyleSheet(
-	    QStringLiteral("%1 { background: #217a3c; color: white; border: 1px solid #217a3c; "
-	                   "border-radius: 2px; padding: 2px 4px; }"
-	                   "%1:checked { border: 2px solid palette(highlight); padding: 1px 3px; }")
-	        .arg(QLatin1String(qobject_cast<QPushButton *>(button) ? "QPushButton" : "QToolButton")));
+	const auto light = [&](const QSize &room) {
+		button->setStyleSheet(
+		    QStringLiteral("%1 { background: #217a3c; color: white; border: 1px solid #217a3c; "
+		                   "border-radius: 2px; padding: 0px; min-width: %2px; min-height: %3px; }"
+		                   "%1:checked { border: 2px solid palette(highlight); min-width: %4px; min-height: %5px; }")
+		        .arg(QLatin1String(qobject_cast<QPushButton *>(button) ? "QPushButton" : "QToolButton"))
+		        .arg(qMax(0, room.width() - 2))
+		        .arg(qMax(0, room.height() - 2))
+		        .arg(qMax(0, room.width() - 4))
+		        .arg(qMax(0, room.height() - 4)));
+	};
+	light(before);
+	// Qt adds three pixels of its own to a tool button that has a sheet.
+	if (const QSize now = button->sizeHint(); now != before)
+		light(before - (now - before));
 }
 
 bool qtkit_shown_active(const QAbstractButton *button)

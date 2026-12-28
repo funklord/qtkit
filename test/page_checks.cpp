@@ -164,7 +164,7 @@ void test_notice()
 	bar->clear();
 	check(!bar->offering() && bar->text() == QLatin1String("no answer from the server"), "which is said after it");
 	bar->say_from_refresh(QString());
-	check(bar->isHidden(), "and it clears what it said itself");
+	check(bar->isHidden(), "and cleared by the next");
 
 	int first = 0, second = 0;
 	const QString question = QStringLiteral(
@@ -747,6 +747,13 @@ void test_buttons()
 	qtkit_show_active(&button, true);
 	check(qtkit_shown_active(&button) && middle().green() > middle().red() + 40,
 	      "a button whose inside is going is green");
+	QPushButton twin(QStringLiteral("FX"));
+	twin.setStyleSheet(button.property("qtkit_plain_style").toString());
+	QToolButton tool, tool_twin;
+	tool.setText(QStringLiteral("Mix"));
+	tool_twin.setText(QStringLiteral("Mix"));
+	qtkit_show_active(&tool, true);
+	check(button.sizeHint() == twin.sizeHint() && tool.sizeHint() == tool_twin.sizeHint(), "and as large as it was");
 	qtkit_show_active(&button, false);
 	check(middle() == before && button.styleSheet().contains(QLatin1String("red")),
 	      "and what it was when it stops, its own style sheet back");
@@ -755,7 +762,7 @@ void test_buttons()
 	QVBoxLayout column(&window);
 	QToolButton *help = qtkit_help_button(&window);
 	QPushButton *act = new QPushButton(QStringLiteral("x"));
-	act->setToolTip(QStringLiteral("Erases <i>nothing</i>"));
+	act->setToolTip(QStringLiteral("Cut & \"paste\""));
 	QWidget *silent = new QWidget;
 	column.addWidget(help);
 	column.addWidget(act);
@@ -774,6 +781,28 @@ void test_buttons()
 	check(!answers(silent), "one with nothing to say has none");
 	help->click();
 	check(!QWhatsThis::inWhatsThisMode(), "pressed again it is over");
+	QHelpEvent pressed(QEvent::WhatsThis, QPoint(2, 2), act->mapToGlobal(QPoint(2, 2)));
+	QApplication::sendEvent(act, &pressed);
+	QTest::qWait(20);
+	QWidget *told = nullptr;
+	for (QWidget *each : QApplication::topLevelWidgets())
+		if (each->inherits("QWhatsThat"))
+			told = each;
+	QImage ours(told ? told->size() : QSize(), QImage::Format_RGB32);
+	if (told)
+		told->render(&ours);
+	QWhatsThis::hideText();
+	QTest::qWait(20);
+	QWhatsThis::showText(act->mapToGlobal(QPoint(2, 2)), act->toolTip(), act);
+	told = nullptr;
+	for (QWidget *each : QApplication::topLevelWidgets())
+		if (each->inherits("QWhatsThat") && each->isVisible())
+			told = each;
+	QImage theirs(told ? told->size() : QSize(1, 1), QImage::Format_RGB32);
+	if (told)
+		told->render(&theirs);
+	QWhatsThis::hideText();
+	check(!ours.isNull() && ours.size() == theirs.size(), "in the words of it, and not in HTML's");
 }
 
 void test_overflow()
