@@ -542,6 +542,10 @@ void test_notifier_without_bus()
 	check(acted == QStringList{ QStringLiteral("alarm=default") },
 	      "notifier: act() is driven without a server");
 	check(notifier.live() == 0, "notifier: nothing is up with no bus");
+	QStringList refused;
+	QObject::connect(&notifier, &qtkit_desktop_notifier::refused, [&](const QString &key, const QString &) { refused << key; });
+	QCoreApplication::processEvents();
+	check(refused == QStringList{ QStringLiteral("alarm") }, "notifier: and whoever asked is told so");
 }
 
 // A desktop's portal that answers when it is told to.

@@ -172,8 +172,11 @@ void qtkit_desktop_notifier::ask_capabilities()
 void qtkit_desktop_notifier::show(const QString &key, const qtkit_notification &notification)
 {
 	Q_EMIT asked(key, notification.summary, notification.actions);
-	if (!m_bus)
+	if (!m_bus) {
+		QMetaObject::invokeMethod(this, [this, key] { Q_EMIT refused(key, QStringLiteral("there is no session bus")); },
+		                          Qt::QueuedConnection);
 		return;
+	}
 	if (!m_capabilities_known) {
 		m_waiting.append({ key, notification });
 		return;
