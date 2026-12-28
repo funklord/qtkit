@@ -13,6 +13,8 @@
 #include <QString>
 #include <QStringList>
 #include <QStyledItemDelegate>
+#include <QTreeWidgetItem>
+#include <QVariant>
 
 #include <functional>
 
@@ -48,6 +50,17 @@ public:
 private:
 	QTreeView *m_view;
 	QList<int> m_columns;
+};
+
+// A row of a QTreeWidget that sorts by what it is worth and not by its words, a
+// price or a date: in a column where `k_value` is set, by that, a row without one
+// last whichever way it is sorted. Words by the language's own order.
+class qtkit_sorted_item : public QTreeWidgetItem {
+public:
+	static constexpr int k_value = Qt::UserRole + 0x716b;
+	using QTreeWidgetItem::QTreeWidgetItem;
+	void set_value(int column, const QVariant &value) { setData(column, k_value, value); }
+	bool operator<(const QTreeWidgetItem &other) const override;
 };
 
 // A click and a double click on a row that was remade between press and

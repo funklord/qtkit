@@ -394,6 +394,31 @@ void test_empty()
 	check(most >= 4.4, "on a style sheet's ground it can be read");
 }
 
+void test_sorted_by_value()
+{
+	QTreeWidget tree;
+	tree.setColumnCount(2);
+	tree.setSortingEnabled(true);
+	const QList<QPair<QString, QVariant>> prices = { { QStringLiteral("900"), 900 },
+		{ QStringLiteral("none"), {} }, { QStringLiteral("1 200"), 1200 }, { QStringLiteral("35"), 35 } };
+	for (const auto &[words, value] : prices) {
+		qtkit_sorted_item *item = new qtkit_sorted_item(&tree, { words, words });
+		if (value.isValid())
+			item->set_value(1, value);
+	}
+	const auto sorted = [&](int column, Qt::SortOrder order) {
+		tree.sortByColumn(column, order);
+		QStringList all;
+		for (int row = 0; row < tree.topLevelItemCount(); ++row)
+			all << tree.topLevelItem(row)->text(0);
+		return all.join(QLatin1Char('/'));
+	};
+	check(sorted(1, Qt::AscendingOrder) == QLatin1String("35/900/1 200/none") &&
+	          sorted(1, Qt::DescendingOrder) == QLatin1String("1 200/900/35/none"),
+	      "rows sort by what they are worth, one worth nothing last");
+	check(sorted(0, Qt::AscendingOrder) == QLatin1String("1 200/35/900/none"), "and by their words where none was given");
+}
+
 void test_many_chosen()
 {
 	QTableWidget table(1500, 5);
@@ -774,6 +799,7 @@ void test_list()
 	test_find_by_keys();
 	test_empty();
 	test_many_chosen();
+	test_sorted_by_value();
 	test_clicks();
 	test_filling();
 	test_narrowing();

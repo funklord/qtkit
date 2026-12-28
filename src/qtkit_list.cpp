@@ -902,3 +902,20 @@ QString qtkit_chosen_text(const QAbstractItemView *view)
 {
 	return view && view->selectionModel() ? text_of(view, view->selectionModel()->selectedIndexes()) : QString();
 }
+
+bool qtkit_sorted_item::operator<(const QTreeWidgetItem &other) const
+{
+	const QTreeWidget *tree = treeWidget();
+	const int column = tree ? tree->sortColumn() : 0;
+	const QVariant value = data(column, k_value), others = other.data(column, k_value);
+	if (value.isValid() != others.isValid())
+		return value.isValid() == (!tree || tree->header()->sortIndicatorOrder() == Qt::AscendingOrder);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+	if (value.isValid())
+		return QVariant::compare(value, others) == QPartialOrdering::Less;
+#else
+	if (value.isValid())
+		return value < others;
+#endif
+	return QString::localeAwareCompare(text(column), other.text(column)) < 0;
+}
