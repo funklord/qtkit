@@ -9,6 +9,7 @@
 #include <QAccessible>
 #include <QApplication>
 #include <QComboBox>
+#include <QDial>
 #include <QDialog>
 #include <QHeaderView>
 #include <QLabel>
@@ -22,11 +23,15 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QScroller>
+#include <QSpinBox>
+#include <QStyleOptionSpinBox>
+#include <QTabBar>
 #include <QTableWidget>
 #include <QTest>
 #include <QThread>
 #include <QTextBrowser>
 #include <QTimer>
+#include <QToolButton>
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
@@ -652,6 +657,107 @@ void test_header()
 	const QPoint edge(99, on->height() / 2);
 	finger(on, edge, edge + QPoint(80, 0), 10);
 	check(table.columnWidth(0) > 160, "a finger makes a column wider by its header");
+
+	QTableWidget wide(30, 8);
+	wide.resize(300, 300);
+	for (int column = 0; column < 8; ++column)
+		wide.setColumnWidth(column, 100);
+	qtkit_scroll_by_finger(&wide);
+	wide.setSortingEnabled(true);
+	wide.show();
+	QTest::qWait(50);
+	on = wide.horizontalHeader()->viewport();
+	finger(on, edge, edge - QPoint(50, 0), 10);
+	check(qAbs(wide.columnWidth(0) - 50) <= 2 && wide.horizontalScrollBar()->value() == 0,
+	      "and narrower, the table standing still that could go along");
+	const int sorted = wide.horizontalHeader()->sortIndicatorSection();
+	finger(on, QPoint(220, 10), QPoint(100, 10), 10);
+	check(wide.horizontalHeader()->sortIndicatorSection() == sorted && wide.horizontalScrollBar()->value() == 0,
+	      "nor is it sorted or scrolled by a finger drawn along it");
+}
+
+// Each thing on a page that made something of the finger that scrolled it.
+void test_page_of_fields()
+{
+	QScrollArea area;
+	QWidget *inside = new QWidget;
+	QVBoxLayout *column = new QVBoxLayout(inside);
+	QLineEdit *line = new QLineEdit(QStringLiteral("server.example.org"));
+	QPlainTextEdit *text = new QPlainTextEdit(QStringLiteral("one line\nand another\nand a third"));
+	text->setFixedHeight(80);
+	QSpinBox *number = new QSpinBox;
+	number->setRange(0, 1000);
+	number->setValue(500);
+	QLabel *label = new QLabel(QStringLiteral("<a href='x'>a link as wide as this</a>"));
+	label->setTextFormat(Qt::RichText);
+	QTabBar *tabs = new QTabBar;
+	tabs->addTab(QStringLiteral("first"));
+	tabs->addTab(QStringLiteral("second"));
+	QToolButton *more = new QToolButton;
+	QMenu menu;
+	menu.addAction(QStringLiteral("one"));
+	more->setText(QStringLiteral("more"));
+	more->setMenu(&menu);
+	more->setPopupMode(QToolButton::InstantPopup);
+	QDial *dial = new QDial;
+	QWidget *filler = new QWidget;
+	filler->setMinimumHeight(1200);
+	for (QWidget *each : QWidgetList{ line, text, number, label, tabs, more, dial, filler })
+		column->addWidget(each, 0, Qt::AlignLeft);
+	area.setWidget(inside);
+	area.setWidgetResizable(true);
+	area.resize(400, 700);
+	qtkit_scroll_by_finger(&area);
+	int links = 0, menus = 0;
+	QObject::connect(label, &QLabel::linkActivated, [&] { ++links; });
+	QObject::connect(&menu, &QMenu::aboutToShow, [&] {
+		++menus;
+		QTimer::singleShot(0, &menu, &QWidget::close);
+	});
+	area.show();
+	area.activateWindow();
+	QTest::qWait(50);
+	// Up by a bow, from where `at` is on the page.
+	const auto scrolls_from = [&](QWidget *on, const QPoint &at) {
+		area.verticalScrollBar()->setValue(0);
+		const QPoint from = on->mapTo(&area, at);
+		finger(&area, from, from + QPoint(20, -90), 10);
+		at_rest(&area);
+		return area.verticalScrollBar()->value() > 0;
+	};
+	bool went = scrolls_from(line, QPoint(50, line->height() / 2));
+	check(went && !line->hasSelectedText(), "a page dragged by a field chooses nothing in it");
+	QTest::keyClick(line, Qt::Key_1);
+	check(line->text().size() == 19, "and the next key writes over nothing");
+	went = scrolls_from(text->viewport(), QPoint(50, 10));
+	check(went && !text->textCursor().hasSelection(), "nor in a text that is written in");
+	QStyleOptionSpinBox option;
+	option.initFrom(number);
+	option.subControls = QStyle::SC_All;
+	const QPoint arrow = number->style()->subControlRect(QStyle::CC_SpinBox, &option, QStyle::SC_SpinBoxDown, number).center();
+	went = scrolls_from(number, arrow);
+	check(went && number->value() == 500, "nor counts by a spin box's arrow");
+	went = scrolls_from(label, QPoint(50, label->height() / 2));
+	check(went && links == 0, "nor opens a link");
+	went = scrolls_from(tabs, tabs->tabRect(1).center());
+	check(went && tabs->currentIndex() == 0, "nor turns to a tab");
+	went = scrolls_from(more, more->rect().center());
+	check(went && menus == 0, "nor opens a menu");
+
+	area.verticalScrollBar()->setValue(0);
+	const auto tapped = [&](QWidget *on, const QPoint &at) { tap(&area, on->mapTo(&area, at)); };
+	tapped(number, arrow);
+	tapped(label, QPoint(50, label->height() / 2));
+	tapped(tabs, tabs->tabRect(1).center());
+	tapped(more, more->rect().center());
+	QTest::qWait(100);
+	check(number->value() == 499 && links == 1 && tabs->currentIndex() == 1 && menus == 1, "a tap does each of them, once");
+	const QPoint held = number->mapTo(&area, arrow);
+	finger(&area, held, held, 0, 1500);
+	check(number->value() < 497, "and an arrow that is held counts on");
+	const QPoint side = dial->mapTo(&area, QPoint(8, dial->height() / 2));
+	finger(&area, side, side + QPoint(20, -40), 10);
+	check(area.verticalScrollBar()->value() == 0 && dial->value() > 0, "a dial is turned, and the page stands still");
 }
 
 // A link that asks something first, in a dialog with a combo box.
@@ -949,6 +1055,7 @@ void test_finger()
 	test_short_list();
 	test_combo();
 	test_header();
+	test_page_of_fields();
 	test_dialog_from_a_link();
 	test_down_for();
 	test_hold();

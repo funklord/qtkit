@@ -709,7 +709,10 @@ Android's own rules are the model.
 | The bar's handle is dragged only where there are four pages or more, by how far the finger goes, and 48 px round it will do | Android's own list has a handle from four. The handle jumped to the finger |
 | Beside the handle the content is scrolled; a tap there is one page | a finger resting there paged on and on, and one drawn up the edge of a short list went the wrong way |
 | A slider goes along itself; across it the page does | a page swiped by its slider changed the setting |
-| A header has no scroller | a finger there makes a column wider |
+| A header scrolls nothing | a finger there makes a column wider. It had no scroller of its own from the start, but the table round it went along, so that a column came out 92 wide for 40, and the drag sorted it (2026-12-28) |
+| A field, a text to write in and a label are let go of as the page scrolls, with nothing chosen | the page went from under the finger, which chose what passed, and the next key wrote over it: "server.example.org" was "serv1"; a label opened its link (2026-12-28) |
+| A spin box's arrow, a tab and a button with a menu wait for the lift, as a row does | each does its thing at the press: 500 was 493 at the end of one swipe. An arrow that is held begins to count half a second later for it |
+| A dial has the finger to itself | it is turned every way a finger goes |
 
 Rejected: `QScrollerProperties` alone (the sideways start and the early press
 are not among them), and Qt's gesture with its press cancelled later, as
@@ -758,9 +761,6 @@ hydra for a menu, a popup and a dialog); TalkBack is one. Read in full:
 fuzzypickles' `gui/src/in_window`, and fuzznet's `gui/combo.h`,
 `gui/menu_exec.h`, `gui/choose_accessible.h` and `gui/press_again.h`.
 
-**A window's menu bar is Qt's own on Android** (2026-12-28), by the same call:
-Qt hides it there and has Android show the menus, in a bar of its own or not at
-all. Five programs turned that off by hand (`AA_DontUseNativeMenuBar`), each in
 **What a sheet leaves behind** (2026-12-28). The focus goes back where it was,
 before anything is told of the closing; left to Qt it went to the window's first
 field, and what was typed next with it. A menu says `aboutToHide` before its
@@ -769,6 +769,9 @@ round, what a program or the piece itself put back undid what the action did, an
 a row renamed by its menu closed at once. Tab stays in the sheet and the window's
 shortcuts wait, as under a menu of Qt's.
 
+**A window's menu bar is Qt's own on Android** (2026-12-28), by the same call:
+Qt hides it there and has Android show the menus, in a bar of its own or not at
+all. Five programs turned that off by hand (`AA_DontUseNativeMenuBar`), each in
 its own `main()`.
 
 | Part | Taken from | Why, and what the others did |

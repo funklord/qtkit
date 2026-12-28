@@ -27,7 +27,9 @@ class QWidget;
 //
 // The rows of a list are pressed as the finger lifts, a tap, or once it has been
 // still for half a second: for the menu then, or, where rows can be dragged, to
-// drag them. A slider in the area goes along itself and scrolls it across.
+// drag them. So are a tab, a spin box's arrow and a button that opens a menu. A
+// slider in the area goes along itself and scrolls it across; on a list's header
+// and on a dial nothing scrolls.
 // On its bar a finger drags the handle where there are four pages or more, and
 // elsewhere scrolls as on the content. Asked for again it changes nothing.
 void qtkit_scroll_by_finger(QAbstractScrollArea *area);

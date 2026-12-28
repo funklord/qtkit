@@ -6,17 +6,22 @@
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
+#include <QAbstractSpinBox>
 #include <QApplication>
 #include <QComboBox>
 #include <QContextMenuEvent>
+#include <QDial>
 #include <QElapsedTimer>
 #include <QHeaderView>
 #include <QItemSelectionModel>
+#include <QLabel>
+#include <QLineEdit>
 #include <QLoggingCategory>
 #include <QMouseEvent>
 #include <QPersistentModelIndex>
 #include <QPlainTextEdit>
 #include <QPointer>
+#include <QPushButton>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QScroller>
@@ -25,6 +30,7 @@
 #include <QThread>
 #include <QStyle>
 #include <QStyleOptionSlider>
+#include <QTabBar>
 #include <QTextEdit>
 #include <QTimer>
 #include <QToolButton>
@@ -246,8 +252,12 @@ protected:
 			return read(widget, mouse);
 		if (!m_let_go && !m_own && pressable(widget) && scrolling(widget)) {
 			m_let_go = true;
+			const QPointer<QWidget> still(widget);
 			if (!m_combo)
 				release(widget, mouse);
+			if (!still)
+				return true;
+			choose_nothing(widget);
 			put_back(widget);
 		} else if (!m_let_go && strayed(mouse) && list_at_rest(widget)) {
 			m_let_go = true;
@@ -340,6 +350,8 @@ private:
 		if (m_caught)
 			qCDebug(finger_log, "a finger stopped what was running on");
 		m_slider = qobject_cast<QSlider *>(on);
+		// A header's column and a dial go every way a finger does.
+		m_own = on && (qobject_cast<QHeaderView *>(on->parentWidget()) || qobject_cast<QDial *>(on));
 		QScrollBar *bar = qobject_cast<QScrollBar *>(on);
 		if (bar && !m_under.isEmpty() && on_handle(bar))
 			m_handle = bar;
@@ -543,11 +555,22 @@ private:
 		return view && view->viewport() == viewport && !is_header(view) && ours(viewport);
 	}
 
-	// What takes a press for more than the beginning of a tap.
+	static bool opens_menu(const QWidget *widget)
+	{
+		const QToolButton *tool = qobject_cast<const QToolButton *>(widget);
+		const QPushButton *push = qobject_cast<const QPushButton *>(widget);
+		return (tool && tool->menu() && tool->popupMode() == QToolButton::InstantPopup) || (push && push->menu());
+	}
+
+	// What takes a press for more than the beginning of a tap: a spin box's
+	// arrow counts on for as long as it is held, a tab is turned to and a menu
+	// opened, and the page then went from under each.
 	bool waits(QWidget *widget) const
 	{
 		return to_read(widget) || rows(widget) ||
-		       ((qobject_cast<QScrollBar *>(widget) || qobject_cast<QSlider *>(widget)) && !areas_over(widget).isEmpty());
+		       ((qobject_cast<QScrollBar *>(widget) || qobject_cast<QSlider *>(widget) ||
+		         qobject_cast<QAbstractSpinBox *>(widget) || qobject_cast<QTabBar *>(widget) || opens_menu(widget)) &&
+		        !areas_over(widget).isEmpty());
 	}
 
 	// A text takes every press for the beginning of a choice, and went on
@@ -742,10 +765,32 @@ private:
 		return on ? bar->value() < bar->maximum() : bar->value() > bar->minimum();
 	}
 
+	// Has a press of its own that a scroll takes back. A field and a text went
+	// on choosing under the finger, and the next key wrote over what they chose; a
+	// label opened its link.
 	static bool pressable(const QWidget *widget)
 	{
+		const QWidget *area = widget->parentWidget();
 		return qobject_cast<const QAbstractButton *>(widget) || qobject_cast<const QComboBox *>(widget) ||
-		       qobject_cast<const QAbstractItemView *>(widget->parentWidget());
+		       qobject_cast<const QLineEdit *>(widget) || qobject_cast<const QLabel *>(widget) ||
+		       qobject_cast<const QAbstractItemView *>(area) || qobject_cast<const QPlainTextEdit *>(area) ||
+		       qobject_cast<const QTextEdit *>(area);
+	}
+
+	// The few pixels before the scroll may have chosen a letter.
+	static void choose_nothing(QWidget *widget)
+	{
+		if (QLineEdit *line = qobject_cast<QLineEdit *>(widget)) {
+			line->deselect();
+		} else if (QPlainTextEdit *plain = qobject_cast<QPlainTextEdit *>(widget->parentWidget())) {
+			QTextCursor cursor = plain->textCursor();
+			cursor.clearSelection();
+			plain->setTextCursor(cursor);
+		} else if (QTextEdit *rich = qobject_cast<QTextEdit *>(widget->parentWidget())) {
+			QTextCursor cursor = rich->textCursor();
+			cursor.clearSelection();
+			rich->setTextCursor(cursor);
+		}
 	}
 
 	static bool scrolling(QWidget *widget)
