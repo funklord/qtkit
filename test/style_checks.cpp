@@ -584,6 +584,26 @@ void test_style(QApplication &application)
 	      "put under a style sheet that was there before");
 	application.setStyleSheet(QString());
 	application.setStyle(QStringLiteral("Fusion"));
+	{
+		// As Android gives it: a line's hint a little darker than its text.
+		QPalette of_a_line = application.palette();
+		of_a_line.setColor(QPalette::Text, QColor(33, 33, 33));
+		of_a_line.setColor(QPalette::PlaceholderText, Qt::black);
+		QApplication::setPalette(of_a_line, "QLineEdit");
+		const auto alike = [] {
+			QLineEdit line;
+			line.ensurePolished(); // it has its class's from then on
+			const QPalette its = line.palette();
+			return its.color(QPalette::PlaceholderText).alpha() == 255;
+		};
+		const bool as_it_was = alike();
+		qtkit_style::install(application);
+		const bool mended = !alike();
+		QApplication::setPalette(of_a_line, "QLineEdit");
+		check(as_it_was && mended && !alike(), "a line's hint is told from what is written, given before the style or after");
+		application.setPalette(application.style()->standardPalette());
+		application.setStyle(QStringLiteral("Fusion"));
+	}
 	const QPalette before = application.palette();
 	check(qtkit_style::install(application), "put over a style with a name");
 	QStyle *installed = application.style();

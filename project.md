@@ -241,6 +241,11 @@ its ground: Fusion 2 of 255 (a radio button 0), qtkit 98 (80).
 of Qt's with no name, and `install` left it alone with a word in the debug log. It
 takes the sheet off and puts it back.
 
+**A hint is told from what is written** (fuzzypickles, 2026-12-28). Android gives lines a
+palette of their own with the hint darker than the text, and an empty field looked
+filled. Mended where it is no fainter on its ground than the text is
+(`make test-phone`, `hint`).
+
 **A program on a terminal with qtty calls
 neither it nor the theme**, four pixels there being four cells; situ's
 does not already. **A program's own proxy style** has no name to make

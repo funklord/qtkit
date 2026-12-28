@@ -240,6 +240,15 @@ bool qtkit_style::install(QApplication &application, const QString &base)
 	}
 	ours = new qtkit_style(name);
 	application.setStyle(ours);
+	// The platform's own for a class were given before there was this style to
+	// mend them. Not one that is mended or there is none of, or it was pinned.
+	for (const char *name_of_class : { "QLineEdit", "QTextEdit" }) {
+		const QPalette its = QApplication::palette(name_of_class);
+		QPalette mended = its;
+		mend_placeholder(mended);
+		if (mended != its)
+			QApplication::setPalette(its, name_of_class);
+	}
 	qCDebug(style_log, "qtkit's style put over %s; %s", qPrintable(name),
 	        qtkit_finger() ? "there is a finger, so gaps and rows are the style's own"
 	                       : "no finger, so gaps are 4 px and table rows their text's height");
@@ -709,7 +718,11 @@ void qtkit_style::mend_placeholder(QPalette &palette)
 		const QColor seen = QColor::fromRgbF(float(over(hint.redF(), ground.redF())),
 		                                     float(over(hint.greenF(), ground.greenF())),
 		                                     float(over(hint.blueF(), ground.blueF())));
-		if (qtkit_contrast(seen, ground) >= 2.0)
+		// Android's of a line have it as dark as the text or darker, and an empty
+		// one looked as if it were filled (fuzzypickles, 2026-12-28).
+		const bool as_text = group != QPalette::Disabled &&
+		                     qtkit_contrast(seen, ground) > 0.9 * qtkit_contrast(palette.color(group, QPalette::Text), ground);
+		if (qtkit_contrast(seen, ground) >= 2.0 && !as_text)
 			continue;
 		QColor half = palette.color(group, QPalette::Text);
 		half.setAlpha(128);
