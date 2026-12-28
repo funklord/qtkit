@@ -4,6 +4,7 @@
 #include "qtkit/qtkit_fit.h"
 #include "qtkit/qtkit_font.h"
 #include "qtkit/qtkit_sheet.h"
+#include "qtkit/qtkit_wrapping_check.h"
 
 #include <QApplication>
 #include <QCheckBox>
@@ -26,7 +27,9 @@
 #include <QScrollBar>
 #include <QSplitter>
 #include <QTableWidget>
+#include <QTabWidget>
 #include <QTest>
+#include <QTextEdit>
 #include <QToolButton>
 #include <QToolTip>
 #include <QVBoxLayout>
@@ -282,6 +285,93 @@ void test_form()
 	page.resize(600, 400);
 	QApplication::processEvents();
 	check(field->x() > label->geometry().right(), "and beside them on a dialog's");
+
+	const auto fill = [](QWidget *into, int rows, const QString &note) {
+		QFormLayout *all = new QFormLayout(into);
+		for (int row = 0; row < rows; ++row)
+			all->addRow(QStringLiteral("Name:"), new QLineEdit);
+		if (!note.isEmpty())
+			all->addRow(QString(), new qtkit_wrapping_check(note));
+		qtkit_stack_form(all, into);
+		return into;
+	};
+	QDialog small;
+	QVBoxLayout column(&small);
+	qtkit_form_area *area = new qtkit_form_area(fill(new QWidget, 3, QString()));
+	column.addWidget(area);
+	small.show();
+	small.activateWindow();
+	QTest::qWait(50);
+	check(area->verticalScrollBar()->maximum() == 0, "a dialog too narrow for labels at the side opens high enough for them over the fields");
+	check(qobject_cast<QLineEdit *>(small.focusWidget()), "and its first field has the focus, not what scrolls it");
+	small.windowHandle()->resize(700, 400);
+	QTest::qWait(50);
+	small.hide();
+	QTest::qWait(50);
+	small.show();
+	QTest::qWait(50);
+	check(area->verticalScrollBar()->maximum() == 0, "and as high the next time");
+
+	QDialog noted;
+	QVBoxLayout under(&noted);
+	QLabel *note = new QLabel(QString(90, QLatin1Char('x')));
+	under.addWidget(note);
+	qtkit_form_area *wide = new qtkit_form_area(fill(new QWidget, 6, QString()));
+	under.addWidget(wide);
+	noted.show();
+	QTest::qWait(50);
+	check(wide->height() <= wide->widget()->sizeHint().height() + 4, "no higher than it needs where a note makes it wide enough");
+
+	QWidget tabbed;
+	QHBoxLayout beside(&tabbed);
+	QTabWidget *side = new QTabWidget;
+	side->setFixedWidth(320);
+	qtkit_form_area *pane = new qtkit_form_area(fill(new QWidget, 3, QString()));
+	side->addTab(pane, QStringLiteral("form"));
+	QLabel *words = new QLabel(QStringLiteral("x"));
+	side->addTab(words, QStringLiteral("words"));
+	beside.addWidget(side);
+	beside.addWidget(new QTextEdit, 1);
+	tabbed.resize(900, 600);
+	tabbed.show();
+	QTest::qWait(50);
+	side->setCurrentIndex(1);
+	QTest::qWait(50);
+	words->setText(QStringLiteral("two\nlines"));
+	QTest::qWait(50);
+	side->setCurrentIndex(0);
+	QTest::qWait(50);
+	check(pane->widget()->findChild<QFormLayout *>()->rowWrapPolicy() == QFormLayout::WrapAllRows,
+	      "a form in a narrow tab has its labels over the fields after another tab");
+
+	QDialog read_only;
+	QVBoxLayout off(&read_only);
+	QWidget *greyed = fill(new QWidget, 30, QString());
+	for (QLineEdit *each : greyed->findChildren<QLineEdit *>())
+		each->setEnabled(false);
+	qtkit_form_area *read = new qtkit_form_area(greyed);
+	off.addWidget(read);
+	read_only.resize(300, 300);
+	read_only.show();
+	QTest::qWait(50);
+	check(read->focusPolicy() & Qt::TabFocus, "one with every field off is still scrolled by keys");
+
+	QDialog other;
+	QVBoxLayout rest(&other);
+	QWidget *long_page = fill(new QWidget, 8, QStringLiteral("a sentence of some length that wraps ").repeated(3));
+	rest.addWidget(new qtkit_form_area(long_page));
+	other.resize(533, 300);
+	other.show();
+	QTest::qWait(50);
+	other.resize(330, 500);
+	QTest::qWait(50);
+	const QCheckBox *box = long_page->findChild<QCheckBox *>();
+	check(box->height() >= box->heightForWidth(box->width()), "a text that wraps is whole after the labels went over the fields");
+	QLineEdit *last = long_page->findChildren<QLineEdit *>().constLast();
+	last->setFocus();
+	other.resize(330, 200);
+	QTest::qWait(50);
+	check(last->visibleRegion().boundingRect().height() == last->height(), "the field written in is in sight in a window made lower");
 }
 
 void test_fonts()

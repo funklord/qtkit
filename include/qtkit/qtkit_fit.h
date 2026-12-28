@@ -104,13 +104,16 @@ void qtkit_fit_windows_to_screen(QApplication &application);
 // itself. Qt opens a window by itself at two thirds of the screen at the most,
 // and one resized to its sizeHint() before it is shown gets the rest. For the
 // least a window may be, ask its layout for minimumHeightForWidth(): its
-// heightForWidth() is the whole form's. Resizable from the start, and no frame.
+// heightForWidth() is the whole form's. Resizable from the start, and no frame;
+// the first field has the focus and not the area, and the one written in stays
+// in sight as the window is made lower.
 class qtkit_form_area : public QScrollArea {
 public:
 	explicit qtkit_form_area(QWidget *form = nullptr, QWidget *parent = nullptr);
 	QSize sizeHint() const override;
 
 protected:
+	bool event(QEvent *event) override;
 	bool eventFilter(QObject *watched, QEvent *event) override;
 };
 

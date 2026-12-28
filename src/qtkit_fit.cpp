@@ -1,6 +1,7 @@
 // qtkit_fit.cpp -- see include/qtkit/qtkit_fit.h.
 
 #include "qtkit/qtkit_fit.h"
+#include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_wrapping_label.h"
@@ -35,6 +36,7 @@
 #include <QVBoxLayout>
 #include <QWizard>
 
+#include <algorithm>
 #include <utility>
 
 Q_LOGGING_CATEGORY(fit_log, "qtkit.fit", QtWarningMsg)
@@ -50,33 +52,72 @@ public:
 		// A page no layout has sized yet is 640 pixels or 100, and says
 		// nothing; its first resize comes before it is seen.
 		if (page->testAttribute(Qt::WA_Resized) || page->isVisible())
-			fit();
+			fit(m_page->width());
+	}
+
+	// Before the window has a size, and is asked how large it would be: it
+	// opened as high as with the labels beside the fields, was too narrow for
+	// that, and had half of the form out of sight. `room` is what it will have
+	// beside the form's own width, and `widest` what is over or under it, which
+	// may make it wide enough by itself.
+	void fit_ahead(int room, int widest)
+	{
+		const QWidget *window = m_page->window();
+		if (!m_form || m_page->isVisible())
+			return;
+		if (window->testAttribute(Qt::WA_Resized)) {
+			fit(window->width());
+			return;
+		}
+		// Once for the rows there are, as finding out has the page laid out anew.
+		int rows = 0;
+		for (int row = 0; row < m_form->rowCount(); ++row)
+			rows += m_form->isRowVisible(row);
+		if (std::exchange(m_rows, rows) == rows)
+			return;
+		m_form->setRowWrapPolicy(QFormLayout::DontWrapRows);
+		fit(qMax(qMax(m_page->sizeHint().width() + room, widest), window->minimumWidth()));
 	}
 
 protected:
 	bool eventFilter(QObject *watched, QEvent *event) override
 	{
-		if (event->type() == QEvent::Resize)
-			fit();
+		// Shown too: while it was hidden, as behind another tab, the size it
+		// would like was asked for by a guess at its width.
+		if (event->type() == QEvent::Resize || event->type() == QEvent::Show)
+			fit(m_page->width());
+		else if (event->type() == QEvent::Hide && m_form) {
+			// Shown again it is asked anew, and Qt would answer as before.
+			m_rows = -1;
+			m_form->invalidate();
+		}
 		return QObject::eventFilter(watched, event);
 	}
 
 private:
-	void fit()
+	void fit(int width)
 	{
 		if (!m_form)
 			return;
 		const QFormLayout::RowWrapPolicy wanted =
-		    m_page->width() < m_below ? QFormLayout::WrapAllRows : QFormLayout::DontWrapRows;
+		    width < m_below ? QFormLayout::WrapAllRows : QFormLayout::DontWrapRows;
 		// On a change alone: setting it lays the page out again, and this
 		// is asked at every pixel of a drag.
-		if (m_form->rowWrapPolicy() != wanted)
-			m_form->setRowWrapPolicy(wanted);
+		if (m_form->rowWrapPolicy() == wanted)
+			return;
+		m_form->setRowWrapPolicy(wanted);
+		// Once more, when the page has its new height: the rows were placed by
+		// what a wrapped text needed at the width it had before, and it was cut.
+		QTimer::singleShot(0, this, [this] {
+			if (m_form)
+				m_form->invalidate();
+		});
 	}
 
 	QPointer<QFormLayout> m_form;
 	QWidget *m_page;
 	int m_below;
+	int m_rows = -1;
 };
 
 }
@@ -293,6 +334,25 @@ int height_beside(QLayout *layout, const QWidget *widget, int width)
 	return column ? inside + beside + (shown - 1) * qMax(0, box->spacing()) : inside;
 }
 
+// The width that what is over or under `widget` in this layout would like, and
+// -1 where it is not in it.
+int widest_over(QLayout *layout, const QWidget *widget)
+{
+	const QBoxLayout *box = qobject_cast<const QBoxLayout *>(layout);
+	const bool column = box && (box->direction() == QBoxLayout::TopToBottom || box->direction() == QBoxLayout::BottomToTop);
+	int inside = -1, others = 0;
+	for (int at = 0; at < layout->count(); ++at) {
+		QLayoutItem *item = layout->itemAt(at);
+		if (item->widget() == widget)
+			inside = 0;
+		else if (const int deeper = item->layout() ? widest_over(item->layout(), widget) : -1; deeper >= 0)
+			inside = deeper;
+		else if (!item->isEmpty())
+			others = qMax(others, item->sizeHint().width());
+	}
+	return inside < 0 ? -1 : column ? qMax(inside, others) : inside;
+}
+
 }
 
 qtkit_form_area::qtkit_form_area(QWidget *form, QWidget *parent) : QScrollArea(parent)
@@ -301,6 +361,24 @@ qtkit_form_area::qtkit_form_area(QWidget *form, QWidget *parent) : QScrollArea(p
 	setFrameShape(QFrame::NoFrame);
 	if (form)
 		setWidget(form);
+	// A window made lower, as by a phone's keyboard, keeps what is written in.
+	qtkit_keep_caret_in_sight(this);
+}
+
+bool qtkit_form_area::event(QEvent *event)
+{
+	// Of a form with a field the area is no stop of its own: it had the focus as
+	// a dialog opened, and what was typed went nowhere. The keys that scroll
+	// come to it from a field that has no use for them. One whose fields are all
+	// off is only read, and is scrolled by keys as before.
+	if (event->type() == QEvent::Show && widget() && focusPolicy() == Qt::StrongFocus) {
+		const QList<QWidget *> all = widget()->findChildren<QWidget *>();
+		if (std::any_of(all.begin(), all.end(), [](const QWidget *each) {
+			return each->isEnabled() && !each->isHidden() && (each->focusPolicy() & Qt::TabFocus);
+		}))
+			setFocusPolicy(Qt::NoFocus);
+	}
+	return QScrollArea::event(event);
 }
 
 QSize qtkit_form_area::sizeHint() const
@@ -311,6 +389,16 @@ QSize qtkit_form_area::sizeHint() const
 	if (!form || asking)
 		return QScrollArea::sizeHint();
 	const QScopedValueRollback<bool> once(asking, true);
+	for (QObject *each : form->children()) {
+		form_stacker *stacker = dynamic_cast<form_stacker *>(each);
+		if (!stacker)
+			continue;
+		int widest = 0;
+		for (const QWidget *inner = this; !inner->isWindow() && inner->parentWidget(); inner = inner->parentWidget())
+			if (QLayout *layout = inner->parentWidget()->layout())
+				widest = qMax(widest, widest_over(layout, inner));
+		stacker->fit_ahead(verticalScrollBar()->sizeHint().width(), widest);
+	}
 	const QSize wanted = form->sizeHint().expandedTo(form->minimumSizeHint());
 	const int frame = 2 * frameWidth();
 	// Room for the bar down the side, there or not: where it comes it would

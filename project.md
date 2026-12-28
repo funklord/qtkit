@@ -493,6 +493,13 @@ Decides: fit-the-room
   change is hydra's, since the others lost it where the program was killed;
   before it is shown is diskcfgd's. New: nothing is kept of a window that was only
   looked at. Where to keep it is the program's, as each has a store of its own.
+  Of a splitter's state the sizes alone are put back, and none where the panes are
+  another number: Qt's has all that the program set, and a new pane at nothing.
+- **What a new program met** (2026-12-28, one written from the README alone): a
+  form dialog narrower than 480 opened half as high as it needed, since it was
+  asked for its size with the labels still beside the fields; a wrapped text
+  beside them was cut as they moved, as `QFormLayout` places its rows by the
+  heights of before; and the area had the focus and not its first field.
 - **A window opens within its screen** on a desktop (2026-12-25): hydra
   (`open_at_size`), netcfgd (`ncfg_resize_to_screen`), diskcfgd, beerssh,
   bbq-predictor and snurra each bound some of theirs, with a margin of 40 by 60, a
