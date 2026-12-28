@@ -1530,6 +1530,11 @@ def reader_return(device, _):
 				states = [line for line in device.said() if line.startswith("state ")]
 				if not states or states[-1] == "state 4":
 					break
+				# Asking pauses one that is back, and it was asked again at each
+				# pause for the whole 40 s: only one that stays so is asked.
+				time.sleep(2)
+				if [line for line in device.said() if line.startswith("state ")][-1] == "state 4":
+					break
 				device.shell(f"am start -W -n {device.package}/{ACTIVITY}")
 			else:
 				raise NotSetUp("it did not come back")
