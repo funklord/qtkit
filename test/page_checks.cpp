@@ -9,6 +9,7 @@
 #include "qtkit/qtkit_navigation.h"
 #include "qtkit/qtkit_notice.h"
 #include "qtkit/qtkit_refill.h"
+#include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_wait_bar.h"
 
@@ -744,6 +745,87 @@ void test_buttons()
 	check(!QWhatsThis::inWhatsThisMode(), "pressed again it is over");
 }
 
+void test_overflow()
+{
+	const auto dots = [](QToolButton *button) {
+		QImage image(button->size(), QImage::Format_RGB32);
+		button->render(&image);
+		const auto dark = [&](int y) { return qGray(image.pixel(image.width() / 2, y)); };
+		int runs = 0;
+		for (int y = 1; y < image.height(); y++)
+			runs += dark(y) < 110 && dark(y - 1) >= 110;
+		for (int y = 0; y < image.height(); y++) {
+			for (int x = image.width() * 3 / 4; x < image.width() - 2; x++) {
+				if (qGray(image.pixel(x, y)) < 110)
+					return -1;
+			}
+		}
+		return runs;
+	};
+	const auto ink = [](QWidget *widget) {
+		QPalette colours = widget->palette();
+		colours.setColor(QPalette::Button, Qt::white);
+		colours.setColor(QPalette::Window, Qt::white);
+		colours.setColor(QPalette::ButtonText, Qt::black);
+		widget->setPalette(colours);
+	};
+	QMenu menu;
+	int about = 0;
+	QObject::connect(menu.addAction(QStringLiteral("About")), &QAction::triggered, &menu, [&] { about++; });
+	const bool finger = qtkit_finger();
+	const bool in_window = qtkit_in_window();
+	{
+		qtkit_set_finger(0);
+		qtkit_set_in_window(false);
+		QWidget window;
+		ink(&window);
+		QToolButton *more = qtkit_overflow_button(&menu, &window);
+		window.show();
+		QTest::qWait(20);
+		more->resize(more->sizeHint());
+		check(dots(more) == 3, "three dots, and no arrow of a menu beside them");
+		check(more->menu() == &menu && !more->accessibleName().isEmpty() && !more->toolTip().isEmpty(),
+		      "a desktop's opens Qt's menu, and has a name");
+		QTest::keyClick(&window, Qt::Key_Menu);
+		check(!menu.isVisible(), "and leaves the Menu key to the desktop");
+	}
+	qtkit_set_finger(1);
+	qtkit_set_in_window(true);
+	{
+		QWidget window;
+		window.resize(400, 600);
+		QTabWidget *tabs = new QTabWidget(&window);
+		tabs->setGeometry(0, 0, 400, 600);
+		QListWidget *list = new QListWidget;
+		tabs->addTab(list, QStringLiteral("One"));
+		QToolButton *more = qtkit_overflow_button(&menu);
+		tabs->setCornerWidget(more);
+		window.show();
+		QTest::qWait(50);
+		check(more->width() >= 48 && more->height() >= 48 && more->mapTo(&window, more->rect().bottomRight()).x() < 400,
+		      "a finger's size beside the tabs, and inside the window");
+		more->click();
+		QTest::qWait(20);
+		check(qtkit_open_sheet() && !menu.isVisible(), "its menu is a sheet on a phone");
+		QTest::keyClick(qtkit_open_sheet(), Qt::Key_Escape);
+		QTest::qWait(20);
+		list->setFocus();
+		QTest::keyClick(list, Qt::Key_Menu);
+		QTest::qWait(20);
+		QListWidget *rows = qtkit_open_sheet() ? qtkit_open_sheet()->findChild<QListWidget *>() : nullptr;
+		check(rows && rows->count() == 1, "and the Menu key opens it, where a list has no menu of its own");
+		if (rows)
+			QTest::mouseClick(rows->viewport(), Qt::LeftButton, {}, rows->visualItemRect(rows->item(0)).center());
+		QTest::qWait(20);
+		check(about == 1 && !qtkit_open_sheet(), "and its action is done once");
+		more->setEnabled(false);
+		QTest::keyClick(list, Qt::Key_Menu);
+		check(!qtkit_open_sheet(), "which a disabled button's is not");
+	}
+	qtkit_set_finger(finger);
+	qtkit_set_in_window(in_window);
+}
+
 }
 
 void test_page()
@@ -756,6 +838,7 @@ void test_page()
 	test_strip();
 	test_bottom();
 	test_buttons();
+	test_overflow();
 	test_refill();
 	test_fill_combo();
 	test_focus(*qApp);

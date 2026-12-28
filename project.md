@@ -638,6 +638,16 @@ coloured or highlighted") and `snurra_help_button` (the holder,
 2026-12-15), the one copy of each. A button that is merely on is the
 style's, above.
 
+`qtkit_overflow_button(menu, parent)` is three dots with a menu behind them
+(2026-12-28): netcfgd, fuzzypickles and beerssh each made one. Two draw the dots
+and one writes U+22EE, which a phone's fonts may lack; two open the menu by hand
+to be rid of Qt's arrow beside the dots, which here is left out of what is drawn,
+so that Qt still places the menu and closes it at a second press. netcfgd's asks
+for the size it is given, as a tab widget goes by nothing else and put it 16
+pixels past the window's edge, and opens by the Menu key where nothing else takes
+that. On a desktop the key is left alone: the context menu is made of it before
+the window hears of it. What the menu holds is the program's.
+
 ## Fingers {#fingers}
 
 Status: settled 2026-12-17
@@ -1366,16 +1376,6 @@ its arguments came as they were given. A percent in the program's own path is
 the one thing GLib cannot start, though the entry is right and freedesktop's
 checker takes it: it looks for the program before it undoes the doubling.
 
-## Fields {#fields}
-
-Status: settled 2026-12-17
-Decides: fields
-
-`include/qtkit/qtkit_field.h`, each from one copy.
-
-- **A value chosen or typed** (netcfgd `gui/src/choice_edit.h`; the holder,
-  2026-12-13: text fields where there should be drop-down lists). New: the
-  names can be offered anew with what is typed staying, and completion is a
 ## Files listed {#file-list}
 
 Status: settled 2026-12-28
@@ -1399,6 +1399,16 @@ everything a file, to be quicker still, and does not look a type up.
   by. It takes `qtkit_icons_by_name()`.
 - A dialog of the desktop's is another program's, or another toolkit's.
 
+## Fields {#fields}
+
+Status: settled 2026-12-17
+Decides: fields
+
+`include/qtkit/qtkit_field.h`, each from one copy.
+
+- **A value chosen or typed** (netcfgd `gui/src/choice_edit.h`; the holder,
+  2026-12-13: text fields where there should be drop-down lists). New: the
+  names can be offered anew with what is typed staying, and completion is a
   list rather than in the line, where `eth` typed was read as `eth0`
   (measured: the suite shows Qt's own doing it). That list is a window, so in
   the window there is none as one types (netcfgd, 2026-12-24). On a phone its names are the

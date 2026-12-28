@@ -1,12 +1,18 @@
 // qtkit_button.cpp -- see include/qtkit/qtkit_button.h.
 
 #include "qtkit/qtkit_button.h"
+#include "qtkit/qtkit_sheet.h"
+#include "qtkit/qtkit_style.h"
 
 #include <QApplication>
 #include <QHelpEvent>
+#include <QKeyEvent>
 #include <QLoggingCategory>
+#include <QMenu>
+#include <QPainter>
 #include <QPointer>
 #include <QPushButton>
+#include <QStyleOptionToolButton>
 #include <QTextDocument>
 #include <QToolButton>
 #include <QVariant>
@@ -58,6 +64,72 @@ protected:
 	}
 };
 
+class overflow_button : public QToolButton {
+public:
+	overflow_button(QMenu *menu, QWidget *parent) : QToolButton(parent), m_menu(menu)
+	{
+		setAutoRaise(true);
+		if (qtkit_finger())
+			setMinimumSize(qtkit_style::k_target, qtkit_style::k_target);
+	}
+
+	// A tab widget and a toolbar place it by what it asks for, and not by the
+	// least it was given.
+	QSize sizeHint() const override { return QToolButton::sizeHint().expandedTo(minimumSize()); }
+
+protected:
+	void initStyleOption(QStyleOptionToolButton *option) const override
+	{
+		QToolButton::initStyleOption(option);
+		option->features &= ~(QStyleOptionToolButton::HasMenu | QStyleOptionToolButton::Menu);
+	}
+
+	void paintEvent(QPaintEvent *event) override
+	{
+		QToolButton::paintEvent(event);
+		QPainter painter(this);
+		painter.setRenderHint(QPainter::Antialiasing);
+		painter.setPen(Qt::NoPen);
+		painter.setBrush(palette().color(foregroundRole()));
+		const qreal step = iconSize().height() * 0.3;
+		const QPointF middle = QRectF(rect()).center();
+		for (const int at : { -1, 0, 1 })
+			painter.drawEllipse(middle + QPointF(0, at * step), step * 0.3, step * 0.3);
+	}
+
+	void showEvent(QShowEvent *event) override
+	{
+		if (m_window != window()) {
+			if (m_window)
+				m_window->removeEventFilter(this);
+			m_window = window();
+			m_window->installEventFilter(this);
+		}
+		QToolButton::showEvent(event);
+	}
+
+	// What the key reaches the window with, nothing in it took. A desktop has
+	// made a context menu of the key by then.
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if (event->type() != QEvent::KeyPress || watched != m_window || !qtkit_in_window())
+			return QToolButton::eventFilter(watched, event);
+		const QKeyEvent *key = static_cast<QKeyEvent *>(event);
+		if (key->key() != Qt::Key_Menu || key->modifiers() != Qt::NoModifier || !m_menu || !isVisible() ||
+		    !isEnabled() || qtkit_open_sheet())
+			return QToolButton::eventFilter(watched, event);
+		qCDebug(button_log, "the Menu key opens the menu behind the three dots");
+		if (!key->isAutoRepeat())
+			click();
+		event->accept();
+		return true;
+	}
+
+private:
+	QPointer<QMenu> m_menu;
+	QPointer<QWidget> m_window;
+};
+
 }
 
 void qtkit_show_active(QAbstractButton *button, bool active)
@@ -101,5 +173,17 @@ QToolButton *qtkit_help_button(QWidget *parent)
 		else
 			QWhatsThis::enterWhatsThisMode();
 	});
+	return button;
+}
+
+QToolButton *qtkit_overflow_button(QMenu *menu, QWidget *parent)
+{
+	QToolButton *button = new overflow_button(menu, parent);
+	const QString name = QCoreApplication::translate("qtkit_overflow_button", "More options");
+	button->setAccessibleName(name);
+	// A phone's screen reader says a tooltip after the name.
+	if (!qtkit_finger())
+		button->setToolTip(name);
+	qtkit_attach_menu(button, menu);
 	return button;
 }
