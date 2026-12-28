@@ -14,6 +14,7 @@
 #include <QInputMethodQueryEvent>
 #include <QJniEnvironment>
 #include <QJniObject>
+#include <QList>
 #include <QLoggingCategory>
 #include <QMenu>
 #include <QOpenGLContext>
@@ -217,8 +218,14 @@ private:
 	// had put off until a menu was up was run while the menu came up.
 	static void answer_queries()
 	{
+		// Found first: a reader's double tap is one of them, and what it does may
+		// give the application another child.
+		QList<QPointer<QObject>> bare;
 		for (QObject *child : QCoreApplication::instance()->children())
 			if (typeid(*child) == typeid(QObject))
+				bare << child;
+		for (const QPointer<QObject> &child : std::as_const(bare))
+			if (child)
 				QCoreApplication::sendPostedEvents(child, QEvent::MetaCall);
 		const QPlatformIntegration *platform = QGuiApplicationPrivate::platformIntegration();
 		if (QPlatformInputContext *keyboard = platform ? platform->inputContext() : nullptr)
