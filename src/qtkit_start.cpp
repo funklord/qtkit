@@ -73,4 +73,8 @@ void qtkit_start(QApplication &application, qtkit_mends without)
 		qtkit_name_calendars(application);
 	if (!(without & qtkit_mend_list_files_by_name))
 		qtkit_list_files_by_name(application);
+	if (!(without & qtkit_mend_keep_field_in_sight))
+		qtkit_keep_field_in_sight(application);
+	if (!(without & qtkit_mend_name_fields))
+		qtkit_name_fields(application);
 }

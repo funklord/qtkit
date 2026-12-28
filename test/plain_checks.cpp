@@ -1,12 +1,14 @@
 #include "plain_checks.h"
 
 #include "check.h"
+#include "qtkit/qtkit_announce.h"
 #include "qtkit/qtkit_plain.h"
 
 #include <QApplication>
 #include <QCalendarWidget>
 #include <QHelpEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
 #include <QMessageBox>
@@ -46,10 +48,35 @@ QStringList tips_of_a_menu()
 	return told;
 }
 
+void test_field_names(QApplication &application)
+{
+	qtkit_name_fields(application);
+	QWidget form;
+	QVBoxLayout column(&form);
+	QLineEdit bare, named, labelled;
+	QLabel label(QStringLiteral("Port"));
+	label.setBuddy(&labelled);
+	for (QLineEdit *each : { &bare, &named, &labelled }) {
+		each->setPlaceholderText(QStringLiteral("Search"));
+		column.addWidget(each);
+	}
+	named.setAccessibleName(QStringLiteral("Tunes"));
+	column.addWidget(&label);
+	form.show();
+	check(bare.accessibleName() == QLatin1String("Search") && named.accessibleName() == QLatin1String("Tunes") &&
+	          labelled.accessibleName().isEmpty(),
+	      "a field has its grey words for a name where it has no other");
+	bare.setPlaceholderText(QStringLiteral("Find"));
+	bare.hide();
+	bare.show();
+	check(bare.accessibleName() == QLatin1String("Find"), "and the new ones when they change");
+}
+
 }
 
 void test_plain(QApplication &application)
 {
+	test_field_names(application);
 	check(qtkit_plain_caption(QStringLiteral("Rock & Roll\tCtrl+Q")) == QLatin1String("Rock && Roll Ctrl+Q"),
 	      "a caption keeps its & and makes no shortcut");
 	check(tips_of_a_menu() == QStringList({ QString(), QString(), QString() }), "Qt's menu keeps its tips to itself");

@@ -78,6 +78,9 @@ which Qt has it go round in for ever.
 **A help button** makes the next press say what a control does, for a
 finger that has no tooltips.
 
+**A phone's keyboard** stays as one goes from field to field, where Qt has it go
+and come again, and the field that is written in is scrolled into sight over it.
+
 **A dialog that asks for most of a phone's screen** is given all of it, with its
 title and an arrow to close it by over it, which Android does not draw.
 

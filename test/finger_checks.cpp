@@ -1039,6 +1039,48 @@ void test_caret()
 	check(area.verticalScrollBar()->value() == 0, "and who then scrolls away is left there");
 }
 
+// The keyboard's Next, from a field at the top to one that is out of sight.
+void test_next_field()
+{
+	QScrollArea area;
+	QWidget *inside = new QWidget;
+	QVBoxLayout *column = new QVBoxLayout(inside);
+	QLineEdit *first = new QLineEdit, *second = new QLineEdit;
+	column->addWidget(first);
+	column->addSpacing(900);
+	column->addWidget(second);
+	column->addSpacing(100);
+	area.setWidget(inside);
+	area.setWidgetResizable(true);
+	area.resize(300, 300);
+	area.show();
+	area.activateWindow();
+	first->setFocus();
+	QTest::qWait(20);
+	const auto seen = [&](const QLineEdit *field) {
+		const int y = field->mapTo(area.viewport(), QPoint()).y();
+		return y >= 0 && y + field->height() <= area.viewport()->height();
+	};
+	second->setFocus();
+	QTest::qWait(20);
+	check(!seen(second), "a desktop's page stays where it is as a program moves the focus");
+	first->setFocus();
+	qtkit_set_in_window(true);
+	second->setFocus();
+	QTest::qWait(20);
+	check(seen(second), "a phone's shows the field that is written in next");
+	area.verticalScrollBar()->setValue(100);
+	QTest::qWait(850);
+	check(area.verticalScrollBar()->value() == 100, "and not again over somebody who scrolls away at once");
+	first->setFocus();
+	second->setFocus();
+	QTest::qWait(850);
+	area.verticalScrollBar()->setValue(0);
+	QTest::qWait(850);
+	check(area.verticalScrollBar()->value() == 0, "once, and who then scrolls away is left there");
+	qtkit_set_in_window(false);
+}
+
 }
 
 void test_finger()
@@ -1055,6 +1097,8 @@ void test_finger()
 	test_short_list();
 	test_combo();
 	test_header();
+	qtkit_keep_field_in_sight(*qApp);
+	test_next_field();
 	test_page_of_fields();
 	test_dialog_from_a_link();
 	test_down_for();

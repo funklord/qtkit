@@ -25,4 +25,10 @@ void qtkit_announce_changes(QLabel *line);
 // the program has named keeps that. Called once, in main().
 void qtkit_name_calendars(QApplication &application);
 
+// A field that says what it is for in the grey words it shows while it is
+// empty, and nowhere else, has them for its name. Qt has a screen reader told of
+// them beside the name, and there was none: "edit box". One with a name, or with
+// a label whose buddy it is, keeps that.
+void qtkit_name_fields(QApplication &application);
+
 #endif

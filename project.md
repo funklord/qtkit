@@ -580,6 +580,10 @@ on Linux (`atspiadaptor.cpp`, among the events ignored) and on Android
 - **A calendar's parts have names** (fuzznet `gui/calendar_view.cpp`,
   2026-12-28): Qt gives its two arrows none, nor its days and its year. By
   `qtkit_start()`, for every calendar there is.
+- **A field whose only label is the grey words in it is named by them**
+  (2026-12-28): hydra, snurra, diskcfgd and fuzznet say them twice at each such
+  field. Qt gives them as its description, and the name is empty. An example of
+  what to write is a poor name, and better than none.
 
 ## Navigation {#navigation}
 
@@ -759,6 +763,14 @@ The tries of 2026-12-17 found two faults, mended since:
 - **A press that was cancelled never said `released()`**, which Qt gives as
   the pointer leaves a button and not at a release elsewhere. One that works
   while it is held would have gone on.
+
+**The field written in is in sight** (`qtkit_keep_field_in_sight`, 2026-12-28;
+netcfgd `keep_focus_seen`, fuzzypickles `page_scroll`): the keyboard's Next went
+to a field half under the edge. netcfgd's moments, as the focus moves and the
+keyboard comes and twice after, since the window is made lower for it later; and
+the caret rather than the field, which may be higher than the page.
+Not as the keyboard goes, nor where somebody has scrolled since.
+`qtkit_keep_caret_in_sight()` is for one area, as it is made lower, on a desktop too.
 
 ## In the window {#in-window}
 

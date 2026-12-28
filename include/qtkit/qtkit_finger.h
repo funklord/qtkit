@@ -69,4 +69,11 @@ void qtkit_own_finger(QWidget *widget, bool on = true);
 // field there was typed in unseen.
 void qtkit_keep_caret_in_sight(QScrollArea *area);
 
+// On a phone, where qtkit_in_window() is on, the field that is given the focus
+// is scrolled into sight above the keyboard, in every QScrollArea there is: the
+// keyboard's Next went to one half under the edge, or out of sight, and it was
+// written in there. As the focus moves and as the keyboard comes, and not
+// while a finger is down or after.
+void qtkit_keep_field_in_sight(QApplication &application);
+
 #endif

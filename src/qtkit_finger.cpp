@@ -2,7 +2,9 @@
 
 #include "qtkit/qtkit_finger.h"
 
+#include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_style.h"
+#include "qtkit_once.h"
 
 #include <QAbstractButton>
 #include <QAbstractItemView>
@@ -13,6 +15,8 @@
 #include <QDial>
 #include <QElapsedTimer>
 #include <QHeaderView>
+#include <QHash>
+#include <QInputMethod>
 #include <QItemSelectionModel>
 #include <QLabel>
 #include <QLineEdit>
@@ -38,6 +42,7 @@
 #include <QTreeView>
 #include <QWheelEvent>
 
+#include <iterator>
 #include <utility>
 
 namespace {
@@ -997,6 +1002,21 @@ private:
 	int m_finger = -1;
 };
 
+// The caret of the field that has the focus, scrolled into `area`.
+void show_caret(QScrollArea *area)
+{
+	const QWidget *page = area->widget();
+	const QWidget *field = area->window()->focusWidget();
+	if (!page || !field || !page->isAncestorOf(field) || !field->isVisible() ||
+	    !field->testAttribute(Qt::WA_InputMethodEnabled))
+		return;
+	const QRect caret = field->inputMethodQuery(Qt::ImCursorRectangle).toRect();
+	const int y = field->mapTo(page, caret.center()).y();
+	// All of a line, and of a longer text the part round the caret.
+	const int round = qMin(field->height(), area->viewport()->height() / 2) / 2 + 8;
+	area->ensureVisible(area->horizontalScrollBar()->value() + area->viewport()->width() / 2, y, 0, round);
+}
+
 class caret_keeper : public QObject {
 public:
 	explicit caret_keeper(QScrollArea *area) : QObject(area), m_area(area) {}
@@ -1009,28 +1029,78 @@ protected:
 			// Only as it shrinks, so that who then scrolls away is left
 			// there; and once the page has been laid out at its new size.
 			if (resize->oldSize().height() > resize->size().height())
-				QTimer::singleShot(0, this, [this] { show_caret(); });
+				QTimer::singleShot(0, this, [this] { show_caret(m_area); });
 		}
 		return QObject::eventFilter(watched, event);
 	}
 
 private:
-	void show_caret()
+	QScrollArea *m_area;
+};
+
+class field_shower : public QObject {
+public:
+	explicit field_shower(QApplication &application) : QObject(&application)
 	{
-		const QWidget *page = m_area->widget();
-		const QWidget *field = m_area->window()->focusWidget();
-		if (!page || !field || !page->isAncestorOf(field) || !field->isVisible() ||
-		    !field->testAttribute(Qt::WA_InputMethodEnabled))
-			return;
-		const QRect caret = field->inputMethodQuery(Qt::ImCursorRectangle).toRect();
-		const int y = field->mapTo(page, caret.center()).y();
-		// All of a line, and of a longer text the part round the caret.
-		const int round = qMin(field->height(), m_area->viewport()->height() / 2) / 2 + 8;
-		m_area->ensureVisible(m_area->horizontalScrollBar()->value() + m_area->viewport()->width() / 2,
-		                      y, 0, round);
+		connect(&application, &QApplication::focusChanged, this, &field_shower::soon);
+		const QInputMethod *keyboard = QGuiApplication::inputMethod();
+		// Not as it goes, which is somebody done with writing.
+		const auto moved = [this, keyboard] {
+			if (keyboard->isVisible())
+				soon();
+			else
+				m_again.stop();
+		};
+		connect(keyboard, &QInputMethod::visibleChanged, this, moved);
+		connect(keyboard, &QInputMethod::keyboardRectangleChanged, this, moved);
+		m_again.setSingleShot(true);
+		connect(&m_again, &QTimer::timeout, this, [this] {
+			if (show() && ++m_shown < int(std::size(k_after_ms)))
+				m_again.start(k_after_ms[m_shown]);
+		});
 	}
 
-	QScrollArea *m_area;
+private:
+	// The window is made lower for the keyboard some time after that has said
+	// that it is there, and later on a busy phone.
+	static constexpr int k_after_ms[] = { 0, 300, 500 };
+
+	void soon()
+	{
+		m_shown = 0;
+		m_left_at.clear();
+		if (qtkit_in_window())
+			m_again.start(k_after_ms[0]);
+	}
+
+	// Whether to look again.
+	bool show()
+	{
+		const QWidget *field = QApplication::focusWidget();
+		if (!field)
+			return false;
+		// Not under a finger, which may be scrolling to somewhere else.
+		if (QApplication::mouseButtons() != Qt::NoButton)
+			return true;
+		// The window too, which may be the page itself.
+		for (QWidget *up = field->parentWidget(); up; up = up->isWindow() ? nullptr : up->parentWidget())
+			if (QScrollArea *area = qobject_cast<QScrollArea *>(up)) {
+				const int was = area->verticalScrollBar()->value();
+				// Nor where somebody has scrolled since the last look.
+				if (m_left_at.value(area, was) != was)
+					return false;
+				show_caret(area);
+				m_left_at.insert(area, area->verticalScrollBar()->value());
+				if (area->verticalScrollBar()->value() != was)
+					qCDebug(finger_log, "the page is scrolled from %d to %d, for the %s written in to be seen", was,
+					        area->verticalScrollBar()->value(), field->metaObject()->className());
+			}
+		return true;
+	}
+
+	QTimer m_again;
+	QHash<const QScrollArea *, int> m_left_at;
+	int m_shown = 0;
 };
 
 }
@@ -1134,6 +1204,12 @@ void qtkit_own_finger(QWidget *widget, bool on)
 	widget->installEventFilter(made);
 	qCDebug(finger_log, "%s %s takes a finger of its own", widget->metaObject()->className(),
 	        qPrintable(widget->objectName()));
+}
+
+void qtkit_keep_field_in_sight(QApplication &application)
+{
+	if (qtkit_once(application, "qtkit_keep_field_in_sight"))
+		new field_shower(application);
 }
 
 void qtkit_keep_caret_in_sight(QScrollArea *area)

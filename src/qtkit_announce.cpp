@@ -8,8 +8,11 @@
 #include <QCalendarWidget>
 #include <QEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QLoggingCategory>
+#include <QPlainTextEdit>
 #include <QTextDocumentFragment>
+#include <QTextEdit>
 #include <QTimer>
 
 Q_LOGGING_CATEGORY(announce_log, "qtkit.announce", QtWarningMsg)
@@ -83,6 +86,46 @@ private:
 	}
 };
 
+// The words in an empty field as its name, where it has no other. Looked at
+// again as it gets the focus: they may be others by then.
+class field_namer : public QObject {
+public:
+	using QObject::QObject;
+
+protected:
+	bool eventFilter(QObject *watched, QEvent *event) override
+	{
+		if ((event->type() == QEvent::Show || event->type() == QEvent::FocusIn) && watched->isWidgetType()) {
+			if (QLineEdit *line = qobject_cast<QLineEdit *>(watched))
+				name(line, line->placeholderText());
+			else if (QPlainTextEdit *text = qobject_cast<QPlainTextEdit *>(watched))
+				name(text, text->placeholderText());
+			else if (QTextEdit *rich = qobject_cast<QTextEdit *>(watched))
+				name(rich, rich->placeholderText());
+		}
+		return false;
+	}
+
+private:
+	static void name(QWidget *field, const QString &words)
+	{
+		constexpr char ours[] = "qtkit_named_by_its_words";
+		const QVariant given = field->property(ours);
+		if (given.isValid() && given.toString() == field->accessibleName()) {
+			// Told anew, a screen reader says it anew.
+			if (given.toString() == words)
+				return;
+			field->setAccessibleName(QString());
+		}
+		// With the name of a label beside it, whose buddy it is.
+		const QAccessibleInterface *known = words.isEmpty() ? nullptr : QAccessible::queryAccessibleInterface(field);
+		if (!known || !known->text(QAccessible::Name).isEmpty())
+			return;
+		field->setAccessibleName(words);
+		field->setProperty(ours, words);
+	}
+};
+
 }
 
 void qtkit_announce(QObject *of, const QString &words)
@@ -110,4 +153,10 @@ void qtkit_name_calendars(QApplication &application)
 {
 	if (qtkit_once(application, "qtkit_name_calendars"))
 		application.installEventFilter(new calendar_namer(&application));
+}
+
+void qtkit_name_fields(QApplication &application)
+{
+	if (qtkit_once(application, "qtkit_name_fields"))
+		application.installEventFilter(new field_namer(&application));
 }
