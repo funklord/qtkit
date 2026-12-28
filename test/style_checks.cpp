@@ -578,6 +578,12 @@ void test_style(QApplication &application)
 	      "a program's own style is left alone, and said to be");
 
 	application.setStyle(QStringLiteral("Fusion"));
+	const QString sheet = QStringLiteral("QLabel#none { color: red; }");
+	application.setStyleSheet(sheet);
+	check(qtkit_style::install(application) && page().edge() == qtkit_style::k_gap && application.styleSheet() == sheet,
+	      "put under a style sheet that was there before");
+	application.setStyleSheet(QString());
+	application.setStyle(QStringLiteral("Fusion"));
 	const QPalette before = application.palette();
 	check(qtkit_style::install(application), "put over a style with a name");
 	QStyle *installed = application.style();

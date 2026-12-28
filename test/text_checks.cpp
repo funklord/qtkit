@@ -232,4 +232,8 @@ void test_text(QApplication &application)
 	test_remade();
 	qtkit_follow_text_size(application);
 	check(qFuzzyCompare(qtkit_text_scale(), 1.0), "and following it changes nothing there");
+	qtkit_set_text_scale(1.5);
+	Q_EMIT application.applicationStateChanged(Qt::ApplicationActive);
+	check(qFuzzyCompare(qtkit_text_scale(), 1.5), "a size the program sets stands as it is gone back to");
+	qtkit_set_text_scale(1);
 }

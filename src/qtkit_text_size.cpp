@@ -32,6 +32,7 @@ constexpr char basis_property[] = "qtkit_font_basis";
 // What the fonts are now of their usual size. begin() finds it out.
 qreal applied = 1;
 bool following = false;
+qreal followed = 0; // the system's, as it was last taken over
 
 bool same_size(const QFont &a, const QFont &b)
 {
@@ -139,8 +140,10 @@ qreal scale_in_fonts()
 void text_changed(JNIEnv *, jclass, jfloat scale)
 {
 	const auto take = [scale] {
-		if (following)
-			qtkit_set_text_scale(scale);
+		if (!following)
+			return;
+		followed = scale;
+		qtkit_set_text_scale(scale);
 	};
 	if (qApp)
 		QMetaObject::invokeMethod(qApp, take, Qt::QueuedConnection);
@@ -281,7 +284,8 @@ void qtkit_follow_text_size(QApplication &application, bool follow)
 {
 	static bool connected = false;
 	following = follow;
-	qtkit_set_text_scale(follow ? qtkit_system_text_scale() : 1);
+	followed = follow ? qtkit_system_text_scale() : 1;
+	qtkit_set_text_scale(followed);
 	if (connected)
 		return;
 	connected = true;
@@ -290,7 +294,10 @@ void qtkit_follow_text_size(QApplication &application, bool follow)
 #endif
 	QObject::connect(&application, &QGuiApplication::applicationStateChanged, &application,
 	                 [](Qt::ApplicationState state) {
-		if (following && state == Qt::ApplicationActive)
-			qtkit_set_text_scale(qtkit_system_text_scale());
+		if (!following || state != Qt::ApplicationActive)
+			return;
+		// Only another: one that the program has set since stands until then.
+		if (const qreal now = qtkit_system_text_scale(); !qFuzzyCompare(now, std::exchange(followed, now)))
+			qtkit_set_text_scale(now);
 	});
 }

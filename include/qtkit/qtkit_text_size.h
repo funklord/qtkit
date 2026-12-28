@@ -28,7 +28,8 @@ void qtkit_follow_text_size(QApplication &application, bool follow = true);
 // fonts already where the program was first started at a large size: the
 // application's, each class's own, and that of each widget given one, so a
 // title stays larger than what it heads. What a list's item or a document
-// was given is its own, and stays.
+// was given is its own, and stays. In a program that follows the system's it
+// stands until that is changed.
 void qtkit_set_text_scale(qreal scale);
 qreal qtkit_text_scale();
 

@@ -18,6 +18,7 @@
 #include <QPixmapCache>
 #include <QPointer>
 #include <QScopedValueRollback>
+#include <QScopeGuard>
 #include <QStyleFactory>
 #include <QStyleOption>
 #include <QTabBar>
@@ -219,6 +220,16 @@ bool qtkit_style::install(QApplication &application, const QString &base)
 	static QPointer<qtkit_style> ours;
 	if (ours && (base.isEmpty() || ours->m_base == base.toLower()))
 		return true;
+	// With a style sheet the application's style is one of Qt's that has no name,
+	// over the one asked for here.
+	const QString sheet = application.styleSheet();
+	const bool under = base.isEmpty() && !sheet.isEmpty();
+	if (under)
+		application.setStyleSheet(QString());
+	const auto put_back = qScopeGuard([&] {
+		if (under)
+			application.setStyleSheet(sheet);
+	});
 	const QString name = base.isEmpty() ? application.style()->name() : base;
 	// Asked first: a proxy over a name nothing makes takes the platform's
 	// style instead, and says nothing.

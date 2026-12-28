@@ -237,6 +237,10 @@ copies of it), fuzzypickles' `gui/src/touch_style`, diskcfgd's
 Measured on the dark palette, the brightest pixel of an unticked box above
 its ground: Fusion 2 of 255 (a radio button 0), qtkit 98 (80).
 
+**An application's style sheet may be there first** (2026-12-28): the style then is one
+of Qt's with no name, and `install` left it alone with a word in the debug log. It
+takes the sheet off and puts it back.
+
 **A program on a terminal with qtty calls
 neither it nor the theme**, four pixels there being four cells; situ's
 does not already. **A program's own proxy style** has no name to make
@@ -1127,6 +1131,9 @@ beerssh's `src/ui/interface_scale`.
 | One given another size since, from that | new | beerssh went by the first it had seen |
 | A widget that says its font is a fact left alone | beerssh | a sample of a terminal's font |
 | Off, and back to what it was | beerssh | its setting |
+
+A size the program sets itself stands until the phone's is changed (2026-12-28): it
+was undone each time the program was gone back to, on a desktop too.
 
 `make test-phone`, `text-size`, changes it in Android with the program behind.
 
