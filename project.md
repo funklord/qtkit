@@ -489,6 +489,8 @@ Decides: fit-the-room
   move a small question down from under the status bar; netcfgd leaves a message
   box; beerssh says so for each. Here by what it asks for: two thirds of the
   screen is what Qt gives a window by itself on a desktop, and more was cut off.
+  **No least size keeps it wider than the screen** (hydra `android_dialogs`): one
+  that its program set for a desktop is cut to it (2026-12-28).
 - **Such a dialog has its title and an arrow to close it by** (2026-12-28;
   dirigent `phone_dialogs`, snurra's cover): Android draws neither over a window.
   dirigent put them in as the first row, which wants a form or a column; here

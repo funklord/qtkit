@@ -598,6 +598,16 @@ void test_dialogs()
 			back->click();
 		check(left == 1 && !titled.isVisible(), "and the arrow closes it");
 	}
+	{
+		QDialog desktop;
+		desktop.setMinimumSize(screen.width() + 200, 100);
+		QVBoxLayout column(&desktop);
+		QLabel words(QStringLiteral("words"));
+		column.addWidget(&words);
+		desktop.show();
+		QTest::qWait(10);
+		check(desktop.isMaximized() && desktop.width() <= screen.width(), "one made for a desktop is no wider than the phone");
+	}
 	check(!fills(small) && !fills(wide, "qtkit_own_size"), "but not a small one, nor one that keeps its size");
 	QMessageBox box(QMessageBox::Question, QString(), QStringLiteral("Forget the network \"%1\" and what was typed to join it?")
 	                .arg(QString(screen.width() / 10, QLatin1Char('n'))), QMessageBox::Yes | QMessageBox::No);

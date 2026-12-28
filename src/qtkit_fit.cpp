@@ -300,6 +300,14 @@ protected:
 		if (asked.width() > room.width() || asked.height() > room.height()) {
 			qCDebug(fit_log, "a %s of %d x %d is given the whole screen", dialog->metaObject()->className(),
 			        asked.width(), asked.height());
+			// A least size meant for a desktop kept it wider than the screen, with
+			// its buttons past the edge (hydra). What its layout needs stays.
+			const QSize least = dialog->minimumSize().boundedTo(dialog->screen()->availableGeometry().size());
+			if (least != dialog->minimumSize()) {
+				qCDebug(fit_log, "its least size, %d x %d, is more than the screen has", dialog->minimumWidth(),
+				        dialog->minimumHeight());
+				dialog->setMinimumSize(least);
+			}
 			dialog->setWindowState(dialog->windowState() | Qt::WindowMaximized);
 			qtkit_give_heading(dialog);
 		}
