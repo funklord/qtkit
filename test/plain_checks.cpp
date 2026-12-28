@@ -114,6 +114,13 @@ void test_plain(QApplication &application)
 	check(tip_at(guessed, QPoint(2, 2)).contains(written), "and a widget's");
 	guessed->setToolTip(QStringLiteral("no markup, 1 < 2"));
 	check(tip_at(guessed, QPoint(2, 2)) == QStringLiteral("no markup, 1 < 2"), "one that is plain is left alone");
+	const QString long_one = QStringLiteral("a & b, and so on ").repeated(20);
+	guessed->setToolTip(long_one);
+	const QString broken = tip_at(guessed, QPoint(2, 2));
+	check(Qt::mightBeRichText(broken) && broken.contains(QLatin1String("a &amp; b, and")) && broken == qtkit_plain_tip(long_one),
+	      "a long one has its line broken, in the same words");
+	guessed->setToolTip(QStringLiteral("a line of its own\n").repeated(20));
+	check(!Qt::mightBeRichText(tip_at(guessed, QPoint(2, 2))), "and many short lines are as they were");
 	qtkit_set_rich_tip(guessed, QStringLiteral("<b>meant</b>"));
 	check(tip_at(guessed, QPoint(2, 2)) == QStringLiteral("<b>meant</b>"), "and one that was meant is styled");
 	guessed->setToolTip(name);

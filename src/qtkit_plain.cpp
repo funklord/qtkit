@@ -35,6 +35,19 @@ bool escaped_already(const QString &tip)
 	       tip.indexOf(QLatin1Char('<'), tip_opens.size()) == tip.size() - tip_closes.size();
 }
 
+// Qt breaks the lines of rich text alone: a plain tip of one long line is as
+// wide as the screen, and cut there.
+bool too_long(const QString &tip)
+{
+	constexpr qsizetype most = 80;
+	if (tip.size() <= most)
+		return false;
+	for (const QStringView line : QStringView(tip).split(QLatin1Char('\n')))
+		if (line.size() > most)
+			return true;
+	return false;
+}
+
 bool in_a_message_box(const QWidget *widget)
 {
 	for (; widget; widget = widget->isWindow() ? nullptr : widget->parentWidget())
@@ -126,7 +139,7 @@ private:
 				return false;
 			within = QRect();
 		}
-		if (!Qt::mightBeRichText(tip) || escaped_already(tip))
+		if (qtkit_plain_tip(tip) == tip || escaped_already(tip))
 			return false;
 		QToolTip::showText(help->globalPos(), qtkit_plain_tip(tip), widget, within, widget->toolTipDuration());
 		help->accept();
@@ -179,8 +192,8 @@ void qtkit_set_rich_tip(QWidget *widget, const QString &html)
 
 QString qtkit_plain_tip(const QString &text)
 {
-	// Left alone where Qt would: plain, it is one line to a line.
-	return Qt::mightBeRichText(text)
+	// Left alone where Qt shows it well: plain, it is one line to a line.
+	return Qt::mightBeRichText(text) || too_long(text)
 	           ? tip_opens + text.toHtmlEscaped() + tip_closes
 	           : text;
 }

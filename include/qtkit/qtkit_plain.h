@@ -21,7 +21,8 @@ class QWidget;
 //   it was shown;
 // - a tooltip of a widget, of a list's item and of a tab is shown as written
 //   unless it was given with qtkit_set_rich_tip(). One that has been through
-//   qtkit_plain_tip() already is not escaped twice.
+//   qtkit_plain_tip() already is not escaped twice. One with a long line has
+//   it broken, where Qt has a tooltip as wide as the screen;
 //
 // - a QMessageBox with one of Qt's icons, a question or a warning, is plain
 //   unless its textFormat was set. One without goes on as before, since
