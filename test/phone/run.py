@@ -363,6 +363,19 @@ def race(device, _):
 			device.wait_for(popup=0)
 
 
+# The same after something came to the program in front as an intent, which
+# has Qt ask Android for Back anew and the window keep the focus throughout.
+def race_after(device, _):
+	for _ in range(2):
+		device.shell(f"am start -n {device.package}/{ACTIVITY} -a android.intent.action.VIEW")
+		time.sleep(2)
+	expect(device.state(15), "it stopped as it was given an intent")
+	device.forget()
+	opened(device, "sheet", sheet=1)
+	after_back(device, device.back_swipe, depth=1, **NOTHING_OPEN)
+	race(device, _)
+
+
 # --- Fingers ------------------------------------------------------------
 
 def said_once(device, line):
@@ -1214,8 +1227,90 @@ def notices(device, _):
 		device.shell("cmd statusbar collapse")
 
 
+def ended_behind(device):
+	device.shell("input keyevent 3")
+	time.sleep(2)
+	pid = device.shell(f"pidof {device.package}").strip()
+	# It does so only once the program has been behind for a while.
+	for _ in range(15):
+		device.shell(f"am kill {device.package}")
+		time.sleep(2)
+		if device.shell(f"pidof {device.package}").strip() != pid:
+			return
+	raise NotSetUp("Android did not end it")
+
+
+# What another app hands over: each heard once, as it starts the program, while
+# it runs and after Android has ended it.
+def handed(device, _):
+	def text(words):
+		return f"-a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT {words}"
+
+	def hand(what):
+		device.shell(f"am start {what} -n {device.package}/{ACTIVITY}")
+
+	def heard():
+		return [line for line in device.said() if line.startswith("opened ")]
+
+	def only(*lines, limit=60):
+		wait_said(device, lines[-1], limit)
+		time.sleep(4)
+		expect(heard() == list(lines), f"heard {heard()}, not {list(lines)}")
+
+	def said(words):
+		return f"opened text '{words}' link '' files 0"
+
+	device.start(device.package, "", text("starting"))
+	device.mark = device.start_mark
+	only(said("starting"))
+	device.forget()
+	hand(text("running"))
+	only(said("running"))
+
+	device.forget()
+	device.shell("echo words > '/sdcard/Download/qtkit opened (1).txt'")
+	hand("-a android.intent.action.VIEW -t text/plain -d 'file:///sdcard/Download/qtkit%20opened%20(1).txt'")
+	only("opened text '' link '' files 1", "opened /storage/emulated/0/Download/qtkit opened (1).txt called "
+	     "qtkit opened (1).txt type text/plain")
+	device.shell("rm -f '/sdcard/Download/qtkit opened (1).txt'")
+
+	# The program's own are not another's to give; the next one is heard.
+	device.forget()
+	for own in (f"file:///data/data/{device.package}/files/keys", f"file:///data/user/0/{device.package}/files/keys",
+	            f"content://{device.package}.qtprovider/files/keys", f"content://0@{device.package}.qtprovider/keys"):
+		hand(f"-a android.intent.action.VIEW -t text/plain -d {own}")
+		time.sleep(1)
+	hand(text("last"))
+	only(said("last"))
+
+	# Android 9 does not say that it makes an activity again.
+	if int(device.shell("getprop ro.build.version.sdk")) < 29:
+		return
+	ended_behind(device)
+	device.forget()
+	device.shell(f"am start -W {BY_LAUNCHER} -n {device.package}/{ACTIVITY}")
+	expect(device.state(60), "it did not come back")
+	time.sleep(4)
+	expect(not heard(), f"heard again as the program is come back to: {heard()}")
+	ended_behind(device)
+	device.forget()
+	hand(text("ended"))
+	only(said("ended"))
+
+
+# A question of ours that Android takes away unanswered.
+def question_taken(device):
+	notices_afresh(device)
+	device.tap("n_taken")
+	press(device, r'resource-id="[^"]*permission_deny_button"')
+	expect(device.state(15), "the program ended")
+	expect("asked twice" in device.said(), "nothing was asked")
+
+
 def put_notices(device):
 	asks = int(device.shell("getprop ro.build.version.sdk")) >= 33
+	if asks:
+		question_taken(device)
 	notices_afresh(device)
 	if asks:
 		device.tap("n_first")
@@ -1252,6 +1347,22 @@ def put_notices(device):
 	time.sleep(1)
 	expect(device.in_front(), "the tap did not bring it forward")
 
+	# With something else of Android's over the program in its own task.
+	pid = device.shell(f"pidof {device.package}").strip()
+	device.tap("n_first")
+	wait_notices(device, one="First words", other="Other words")
+	device.tap("n_over")
+	time.sleep(4)
+	if device.in_front():
+		raise NotSetUp("Android's settings did not come over the program")
+	device.forget()
+	device.shell("cmd statusbar expand-notifications")
+	time.sleep(2)
+	touch(device, 'text="First words"')
+	wait_said(device, "notice acted one default")
+	expect(device.shell(f"pidof {device.package}").strip() == pid, "the tap started the program again")
+	expect(device.in_front(), "the tap left the settings over it")
+
 	# The shade takes what is touched while it goes up.
 	for _ in range(4):
 		device.tap("n_first")
@@ -1284,22 +1395,84 @@ def put_notices(device):
 	device.start(device.package, "--notices", BY_LAUNCHER)
 	device.tap("n_other")
 	wait_notices(device, other="Other words")
-	device.shell("input keyevent 3")
-	time.sleep(2)
-	pid = device.shell(f"pidof {device.package}").strip()
-	# It does so only once the program has been behind for a while.
-	for _ in range(15):
-		device.shell(f"am kill {device.package}")
-		time.sleep(2)
-		if device.shell(f"pidof {device.package}").strip() != pid:
-			break
-	else:
-		raise NotSetUp("Android did not end it")
+	ended_behind(device)
 	device.forget()
 	open_shade(device)
 	touch(device, 'text="Other words"')
 	wait_said(device, "notice acted other default", 60)
 	expect(device.said().count("notice acted other default") == 1, "the tap was told twice")
+
+	# Ended once more, and come back to: Android starts it by the tap's intent.
+	ended_behind(device)
+	device.forget()
+	device.shell(f"am start -W {BY_LAUNCHER} -n {device.package}/{ACTIVITY}")
+	expect(device.state(60), "it did not come back")
+	time.sleep(4)
+	expect("notice acted other default" not in device.said(), "a tap of before was told again")
+
+
+# A copied password, its time up while the notifications are pulled down over
+# the program: it can read no clipboard, and must not take that for another's.
+def secret(device, _):
+	device.tap("secret")
+	time.sleep(1.5)
+	device.tap("copied")
+	wait_said(device, "copied is 12 long")
+	device.shell("cmd statusbar expand-notifications")
+	time.sleep(9)
+	device.shell("cmd statusbar collapse")
+	time.sleep(4)
+	device.forget()
+	device.tap("copied")
+	wait_said(device, "copied is 0 long")
+
+
+# The keyboard hidden and shown again at once, by its Next (netcfgd: one time in
+# three to six the window stayed as high as the screen, under it).
+def to_and_fro(device, _):
+	device.start(device.package, "--fields")
+	device.tap_until("first", keyboard=1)
+	time.sleep(2)
+	under, gone = [], []
+	# On a machine with time to spare it was seen less.
+	device.shell("for one in 1 2 3 4 5 6; do timeout 180 sh -c 'while :; do :; done' > /dev/null 2>&1 & done")
+	for attempt in range(20):
+		device.shell("input keyevent 66")
+		time.sleep(2.5)
+		_, y, _, height = device.place("low")
+		top = top_of_keyboard(device)
+		if not top:
+			gone.append(attempt + 1)
+		elif y + height > top:
+			under.append(attempt + 1)
+	expect(not gone, f"the keyboard was gone at {gone} of 20")
+	# The other package's window is not made lower.
+	if device.package.endswith("key"):
+		expect(not under, f"the button stayed under the keyboard at {under} of 20")
+
+
+def next_field(device, _):
+	device.start(device.package, "--fields --apart")
+	device.tap_until("first", keyboard=1)
+	time.sleep(2)
+	device.shell("input keyevent 66")
+	over_keyboard(device, "second")
+
+
+# How many colours there are in a screenshot between Android's bars.
+def colours(device):
+	raw = subprocess.run(device.adb_command + ["exec-out", "screencap"], capture_output=True, timeout=60).stdout
+	expect(len(raw) >= device.width * device.height * 4, "no screenshot was taken")
+	return len({raw[at:at + 3] for at in range(16 + 4 * device.width * (device.height // 14), 4 * device.width * (device.height * 19 // 20), 4 * 7)})
+
+
+def unseen(device, _):
+	device.start(device.package, "--fields")
+	time.sleep(2)
+	expect(colours(device) > 1, "the program is in no screenshot as it is")
+	device.start(device.package, "--fields --unseen")
+	time.sleep(2)
+	expect(colours(device) == 1, "a program that asked not to be is in a screenshot")
 
 
 # --- Under a screen reader ----------------------------------------------
@@ -1418,9 +1591,9 @@ for name, case in (
 ):
 	CASES["finger/" + name] = (case, "")
 for name, case in (
-	("race", race), ("bars", bars), ("bars-kept", bars_kept("")), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh),
+	("race", race), ("race-after", race_after), ("secret", secret), ("to-and-fro", to_and_fro), ("next-field", next_field), ("unseen", unseen), ("bars", bars), ("bars-kept", bars_kept("")), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh),
 	("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("paints", paints("")), ("frozen", frozen), ("end", end), ("turned", turned),
-	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("menu-bar", menu_bar), ("keyboard-asks", keyboard_asks("")), ("notices", notices), ("pages", pages), ("ends", ends),
+	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("menu-bar", menu_bar), ("keyboard-asks", keyboard_asks("")), ("notices", notices), ("opened", handed), ("pages", pages), ("ends", ends),
 	("reader-return", reader_return), ("old-reader", old_reader),
 ):
 	CASES[name] = (case, "")

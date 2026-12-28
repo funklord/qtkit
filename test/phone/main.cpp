@@ -17,7 +17,9 @@
 #include "qtkit/qtkit_finger.h"
 #include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_notifier.h"
+#include "qtkit/qtkit_opened.h"
 #include "qtkit/qtkit_picked.h"
+#include "qtkit/qtkit_secret.h"
 #include "qtkit/qtkit_sheet.h"
 #include "qtkit/qtkit_start.h"
 #include "qtkit/qtkit_style.h"
@@ -227,6 +229,38 @@ struct keyboard_asks : QThread {
 	}
 };
 
+// Two fields one under the other and a button at the bottom, gone between by the
+// keyboard's Next, which has it hidden and shown at once.
+// `apart` in a page that scrolls, the second out of sight.
+static QWidget *fields(bool apart)
+{
+	QWidget *page = new QWidget;
+	QVBoxLayout *column = new QVBoxLayout(page);
+	QList<QLineEdit *> all;
+	for (const char *name : { "first", "second" }) {
+		QLineEdit *field = new QLineEdit;
+		field->setObjectName(name);
+		column->addWidget(field);
+		if (apart && all.isEmpty())
+			column->addSpacing(1200);
+		all << field;
+	}
+	all[1]->setEchoMode(QLineEdit::Password);
+	column->addStretch(1);
+	QPushButton *low = new QPushButton("Low");
+	say_clicks(low, "low");
+	column->addWidget(low);
+	for (int at = 0; at < 2; ++at)
+		QObject::connect(all[at], &QLineEdit::returnPressed, page, [all, at] { all[1 - at]->setFocus(Qt::TabFocusReason); });
+	if (apart) {
+		QScrollArea *area = new QScrollArea;
+		area->setWidgetResizable(true);
+		area->setWidget(page);
+		return area;
+	}
+	return page;
+}
+
 // Its own notifications, in place of most of the page: a button for each thing
 // done to them.
 static QWidget *notices(QApplication &app)
@@ -258,6 +292,28 @@ static QWidget *notices(QApplication &app)
 		notifier->show("other", low);
 	});
 	add("n_down", [notifier] { notifier->withdraw("one"); });
+	// Android's file chooser, in the program's own task and over it.
+	add("n_over", [] {
+		const QJniObject intent("android/content/Intent", "(Ljava/lang/String;)V",
+		                        QJniObject::fromString("android.intent.action.OPEN_DOCUMENT").object<jstring>());
+		intent.callObjectMethod("setType", "(Ljava/lang/String;)Landroid/content/Intent;",
+		                        QJniObject::fromString("*/*").object<jstring>());
+		QJniObject(QNativeInterface::QAndroidApplication::context())
+		    .callMethod<void>("startActivity", "(Landroid/content/Intent;)V", intent.object());
+	});
+	// The question asked by somebody else a moment before, which has Android
+	// take the notifier's away at once.
+	add("n_taken", [notifier] {
+		QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] {
+			QJniEnvironment env;
+			const jobjectArray names = env->NewObjectArray(1, env->FindClass("java/lang/String"),
+			    QJniObject::fromString("android.permission.POST_NOTIFICATIONS").object());
+			QJniObject(QNativeInterface::QAndroidApplication::context())
+			    .callMethod<void>("requestPermissions", "([Ljava/lang/String;I)V", names, jint(77));
+		}).waitForFinished();
+		notifier->show("one", "First words", "the body");
+		SAY("asked twice");
+	});
 	QTimer *tell = new QTimer(page);
 	QObject::connect(tell, &QTimer::timeout, page, [page] {
 		for (QPushButton *button : page->findChildren<QPushButton *>())
@@ -410,6 +466,11 @@ int main(int argc, char **argv)
 	}
 	l->addWidget(choice);
 	QObject::connect(choice, &QComboBox::currentTextChanged, [](const QString &t) { SAY("choice is %s", qPrintable(t)); });
+	QHBoxLayout *secrets = new QHBoxLayout;
+	l->addLayout(secrets);
+	QObject::connect(button("secret", secrets), &QPushButton::clicked, [] { qtkit_copy_secret("hidden words", 6000); });
+	QObject::connect(button("copied", secrets), &QPushButton::clicked,
+	                 [] { SAY("copied is %d long", int(QGuiApplication::clipboard()->text().size())); });
 	QListWidget *list = new QListWidget;
 	list->setObjectName("list");
 	list->setFixedHeight(240);
@@ -453,6 +514,10 @@ int main(int argc, char **argv)
 		QLoggingCategory::setFilterRules("qtkit.finger.debug=true\nqt.widgets.scroller.debug=true");
 		qtkit_set_touch(true);
 		window.setCentralWidget(long_table());
+	} else if (app.arguments().contains("--fields")) {
+		window.setCentralWidget(fields(app.arguments().contains("--apart")));
+		if (app.arguments().contains("--unseen"))
+			qtkit_keep_from_pictures(true);
 	} else if (app.arguments().contains("--to-read") || app.arguments().contains("--in-steps")) {
 		QWidget *instead = app.arguments().contains("--to-read") ? to_read() : in_steps();
 		window.setCentralWidget(instead);
@@ -474,6 +539,11 @@ int main(int argc, char **argv)
 		QMenu *m = fill(new QMenu(&window));
 		m->setAttribute(Qt::WA_DeleteOnClose);
 		m->popup(window.mapToGlobal(QPoint(60, 300)));
+	});
+	qtkit_on_opened(&window, [](const qtkit_opened &given) {
+		SAY("opened text '%s' link '%s' files %d", qPrintable(given.text), qPrintable(given.link), int(given.files.size()));
+		for (const qtkit_opened_file &file : given.files)
+			SAY("opened %s called %s type %s", qPrintable(file.address), qPrintable(file.name), qPrintable(file.type));
 	});
 	QObject::connect(&back, &qtkit_back_key::leaving, [] { SAY("leaving"); });
 	app.installEventFilter(&watch); // after Back's, so asked first
@@ -503,7 +573,8 @@ int main(int argc, char **argv)
 		for (QWidget *w : all) {
 			static const QStringList told = { "qmenu", "sheet", "dialog", "deeper", "left", "right", "p1", "p2", "p3",
 				                          "sheetcombo", "plaincombo", "choice", "list", "field", "read", "pick", "qtkit_sheet_list",
-				                          "reader", "few", "name", "next", "people", "add", "long", "longbar" };
+				                          "reader", "few", "name", "next", "people", "add", "long", "longbar",
+				                          "first", "second", "low", "secret", "copied" };
 			if (told.contains(w->objectName()))
 				where(w);
 		}

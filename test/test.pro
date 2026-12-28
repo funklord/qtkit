@@ -41,6 +41,7 @@ SOURCES += \
 	list_checks.cpp \
 	main.cpp \
 	notifier_checks.cpp \
+	opened_checks.cpp \
 	page_checks.cpp \
 	plain_checks.cpp \
 	sheet_checks.cpp \

@@ -141,6 +141,22 @@ gone when nothing is coming.
 **A file picked on Android** opens whatever its name; Qt fails at one with
 brackets, and saved it empty.
 
+**What another Android app hands over**, by "Open with" or by sharing, comes to
+`qtkit_on_opened(&window, ...)`: files with the names the person knows them by, a
+link or a text, each once, also the one that started the program, and not again
+where Android ends the program and starts it anew. The program's own files,
+which any app could name to it, are refused. Which kinds are offered to it is in
+the program's manifest: in its activity, `android:launchMode="singleTask"`, since
+with Qt's `singleTop` an app that shares starts a second one, for which Qt ends
+the program and loses what was shared; and an `<intent-filter>` with the category
+`android.intent.category.DEFAULT` for each of
+
+- `android.intent.action.VIEW`, with `<data android:scheme="content"
+  android:mimeType="audio/*"/>` for files, or `<data android:scheme="magnet"/>` and
+  the category `BROWSABLE` for links;
+- `android.intent.action.SEND`, and `SEND_MULTIPLE` for several at once, with
+  `<data android:mimeType="text/plain"/>` or the types it takes.
+
 **A file dialog that opens no file**: Qt's own reads the start of every file in the
 folder that it cannot tell by its name, which takes minutes far away and costs a
 program the locks on its own database.

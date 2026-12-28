@@ -34,7 +34,8 @@ android: QT += core-private gui-private
 # from it what the program's own has not.
 android {
 	qtkit_java.files = $$QTKIT_ROOT/android/qtkit_back.java \
-		$$QTKIT_ROOT/android/qtkit_notifier.java
+		$$QTKIT_ROOT/android/qtkit_notifier.java \
+		$$QTKIT_ROOT/android/qtkit_opened.java
 	qtkit_java.path = /java/se/vibes/qtkit
 	qtkit_qt_java.files = $$QTKIT_ROOT/android/qtkit_activity.java
 	qtkit_qt_java.path = /java/org/qtproject/qt/android
@@ -70,6 +71,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_navigation.cpp \
 	$$QTKIT_ROOT/src/qtkit_notice.cpp \
 	$$QTKIT_ROOT/src/qtkit_notifier.cpp \
+	$$QTKIT_ROOT/src/qtkit_opened.cpp \
 	$$QTKIT_ROOT/src/qtkit_picked.cpp \
 	$$QTKIT_ROOT/src/qtkit_plain.cpp \
 	$$QTKIT_ROOT/src/qtkit_refill.cpp \
@@ -89,6 +91,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_wrapping_label.cpp
 
 HEADERS += \
+	$$QTKIT_ROOT/src/qtkit_handed.h \
 	$$QTKIT_ROOT/src/qtkit_once.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_activity.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_android_notifier.h \
@@ -114,6 +117,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_navigation.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_notice.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_notifier.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_opened.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_picked.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_plain.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_refill.h \

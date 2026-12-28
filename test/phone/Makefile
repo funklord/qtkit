@@ -23,22 +23,23 @@ include tool/android.mk
 PHONE_APKS = $(ANDROID_BUILD_DIR)/android-build/qtkit_phone_callback.apk \
              $(KEY_DIR)/android-build/qtkit_phone_key.apk
 
-# Qt's own manifest, asking to go on behind and to show notifications, which it
-# does not by itself; and for `key` with two lines said otherwise. All are looked for, since a template
+# Qt's own manifest, asking to go on behind, to show notifications and to be handed
+# files and text, which it does not by itself; and for `key` with two lines said otherwise. All are looked for, since a template
 # that has lost one would test the same thing twice.
 ON_BEHIND = s|^\( *\)</activity>|<meta-data android:name="android.app.background_running" android:value="true"/>\n&|
+HANDED = s|</activity>|<intent-filter><action android:name="android.intent.action.VIEW"/><category android:name="android.intent.category.DEFAULT"/><data android:scheme="file"/><data android:scheme="content"/><data android:mimeType="*/*"/></intent-filter>\n<intent-filter><action android:name="android.intent.action.SEND"/><action android:name="android.intent.action.SEND_MULTIPLE"/><category android:name="android.intent.category.DEFAULT"/><data android:mimeType="*/*"/></intent-filter>\n&|
 NOTIFY = s|^ *<!-- %%INSERT_PERMISSIONS -->|<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n&|
 $(ANDROID_BUILD_DIR)/package/AndroidManifest.xml: $(ANDROID_BUILD_DIR)/kit.source test/phone/Makefile
 	mkdir -p $(@D)
-	sed -e '$(ON_BEHIND)' -e '$(NOTIFY)' $(QT_ANDROID_ROOT)/src/android/templates/AndroidManifest.xml > $@
-	@grep -q background_running $@ && grep -q POST_NOTIFICATIONS $@ || \
+	sed -e '$(ON_BEHIND)' -e '$(NOTIFY)' -e '$(HANDED)' $(QT_ANDROID_ROOT)/src/android/templates/AndroidManifest.xml > $@
+	@grep -q background_running $@ && grep -q POST_NOTIFICATIONS $@ && grep -q SEND_MULTIPLE $@ || \
 		{ echo "phone: Qt's manifest template is not as this expects" >&2; rm -f $@; exit 1; }
 $(KEY_DIR)/package/AndroidManifest.xml: $(KEY_DIR)/kit.source test/phone/Makefile
 	mkdir -p $(@D)
-	sed -e '$(ON_BEHIND)' -e '$(NOTIFY)' -e 's/enableOnBackInvokedCallback="true"/enableOnBackInvokedCallback="false"/' \
+	sed -e '$(ON_BEHIND)' -e '$(NOTIFY)' -e '$(HANDED)' -e 's/enableOnBackInvokedCallback="true"/enableOnBackInvokedCallback="false"/' \
 	    -e 's/android:launchMode="singleTop"/& android:windowSoftInputMode="adjustResize"/' \
 	    $(QT_ANDROID_ROOT)/src/android/templates/AndroidManifest.xml > $@
-	@grep -q background_running $@ && grep -q POST_NOTIFICATIONS $@ && grep -q 'Callback="false"' $@ && grep -q adjustResize $@ || \
+	@grep -q background_running $@ && grep -q POST_NOTIFICATIONS $@ && grep -q SEND_MULTIPLE $@ && grep -q 'Callback="false"' $@ && grep -q adjustResize $@ || \
 		{ echo "phone: Qt's manifest template is not as this expects" >&2; rm -f $@; exit 1; }
 
 $(ANDROID_BUILD_DIR)/Makefile $(KEY_DIR)/Makefile: %/Makefile: test/phone/phone.pro qtkit.pri %/kit.source

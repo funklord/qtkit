@@ -1341,6 +1341,56 @@ name with a "%" in it; they are undone only where it does not answer.
 What a program does with the file is its own: fuzznet's copy for a node that
 cannot open the name itself, and its Open and Share.
 
+## Handed over {#handed-over}
+
+Status: settled 2026-12-28
+Decides: handed-over
+
+`include/qtkit/qtkit_opened.h` with `android/qtkit_opened.java`: what another app
+gives this one, by VIEW, SEND or SEND_MULTIPLE. Four copies were read: hydra's
+`HydraIntents.java`, snurra's `snurra_opened.java` with `app/opened.cpp`,
+fuzzypickles' `ShareTarget` in `DaemonService.java`, and beerssh's
+`platform_android.cpp`.
+
+| Part | Taken from | Why, and what the others did |
+|---|---|---|
+| None heard where the program is opened from the recent ones | hydra | Android gives the task's first intent again; the others opened it again |
+| Several that come during the start wait in turn | hydra | four links were one tab, each in the place of the one before |
+| None heard where the activity is made again after Android ended the program | new | the mark each took off the intent, or none, was on the copy in the process and gone with it |
+| The path where there is one that can be read | snurra | it keeps what it knows of a tune by its path |
+| That path from Android's own two providers alone, and with the right to read | new | snurra asked every provider, and one may name any file |
+| The name from the provider | snurra, fuzzypickles | by `qtkit_picked_name()`; beerssh had none |
+| No folder in the name | fuzzypickles | "../x" from a provider; its 200 bytes to a name are for whoever copies |
+| Several files, text that is styled, an own provider refused with a user's number before it | fuzzypickles | the others took one stream, and what any app named |
+| An own file refused by where it is | fuzzypickles, narrowed | it refuses every `file:`; snurra gave every one, and some file managers still send them |
+| The intent not kept from other listeners | snurra | beerssh ended the round with it |
+
+**An activity made again is known by its saved state**, which Android gives to it
+and never to a new one. Nothing else tells: the intent is the same, and one text
+shared twice is two. Qt's activity does not pass it on, and by the time the
+program's library is loaded, inside `onCreate`, the first callback has been; so
+it is taken from `onActivityPostCreated`, which is Android 10's. The intent
+itself is left as it was. A remembered hash with its time was the other way, and
+takes the second of two equal shares for the first.
+
+**What remains**:
+
+- On Android 9 a hand-over is heard again when Android has ended the program.
+- One that came and was not heard yet as the program ended is lost.
+- With `singleTop`, Qt's own manifest, a share from another app's task makes a
+  second activity, and Qt then ends the program and starts it with nothing
+  (`restartApplication()`). It is said in the log; the README names `singleTask`.
+- An app without the right to the shared storage can name a file in it by
+  `file:`, and a program that has the right opens it. So a file is a suggestion:
+  one that is sent on is shown to the person first.
+- The name and the type are asked of the other app on Qt's thread, which stands
+  still if that app does. On Android's it would be "not responding".
+
+Copying is the program's own, as is what it says of a file that cannot be read.
+`make test` has the waiting and whose a path is; `make test-phone`, `opened`,
+the rest (Android 16). Not tried: several at once, a `content:` address of another
+app's, a start from the recent programs.
+
 ## Android's pages {#android-page}
 
 Status: settled 2026-12-25
@@ -1741,10 +1791,10 @@ Reported by the trees since 2026-12-11. What holds each back:
 Status: open
 Decides: qtkit-adoption
 
-On 2026-12-20, read from each tree's gitlink, all twelve as `qtkit/` at the
-root: fuzzypickles, hull, snurra and beerssh at `5edc8eb`, hydra and situ at
-`7c89e1a`, dirigent at `af0c0ba`, netcfgd and bbq-predictor at `849f629`,
-diskcfgd at `1d0610f`, qtview at `d0f42df`, fuzznet at `c56e232`. beerssh has
+On 2026-12-28, read from each tree's gitlink, all twelve as `qtkit/` at the
+root: fuzzypickles, hull, snurra, hydra and dirigent at `e6a7931`, beerssh at
+`8668e03`, netcfgd at `dacd05e`, fuzznet and diskcfgd at `2a46540`,
+bbq-predictor at `52cc439`, situ at `0b626f1`, qtview at `d0f42df`. beerssh has
 its menus in the window only while a screen reader runs. No tree includes the old header names any more (*Every file is named*,
 above). qtkit's remote is
 `funklord/qtkit`.

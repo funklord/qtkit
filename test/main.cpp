@@ -14,6 +14,7 @@
 #include "label_checks.h"
 #include "list_checks.h"
 #include "notifier_checks.h"
+#include "opened_checks.h"
 #include "page_checks.h"
 #include "plain_checks.h"
 #include "sheet_checks.h"
@@ -1062,6 +1063,7 @@ int main(int argc, char **argv)
 	test_fit();
 	test_field();
 	test_finger();
+	test_opened();
 	test_page();
 	test_back(application);
 	test_sheet(application);
