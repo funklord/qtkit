@@ -575,6 +575,21 @@ void test_make_way()
 	QTest::qWait(10);
 	check(!heading.isVisible(), "before a field is gone to");
 	keyboard(false);
+	// As since Qt 6.9: the window as high, and the keyboard's part kept clear of.
+	window.setContentsMargins(0, 0, 0, screen.height() / 2);
+	QTest::qWait(10);
+	check(!heading.isVisible() && window.height() == screen.height(), "with the keyboard's room as a margin of the window too");
+	window.setContentsMargins(0, 0, 0, 0);
+	QTest::qWait(10);
+	check(heading.isVisible(), "and back");
+	// Android's half of a screen, with no keyboard.
+	window.resize(380, screen.height() / 2);
+	QTest::qWait(10);
+	check(heading.isVisible(), "a window that is as low with no keyboard keeps it");
+	window.resize(380, screen.height() / 4);
+	QTest::qWait(10);
+	check(!heading.isVisible(), "and not with one");
+	keyboard(false);
 	qtkit_set_in_window(false);
 }
 

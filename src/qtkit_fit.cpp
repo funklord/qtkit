@@ -18,6 +18,7 @@
 #include <QGuiApplication>
 #include <QHeaderView>
 #include <QHelpEvent>
+#include <QInputMethod>
 #include <QLoggingCategory>
 #include <QMessageBox>
 #include <QPainter>
@@ -737,12 +738,37 @@ protected:
 		if (watched == m_part && (event->type() == QEvent::Show || event->type() == QEvent::ParentChange))
 			follow();
 		// A program may have the keyboard as its layout's margin instead.
-		if (watched == m_window && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest))
+		if (watched == m_window && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest)) {
+			measure();
 			look();
+		}
 		return false;
 	}
 
 private:
+	// Since 6.9 the window is as high as before with the keyboard up, which is in
+	// the part of it that Qt has the contents keep clear of; that is told of as a
+	// resize.
+	int room() const
+	{
+		QMargins kept = m_window->contentsMargins();
+		if (const QLayout *layout = m_window->layout())
+			kept = kept | layout->contentsMargins();
+		return m_window->height() - kept.top() - kept.bottom();
+	}
+
+	// The most it has had at this width, turned or in half a screen. Not what the
+	// screen has to give, which Android says is less by the keyboard as well; that
+	// is asked for all of it where the window is turned with the keyboard up.
+	void measure()
+	{
+		if (m_window->width() != m_across) {
+			m_across = m_window->width();
+			m_full = QGuiApplication::inputMethod()->isVisible() ? m_window->screen()->geometry().height() : 0;
+		}
+		m_full = qMax(m_full, room());
+	}
+
 	void follow()
 	{
 		QWidget *window = m_part->window();
@@ -753,16 +779,13 @@ private:
 		m_window = window;
 		if (window != m_part)
 			window->installEventFilter(this);
+		m_across = -1;
+		measure();
 	}
 
 	// By the room and not by the keyboard, of which Qt's word on Android is
 	// wrong as it comes and goes.
-	bool low() const
-	{
-		const QLayout *layout = m_window->layout();
-		const int high = m_window->height() - (layout ? layout->contentsMargins().top() + layout->contentsMargins().bottom() : 0);
-		return high < m_window->screen()->availableGeometry().height() * 3 / 4;
-	}
+	bool low() const { return room() < m_full * 3 / 4; }
 
 	void look()
 	{
@@ -779,14 +802,15 @@ private:
 		if (m_part->isHidden() || !in || in != QApplication::focusWidget() || !in->testAttribute(Qt::WA_InputMethodEnabled) ||
 		    m_part->isAncestorOf(in) || !low())
 			return;
-		qCDebug(fit_log, "%s \"%s\" makes way for the keyboard, which leaves %d of the screen", m_part->metaObject()->className(),
-		        qPrintable(m_part->objectName()), m_window->height());
+		qCDebug(fit_log, "%s \"%s\" makes way for the keyboard, which leaves %d of %d", m_part->metaObject()->className(),
+		        qPrintable(m_part->objectName()), room(), m_full);
 		m_away = true;
 		m_part->hide();
 	}
 
 	QWidget *m_part;
 	QPointer<QWidget> m_window;
+	int m_across = -1, m_full = 0;
 	bool m_away = false;
 };
 

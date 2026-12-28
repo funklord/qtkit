@@ -199,6 +199,17 @@ class Device:
 		x, y, width, height = map(int, found[-1].split()[:4])
 		return x, y, width, height
 
+	def is_shown(self, name):
+		with open(self.log_path, "rb") as log:
+			log.seek(self.start_mark)
+			found = re.findall(rf"PROBE at {name} .* shown (\d)", log.read().decode(errors="replace"))
+		return bool(found) and found[-1] == "1"
+
+	def said_since_start(self):
+		with open(self.log_path, "rb") as log:
+			log.seek(self.start_mark)
+			return re.findall(r"PROBE ([^\r\n]*)", log.read().decode(errors="replace"))
+
 	def middle(self, name, down=0.5):
 		x, y, width, height = self.place(name)
 		return x + width // 2, int(y + height * down)
@@ -1208,6 +1219,9 @@ def ends(device, _):
 		raise NotSetUp("Android tells of it from 11 on")
 	pid = device.shell(f"pidof {device.package}").strip()
 	device.shell(f"run-as {device.package} kill -SEGV {pid}")
+	# Stopped by the next start while Android writes of it, it is no crash.
+	if not comes_true(lambda: not device.shell(f"pidof {device.package}").strip(), 60):
+		raise NotSetUp("it did not end of the signal")
 	time.sleep(5)
 	device.start(device.package, "")
 	device.start(device.package, "--ends")
@@ -1450,6 +1464,11 @@ def to_and_fro(device, _):
 			expect("81" in [kind[-2:] for kind in kinds], f"the keyboard is not a password's: {kinds}")
 		_, y, _, height = device.place("low")
 		top = top_of_keyboard(device)
+		# Shown when it can be, which on a machine this busy may be later.
+		end = time.time() + 6
+		while not top and time.time() < end:
+			time.sleep(1)
+			top = top_of_keyboard(device)
 		if not top:
 			gone.append(attempt + 1)
 		elif y + height > top:
@@ -1466,6 +1485,44 @@ def next_field(device, _):
 	time.sleep(2)
 	device.shell("input keyevent 66")
 	over_keyboard(device, "second")
+
+
+# A heading makes way for the keyboard and comes back; with adjustResize only, as
+# the window is no lower otherwise.
+def make_way(device, _):
+	shown = lambda: comes_true(lambda: device.is_shown("round"), 10)
+	gone = lambda: comes_true(lambda: not device.is_shown("round"), 10)
+	device.start(device.package, "--fields --round")
+	expect(shown(), "there is no heading to begin with")
+	device.tap_until("first", keyboard=1)
+	if not device.package.endswith("_key"):
+		time.sleep(2)
+		expect(device.is_shown("round"), "the heading went in a window as high as before")
+		return
+	expect(gone(), "the heading stayed over the fields")
+	device.back_key()
+	expect(shown(), "the heading did not come back with the keyboard gone")
+	device.tap_until("second", keyboard=1)
+	expect(gone(), "the heading stayed the second time")
+
+
+def hint(device, _):
+	device.start(device.package, "--fields")
+	told = lambda: [line for line in device.said_since_start() if line.startswith("a line's words")]
+	if not comes_true(lambda: bool(told()), 15):
+		raise NotSetUp("it did not say")
+	words, its = map(int, re.findall(r"\d+", told()[-1]))
+	expect(words > 100 and words // 4 < its < words * 3 // 4, f"a hint cannot be told from what is written: {told()[-1]}")
+
+
+def aside(device, back):
+	device.start(device.package, "--aside")
+	if not comes_true(lambda: "aside shown" in device.said_since_start(), 15):
+		raise NotSetUp("the dialog was not shown")
+	time.sleep(2)
+	go_back(device, back)
+	expect("aside closed" in device.said(), "Back left the dialog up")
+	expect(not device.left() and device.state(8), "and the program was left with it")
 
 
 # How many colours there are in a screenshot between Android's bars.
@@ -1590,7 +1647,7 @@ for name, case in (
 	("beside", beside),
 	("dialog-menu", two_things("d_qmenu", popup=1)),
 	("dialog-sheet", two_things("d_sheet", sheet=1)),
-	("keyboard", keyboard),
+	("keyboard", keyboard), ("aside", aside),
 	("steps", steps),
 ):
 	CASES["key/" + name] = (case, "key")
@@ -1605,7 +1662,7 @@ for name, case in (
 ):
 	CASES["finger/" + name] = (case, "")
 for name, case in (
-	("race", race), ("race-after", race_after), ("secret", secret), ("to-and-fro", to_and_fro), ("next-field", next_field), ("unseen", unseen), ("bars", bars), ("bars-kept", bars_kept("")), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh),
+	("race", race), ("race-after", race_after), ("secret", secret), ("to-and-fro", to_and_fro), ("next-field", next_field), ("make-way", make_way), ("hint", hint), ("unseen", unseen), ("bars", bars), ("bars-kept", bars_kept("")), ("sheet-bars", sheet_bars), ("text-size", text_size), ("text-fresh", text_fresh),
 	("menu-key", menu_key), ("night", night), ("display", display), ("behind", behind), ("paints", paints("")), ("frozen", frozen), ("end", end), ("turned", turned),
 	("awake", awake), ("picked", picked), ("read-out", read_out), ("dialogs", dialogs), ("menu-bar", menu_bar), ("keyboard-asks", keyboard_asks("")), ("notices", notices), ("opened", handed), ("pages", pages), ("ends", ends),
 	("reader-return", reader_return), ("old-reader", old_reader),

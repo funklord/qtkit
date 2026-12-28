@@ -760,8 +760,11 @@ The README asks for it and the log says where it is missing. diskcfgd tried it a
 left it out (2026-12-28): headers, two rows of tabs and a footer kept their height
 over a form that was squeezed to nothing. So `qtkit_make_way(part)` has a part the
 program names go while the keyboard is up for a field that is not in it, and come
-back as it goes. Known by the window being lower than three quarters of the screen,
-since Qt's word on the keyboard is wrong as it comes and goes; and for the parts
+back as it goes. Known by the window being lower than three quarters of what it has been at that
+width, since Qt's word on the keyboard is wrong as it comes and goes, and Android
+takes the keyboard off what it says the screen has too. Since Qt 6.9 the window is as
+high as before, and the keyboard in the margin its contents keep clear of: by its
+height, nothing ever went (`make-way`); and for the parts
 named alone, as a footer with the only button to go on by is not to go. Found as
 `finger/step` "failed on slow machines": it failed on a quiet one, in the
 package without it, each time.

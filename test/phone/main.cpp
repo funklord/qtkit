@@ -15,6 +15,7 @@
 #include "qtkit/qtkit_ended.h"
 #include "qtkit/qtkit_field.h"
 #include "qtkit/qtkit_finger.h"
+#include "qtkit/qtkit_fit.h"
 #include "qtkit/qtkit_list.h"
 #include "qtkit/qtkit_notifier.h"
 #include "qtkit/qtkit_opened.h"
@@ -246,6 +247,23 @@ static QWidget *fields(bool apart)
 		all << field;
 	}
 	all[1]->setEchoMode(QLineEdit::Password);
+	QTimer::singleShot(500, page, [] {
+		// How dark an empty line's hint is beside the same words written.
+		const auto darkest = [](bool written) {
+			QLineEdit line;
+			written ? line.setText("Back up now") : line.setPlaceholderText("Back up now");
+			line.setFrame(false);
+			line.resize(300, 50);
+			const QImage drawn = line.grab().toImage();
+			const int ground = qGray(drawn.pixel(drawn.width() - 3, drawn.height() / 2));
+			int most = 0;
+			for (int y = 8; y < drawn.height() - 8; ++y)
+				for (int x = 0; x < drawn.width(); ++x)
+					most = qMax(most, qAbs(qGray(drawn.pixel(x, y)) - ground));
+			return most;
+		};
+		SAY("a line's words stand out by %d, its hint %d", darkest(true), darkest(false));
+	});
 	column->addStretch(1);
 	QPushButton *low = new QPushButton("Low");
 	say_clicks(low, "low");
@@ -515,7 +533,19 @@ int main(int argc, char **argv)
 		qtkit_set_touch(true);
 		window.setCentralWidget(long_table());
 	} else if (app.arguments().contains("--fields")) {
-		window.setCentralWidget(fields(app.arguments().contains("--apart")));
+		QWidget *page = fields(app.arguments().contains("--apart"));
+		// Over them a heading, which goes as the keyboard comes.
+		if (app.arguments().contains("--round")) {
+			QWidget *both = new QWidget;
+			QVBoxLayout *rows = new QVBoxLayout(both);
+			QLabel *heading = new QLabel("What they are for");
+			heading->setObjectName("round");
+			rows->addWidget(heading);
+			rows->addWidget(page, 1);
+			qtkit_make_way(heading);
+			page = both;
+		}
+		window.setCentralWidget(page);
 		if (app.arguments().contains("--unseen"))
 			qtkit_keep_from_pictures(true);
 	} else if (app.arguments().contains("--to-read") || app.arguments().contains("--in-steps")) {
@@ -574,7 +604,7 @@ int main(int argc, char **argv)
 			static const QStringList told = { "qmenu", "sheet", "dialog", "deeper", "left", "right", "p1", "p2", "p3",
 				                          "sheetcombo", "plaincombo", "choice", "list", "field", "read", "pick", "qtkit_sheet_list",
 				                          "reader", "few", "name", "next", "people", "add", "long", "longbar",
-				                          "first", "second", "low", "secret", "copied" };
+				                          "first", "second", "low", "round", "secret", "copied" };
 			if (told.contains(w->objectName()))
 				where(w);
 		}
@@ -651,6 +681,17 @@ int main(int argc, char **argv)
 		window.showFullScreen();
 	else
 		window.showMaximized();
+	// One the program goes on beside, which Qt gives no Back of Android's.
+	if (app.arguments().contains("--aside")) {
+		QDialog *aside = new QDialog(&window);
+		aside->setWindowTitle("Beside it");
+		(new QVBoxLayout(aside))->addWidget(new QLabel("Words"));
+		QObject::connect(aside, &QDialog::rejected, [] { SAY("aside closed"); });
+		QTimer::singleShot(2000, aside, [aside] {
+			aside->show();
+			SAY("aside shown");
+		});
+	}
 	if (app.arguments().contains("--ask")) {
 		QTimer::singleShot(3000, &window, [&] {
 			// As Android's own box, which Qt has it draw by itself.
