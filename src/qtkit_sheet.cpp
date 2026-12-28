@@ -202,7 +202,8 @@ private:
 		QWidget *in = window()->focusWidget();
 		if (!in || !isAncestorOf(in))
 			return;
-		if (m_had && m_had->isVisible() && m_had->window() == window())
+		// Not isVisible(): the window may be the one that has been put away.
+		if (m_had && m_had->window() == window() && m_had->isVisibleTo(window()) && m_had->isEnabled())
 			m_had->setFocus(Qt::PopupFocusReason);
 		else
 			in->clearFocus();
@@ -240,6 +241,20 @@ private:
 	QPointF m_from;
 };
 
+// Closes what is open until `stays` says of one that it does. One closed leaves
+// the one it was over open: closed once, a list over a picker left the picker
+// standing with nobody knowing of it, and Back went past it. What a closing
+// opens is closed too, a few times over and not for ever.
+template <class kept> void close_to(kept stays)
+{
+	for (int most = 16; most > 0 && open_one && !stays(open_one.data()); --most) {
+		const QPointer<QWidget> closing = open_one;
+		closing->close();
+		if (open_one == closing)
+			open_one = nullptr;
+	}
+}
+
 sheet *new_sheet(QWidget *context)
 {
 	if (!context) {
@@ -248,14 +263,13 @@ sheet *new_sheet(QWidget *context)
 	}
 	// One at a time, but for one opened from inside what is open, which goes
 	// over it: a picker's own list closed the picker.
-	QPointer<QWidget> under;
-	if (open_one) {
-		if (open_one->isAncestorOf(context))
-			under = open_one;
-		else
-			open_one->close();
+	const QPointer<QWidget> from(context);
+	close_to([from](QWidget *open) { return !from || open->isAncestorOf(from); });
+	if (!from) {
+		qCInfo(sheet_log, "what a sheet was for went as the one before it closed; not shown");
+		return nullptr;
 	}
-	sheet *made = new sheet(context->window(), under);
+	sheet *made = new sheet(from->window(), open_one);
 	open_one = made;
 	return made;
 }
@@ -886,8 +900,10 @@ void qtkit_show_message(QWidget *context, const QString &title, const QString &t
 	sheet *made = new_sheet(context);
 	if (!made)
 		return;
-	QLabel *heading = new QLabel(title, made);
+	qtkit_wrapping_label *heading = new qtkit_wrapping_label(made);
+	heading->setObjectName(QStringLiteral("qtkit_sheet_title"));
 	heading->setTextFormat(Qt::PlainText);
+	heading->setText(title);
 	QFont bold = heading->font();
 	bold.setBold(true);
 	heading->setFont(bold);
@@ -943,8 +959,10 @@ bool qtkit_combo_sheet(QComboBox *combo)
 	// With nothing to list Qt opens nothing either.
 	if (!in_window || combo->count() <= 0)
 		return false;
-	sheet *made = new_sheet(combo);
 	const QPointer<QComboBox> still(combo);
+	sheet *made = new_sheet(combo);
+	if (!made)
+		return true;
 	auto list = std::make_shared<QPointer<row_list>>();
 	// The combo box may be filled anew under the sheet: each row is the entry it
 	// was, and not whichever has its number now.
@@ -1013,8 +1031,7 @@ QWidget *qtkit_open_sheet()
 
 void qtkit_note_open_sheet(QWidget *overlay)
 {
-	if (open_one && open_one != overlay)
-		open_one->close();
+	close_to([overlay](const QWidget *open) { return open == overlay; });
 	open_one = overlay;
 }
 

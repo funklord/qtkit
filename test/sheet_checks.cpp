@@ -12,6 +12,7 @@
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
+#include <QComboBox>
 #include <QContextMenuEvent>
 #include <QDial>
 #include <QDialog>
@@ -24,6 +25,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QPlainTextEdit>
+#include <QPointer>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScrollArea>
@@ -701,6 +703,76 @@ void test_tap_as_a_submenu_opens(QApplication &application)
 	check(chosen == 1 && !menu.isVisible(), "one on an entry of it chooses that, once");
 }
 
+// One over another, and something that has nothing to do with either.
+void test_two_open()
+{
+	QWidget window;
+	window.resize(360, 640);
+	QVBoxLayout column(&window);
+	QLineEdit field, other;
+	column.addWidget(&field);
+	column.addWidget(&other);
+	window.show();
+	window.activateWindow();
+	QTest::qWait(20);
+	field.setFocus();
+	QMenu menu;
+	menu.addAction(QStringLiteral("one"));
+	const auto stand = [&] {
+		QTest::qWait(10);
+		int there = 0;
+		for (const QWidget *each : window.findChildren<QWidget *>(QStringLiteral("qtkit_sheet")))
+			there += each->isVisible();
+		return there;
+	};
+	QPointer<QWidget> picker;
+	const auto stack = [&] {
+		qtkit_popup_menu(&menu, &field, QPoint());
+		picker = qtkit_open_sheet();
+		QComboBox *choice = new QComboBox(picker);
+		choice->addItem(QStringLiteral("two"));
+		choice->show();
+		qtkit_combo_sheet(choice);
+		return choice;
+	};
+	stack();
+	check(stand() == 2 && qtkit_open_sheet() != picker, "a list over a picker, both there");
+	qtkit_show_message(&other, QStringLiteral("News"), QStringLiteral("of something else"));
+	check(stand() == 1 && qtkit_open_sheet() && !picker, "a message from elsewhere closes both");
+	close_open();
+	QComboBox *choice = stack();
+	qtkit_show_message(choice, QStringLiteral("News"), QStringLiteral("of the picker"));
+	check(stand() == 2 && picker, "one from inside the picker closes the list alone");
+	close_open();
+	check(stand() == 1 && qtkit_open_sheet() == picker, "and with it gone the picker is known to be open");
+	close_open();
+	check(stand() == 0 && !qtkit_open_sheet(), "and is closed by the next Back");
+
+	field.setFocus();
+	qtkit_popup_menu(&menu, &field, QPoint());
+	window.hide();
+	QTest::qWait(20);
+	window.show();
+	window.activateWindow();
+	QTest::qWait(20);
+	check(window.focusWidget() == &field, "the field has the focus again in a window put away under its menu");
+	qtkit_popup_menu(&menu, &field, QPoint());
+	field.setEnabled(false);
+	close_open();
+	check(!field.hasFocus() && (!window.focusWidget() || window.focusWidget()->isEnabled()),
+	      "one that can take none is not given it");
+	field.setEnabled(true);
+
+	qtkit_show_message(&window, QStringLiteral("What it is about, said at such length that one line has no room for it at all"),
+	                   QStringLiteral("text"));
+	QTest::qWait(20);
+	const QLabel *title = window.findChild<QLabel *>(QStringLiteral("qtkit_sheet_title"));
+	check(title && title->height() > 3 * title->fontMetrics().height() / 2 &&
+	          title->height() >= title->heightForWidth(title->width()),
+	      "a long title is there whole");
+	close_open();
+}
+
 void test_sheet(QApplication &application)
 {
 	test_tap_as_a_submenu_opens(application);
@@ -740,6 +812,7 @@ void test_sheet(QApplication &application)
 	test_values();
 	test_described();
 	test_own_menus();
+	test_two_open();
 	test_after();
 	test_gone_under();
 	int activated = -1;
