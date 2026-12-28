@@ -53,6 +53,7 @@ SOURCES += \
 	$$QTKIT_ROOT/src/qtkit_awake.cpp \
 	$$QTKIT_ROOT/src/qtkit_back_key.cpp \
 	$$QTKIT_ROOT/src/qtkit_button.cpp \
+	$$QTKIT_ROOT/src/qtkit_contrast.cpp \
 	$$QTKIT_ROOT/src/qtkit_desktop_notifier.cpp \
 	$$QTKIT_ROOT/src/qtkit_ended.cpp \
 	$$QTKIT_ROOT/src/qtkit_field.cpp \
@@ -95,6 +96,7 @@ HEADERS += \
 	$$QTKIT_ROOT/include/qtkit/qtkit_awake.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_back_key.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_button.h \
+	$$QTKIT_ROOT/include/qtkit/qtkit_contrast.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_desktop_notifier.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_ended.h \
 	$$QTKIT_ROOT/include/qtkit/qtkit_field.h \

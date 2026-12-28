@@ -240,6 +240,17 @@ does (2026-12-17).
 Each was broken in turn and the suite failed: the theme setting a bare
 Fusion, the font change not followed, the box not outlined.
 
+### Readable colours {#contrast}
+
+Status: settled 2026-12-28
+Decides: contrast
+
+`include/qtkit/qtkit_contrast.h`, from snurra's `src/controls.cpp`: five trees
+work out WCAG's contrast, this one's style among them. A colour that cannot be
+read on its ground is moved, in its own hue, until it can. `qtkit_dim()` is new:
+the usual way to words that matter less is the palette's Disabled text or its
+placeholder, and Fusion's Disabled is 1.9 to 1.
+
 ## The wrapping label {#wrapping-label}
 
 Status: settled 2026-12-17

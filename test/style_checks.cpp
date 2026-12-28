@@ -1,6 +1,7 @@
 #include "style_checks.h"
 
 #include "check.h"
+#include "qtkit/qtkit_contrast.h"
 #include "qtkit/qtkit_style.h"
 #include "qtkit/qtkit_theme.h"
 
@@ -79,16 +80,6 @@ int outline(const QStyle *style, QStyle::PrimitiveElement element, bool enabled 
 	return brightest - palette.color(QPalette::Base).lightness();
 }
 
-// WCAG's contrast, 1 to 21; 4.5 is wanted for words.
-double words_read(const QColor &a, const QColor &b)
-{
-	const auto light = [](const QColor &colour) {
-		const auto part = [](double v) { return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4); };
-		return 0.2126 * part(colour.redF()) + 0.7152 * part(colour.greenF()) + 0.0722 * part(colour.blueF()) + 0.05;
-	};
-	return qMax(light(a), light(b)) / qMin(light(a), light(b));
-}
-
 // The contrast, at its middle, of a push button that is on and one that is not.
 double told_apart(const QStyle *style, const QPalette &palette)
 {
@@ -107,6 +98,27 @@ double told_apart(const QStyle *style, const QPalette &palette)
 	};
 	const double on = middle(QStyle::State_On), off = middle(QStyle::State_Raised);
 	return qMax(on, off) / qMin(on, off);
+}
+
+void test_contrast()
+{
+	check(qRound(qtkit_contrast(Qt::black, Qt::white)) == 21 && qtkit_contrast(Qt::red, Qt::red) == 1,
+	      "a contrast is WCAG's");
+	const QColor yellow(230, 210, 40);
+	const QColor on_white = qtkit_readable(yellow, Qt::white), on_black = qtkit_readable(QColor(20, 20, 90), Qt::black);
+	check(qtkit_contrast(on_white, Qt::white) >= 4.5 && qAbs(on_white.hslHue() - yellow.hslHue()) < 8 &&
+	          qtkit_contrast(on_black, Qt::black) >= 4.5 && on_black.blue() > on_black.red(),
+	      "a colour nobody could read is moved until they can, and is still that colour");
+	check(qtkit_readable(Qt::darkRed, Qt::white) == QColor(Qt::darkRed), "and one they can is left");
+	const QColor faint(0, 0, 0, 60);
+	check(qtkit_contrast(qtkit_readable(faint, Qt::white), Qt::white) >= 4.5 && qtkit_readable(faint, Qt::white).alpha() == 255,
+	      "a see-through one counts as what is seen of it");
+	QPalette dark(QColor(40, 40, 40));
+	for (const QPalette &palette : { QApplication::style()->standardPalette(), dark }) {
+		const QColor ground = palette.color(QPalette::Base), words = palette.color(QPalette::Text), dim = qtkit_dim(palette);
+		check(qtkit_contrast(dim, ground) >= 4.5 && qtkit_contrast(dim, ground) < qtkit_contrast(words, ground),
+		      "words that matter less are fainter than the rest, and can be read");
+	}
 }
 
 void test_touch(QApplication &application)
@@ -216,7 +228,7 @@ void test_palettes()
 	QPalette palette;
 	palette.setColor(QPalette::Highlight, QColor(0x49, 0x5d, 0x92));
 	palette.setColor(QPalette::HighlightedText, QColor(0x1a, 0x1b, 0x21));
-	check(words_read(Qt::white, qtkit_dark_palette().color(QPalette::Highlight)) >= 4.5,
+	check(qtkit_contrast(Qt::white, qtkit_dark_palette().color(QPalette::Highlight)) >= 4.5,
 	      "a chosen row's words read in our own dark palette");
 	qtkit_style::mend_highlighted_text(palette);
 	check(palette.color(QPalette::HighlightedText) == Qt::white, "a chosen row's words read");
@@ -310,9 +322,9 @@ void test_style(QApplication &application)
 		QPalette dark = by_qt;
 		dark.setColor(QPalette::HighlightedText, QColor(240, 240, 240));
 		installed->polish(dark);
-		check(words_read(QColor(240, 240, 240), dark.color(QPalette::Highlight)) >= 4.5, "nor is Qt's dark palette's left");
-		check(words_read(Qt::white, by_qt.color(QPalette::Highlight)) < 4.0 &&
-		          words_read(Qt::white, polished.color(QPalette::Highlight)) >= 4.5 &&
+		check(qtkit_contrast(QColor(240, 240, 240), dark.color(QPalette::Highlight)) >= 4.5, "nor is Qt's dark palette's left");
+		check(qtkit_contrast(Qt::white, by_qt.color(QPalette::Highlight)) < 4.0 &&
+		          qtkit_contrast(Qt::white, polished.color(QPalette::Highlight)) >= 4.5 &&
 		          installed->standardPalette().color(QPalette::Highlight) == polished.color(QPalette::Highlight) &&
 		          red.color(QPalette::Highlight) == Qt::red,
 		      "Qt's own blue is made to read under white, and any other left");
@@ -407,6 +419,7 @@ void test_style(QApplication &application)
 		      "a disabled icon is grey, and less faded than Qt's");
 	}
 	delete fusion;
+	test_contrast();
 	test_touch(application);
 	test_palettes();
 

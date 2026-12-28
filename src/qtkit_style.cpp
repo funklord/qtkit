@@ -2,6 +2,8 @@
 
 #include "qtkit/qtkit_style.h"
 
+#include "qtkit/qtkit_contrast.h"
+
 #include <QAbstractSpinBox>
 #include <QApplication>
 #include <QComboBox>
@@ -23,19 +25,6 @@ Q_LOGGING_CATEGORY(style_log, "qtkit.style", QtInfoMsg)
 int finger_said = -1;
 bool touch_asked = false;
 
-// WCAG's contrast of two colours, 1 to 21.
-double contrast(const QColor &a, const QColor &b)
-{
-	const auto luminance = [](const QColor &c) {
-		const auto part = [](double v) {
-			return v <= 0.04045 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-		};
-		return 0.2126 * part(c.redF()) + 0.7152 * part(c.greenF()) + 0.0722 * part(c.blueF());
-	};
-	const double x = luminance(a), y = luminance(b);
-	return (qMax(x, y) + 0.05) / (qMin(x, y) + 0.05);
-}
-
 // What a button that is on is filled with: away from its own colour, in the
 // direction with the room, until the two are told apart without looking. Not
 // the highlight, which is the desktop's and may be anything beside it.
@@ -43,13 +32,13 @@ QColor held_fill(const QColor &button)
 {
 	// Two grounds beside each other, not a word on one: less than text needs.
 	constexpr double wanted = 1.6;
-	const bool lighter = contrast(button, Qt::white) > contrast(button, Qt::black);
+	const bool lighter = qtkit_contrast(button, Qt::white) > qtkit_contrast(button, Qt::black);
 	// Fusion draws a button lighter than the palette says, so a fill that
 	// clears the palette's colour alone had not cleared the one beside it.
 	const QColor drawn = button.lighter(133);
 	QColor fill = button;
 	for (int step = 0; step < 96; ++step) {
-		if (contrast(fill, button) >= wanted && contrast(fill, drawn) >= wanted)
+		if (qtkit_contrast(fill, button) >= wanted && qtkit_contrast(fill, drawn) >= wanted)
 			break;
 		fill = lighter ? fill.lighter(105) : fill.darker(105);
 	}
@@ -407,10 +396,10 @@ void qtkit_style::mend_highlighted_text(QPalette &palette)
 {
 	for (QPalette::ColorGroup group : { QPalette::Active, QPalette::Inactive, QPalette::Disabled }) {
 		const QColor ground = palette.color(group, QPalette::Highlight);
-		if (contrast(palette.color(group, QPalette::HighlightedText), ground) >= 4.5)
+		if (qtkit_contrast(palette.color(group, QPalette::HighlightedText), ground) >= 4.5)
 			continue;
 		palette.setColor(group, QPalette::HighlightedText,
-		                 contrast(Qt::white, ground) >= contrast(Qt::black, ground) ? Qt::white : Qt::black);
+		                 qtkit_contrast(Qt::white, ground) >= qtkit_contrast(Qt::black, ground) ? Qt::white : Qt::black);
 	}
 }
 
@@ -426,7 +415,7 @@ void qtkit_style::mend_placeholder(QPalette &palette)
 		const QColor seen = QColor::fromRgbF(float(over(hint.redF(), ground.redF())),
 		                                     float(over(hint.greenF(), ground.greenF())),
 		                                     float(over(hint.blueF(), ground.blueF())));
-		if (contrast(seen, ground) >= 2.0)
+		if (qtkit_contrast(seen, ground) >= 2.0)
 			continue;
 		QColor half = palette.color(group, QPalette::Text);
 		half.setAlpha(128);
