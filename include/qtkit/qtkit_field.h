@@ -49,7 +49,8 @@ void qtkit_enter_key(QWidget *field, Qt::EnterKeyType key);
 // box or a list tapped takes the focus as the finger lifts, not as it lands:
 // with the focus the keyboard went, the form moved under the finger, and
 // nothing was pressed. And the keyboard goes when the focus leaves the text for
-// a list or a button, also where Android was still about to show it. Called
+// a list or a button, also where Android was still about to show it; from one
+// text to another it stays, where Qt has it go and come again. Called
 // once, in main(). Not by a screen reader, whose double tap is no press.
 void qtkit_commit_by_buttons(QApplication &application);
 
@@ -61,6 +62,12 @@ void qtkit_commit_by_buttons(QApplication &application);
 // spin box, and none with the property `qtkit_show_end`. insert() after setText()
 // writes at the beginning, then, unless end(false) comes between.
 void qtkit_show_beginnings(QApplication &application);
+
+// Android's keyboard comes up for a finger on a field, and not for setFocus():
+// for one the program has just given the focus, a search or a password asked for.
+// It comes once the menu or the button that asked has gone, if the field still
+// has the focus then. Nothing elsewhere.
+void qtkit_bring_keyboard(QWidget *field);
 
 // `field`, a line, an editable combo box or a page to write on, takes what is
 // typed as it is: a name, an address, a code. A phone's keyboard gives the

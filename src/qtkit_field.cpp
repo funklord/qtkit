@@ -360,6 +360,8 @@ public:
 	{
 		m_put_away.setInterval(k_put_away_ms);
 		connect(&m_put_away, &QTimer::timeout, this, &word_committer::look);
+		m_bring.setInterval(k_bring_ms);
+		connect(&m_bring, &QTimer::timeout, this, &word_committer::look_for_it);
 		connect(application, &QApplication::focusChanged, this, [this](QWidget *, QWidget *now) { focus_went(now); });
 	}
 
@@ -369,6 +371,17 @@ protected:
 		const QEvent::Type type = event->type();
 		if (type == QEvent::KeyPress)
 			m_worked.start();
+		if (type == QEvent::FocusOut && watched->isWidgetType())
+			stay_up(static_cast<QWidget *>(watched));
+		else if (type == QEvent::FocusIn && m_held) {
+			let_go_again();
+			if (m_was_up) {
+				QTimer::singleShot(0, this, [] {
+					if (takes_text())
+						QGuiApplication::inputMethod()->show();
+				});
+			}
+		}
 		if (type != QEvent::MouseButtonPress && type != QEvent::TouchBegin && type != QEvent::MouseButtonRelease)
 			return false;
 		m_worked.start();
@@ -400,6 +413,37 @@ private:
 	static constexpr int k_by_that_ms = 1000;
 	static constexpr int k_late_ms = 2000;
 	static constexpr int k_looks_gone = 3;
+	// Between two fields the keyboard stays. Qt has it hidden and shown at
+	// once, and Android did not always keep up: it was gone, or was back over a
+	// window that had not been made lower for it, in one move of three.
+	// By now the application has the next one as the one with the focus. It is
+	// asked to show itself all the same: that alone tells Android what the next
+	// one is for, and a password was else written by the keys, the suggestions
+	// and the Enter key of the field before it.
+	void stay_up(const QWidget *left)
+	{
+		QWidget *next = QApplication::focusWidget();
+		if (!qApp->autoSipEnabled() || !next || next == left || !left->testAttribute(Qt::WA_InputMethodEnabled) ||
+		    !next->testAttribute(Qt::WA_InputMethodEnabled))
+			return;
+		// A table has the attribute for a cell that could be edited, and is
+		// written in only where one is.
+		QInputMethodQueryEvent writes(Qt::ImEnabled);
+		QCoreApplication::sendEvent(next, &writes);
+		if (!writes.value(Qt::ImEnabled).toBool() || qobject_cast<QAbstractItemView *>(next))
+			return;
+		qCDebug(field_log, "the focus goes from one text to another, and the keyboard is left where it is");
+		m_held = true;
+		m_was_up = QGuiApplication::inputMethod()->isVisible();
+		qApp->setAutoSipEnabled(false);
+		// Where the next one is gone before it has heard of it.
+		QTimer::singleShot(0, this, &word_committer::let_go_again);
+	}
+	void let_go_again()
+	{
+		if (std::exchange(m_held, false))
+			qApp->setAutoSipEnabled(true);
+	}
 	static bool takes_text() { return QInputMethod::queryFocusObject(Qt::ImEnabled, QVariant()).toBool(); }
 	// For as long as it stays: on a slow phone Android called it hidden already
 	// while it was being shown, and went on to show it. Not once it has gone, as
@@ -433,7 +477,44 @@ private:
 			qCDebug(field_log, "the focus left the text for what takes none %lld ms ago; the keyboard was up yet and is asked to go",
 			        m_left.elapsed());
 	}
+	// And the other way: the Done of a last field has Qt put the keyboard away,
+	// and where the program then goes on to another field it is asked for at
+	// once. Of the two Android did the first alone, a time in two. Asked for
+	// again, unless somebody has done something since, as Back over it.
+	static constexpr int k_bring_ms = 600;
+	static constexpr int k_brings = 3;
+	void look_for_it()
+	{
+		if (!takes_text() || ++m_brought > k_brings || !m_worked.isValid() || m_worked.elapsed() < m_came.elapsed()) {
+			m_bring.stop();
+			return;
+		}
 #ifdef Q_OS_ANDROID
+		QNativeInterface::QAndroidApplication::runOnAndroidMainThread([] { return QVariant(is_up()); })
+		    .then(this, [this](const QVariant &up) {
+			// Up once is enough: gone after that, somebody put it away.
+			if (up.toBool())
+				m_bring.stop();
+			if (!m_bring.isActive() || !takes_text())
+				return;
+			qCDebug(field_log, "the text has had the focus for %lld ms and there is no keyboard; it is asked for again",
+			        m_came.elapsed());
+			QGuiApplication::inputMethod()->show();
+		});
+#endif
+	}
+#ifdef Q_OS_ANDROID
+	static bool is_up()
+	{
+		const QJniObject host = QJniObject(QNativeInterface::QAndroidApplication::context())
+		                            .callObjectMethod("getWindow", "()Landroid/view/Window;");
+		const QJniObject insets = host.isValid() ? host.callObjectMethod("getDecorView", "()Landroid/view/View;")
+		                                               .callObjectMethod("getRootWindowInsets", "()Landroid/view/WindowInsets;")
+		                                         : QJniObject();
+		return !insets.isValid() ||
+		       insets.callMethod<jboolean>("isVisible", "(I)Z",
+		                                   QJniObject::callStaticMethod<jint>("android/view/WindowInsets$Type", "ime"));
+	}
 	static bool hide_if_up()
 	{
 		const QJniObject host = QJniObject(QNativeInterface::QAndroidApplication::context())
@@ -459,6 +540,15 @@ private:
 		const bool was = std::exchange(m_text_had, takes_text());
 		if (m_text_had) {
 			m_put_away.stop();
+#ifdef Q_OS_ANDROID
+			// Below 11 it is Qt's to say whether it is up, and Qt asks otherwise.
+			if (was && m_worked.isValid() && m_worked.elapsed() < k_by_that_ms &&
+			    QNativeInterface::QAndroidApplication::sdkVersion() >= 30) {
+				m_brought = 0;
+				m_came.start();
+				m_bring.start();
+			}
+#endif
 		} else if (was && m_worked.isValid() && m_worked.elapsed() < k_by_that_ms) {
 			m_gone = 0;
 			m_asked = false;
@@ -536,10 +626,15 @@ private:
 	QPointer<QWidget> m_pressed;
 	QPointF m_from;
 	QTimer m_put_away;
+	QTimer m_bring;
 	QElapsedTimer m_worked;
 	QElapsedTimer m_left;
+	QElapsedTimer m_came;
+	int m_brought = 0;
 	int m_gone = 0; // looks in a row that found it gone
 	bool m_asked = false;
+	bool m_held = false; // Qt's own hiding, for one change of the focus
+	bool m_was_up = false;
 	bool m_text_had = false;
 	Qt::FocusPolicy m_policy = Qt::NoFocus;
 };
@@ -631,4 +726,18 @@ void qtkit_plain_typing(QWidget *field)
 	if (QComboBox *combo = qobject_cast<QComboBox *>(field); combo && combo->lineEdit())
 		qtkit_plain_typing(combo->lineEdit());
 	field->setInputMethodHints(field->inputMethodHints() | Qt::ImhNoAutoUppercase | Qt::ImhNoPredictiveText);
+}
+
+void qtkit_bring_keyboard(QWidget *field)
+{
+#ifdef Q_OS_ANDROID
+	if (!field)
+		return;
+	QTimer::singleShot(150, field, [field] {
+		if (field->hasFocus())
+			QGuiApplication::inputMethod()->show();
+	});
+#else
+	Q_UNUSED(field)
+#endif
 }

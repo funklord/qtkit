@@ -24,6 +24,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSpinBox>
+#include <QTableWidget>
 #include <QTest>
 #include <QTextCursor>
 #include <QTimer>
@@ -562,6 +563,50 @@ void test_secret()
 	check(field->echoMode() == QLineEdit::Password, "and it is hidden again");
 }
 
+// Whether Qt would have a phone's keyboard go, as a field loses the focus.
+class told_to_hide : public QLineEdit {
+public:
+	int hidden = 0, stayed = 0;
+
+protected:
+	void focusOutEvent(QFocusEvent *event) override
+	{
+		++(qApp->autoSipEnabled() ? hidden : stayed);
+		QLineEdit::focusOutEvent(event);
+	}
+};
+
+void test_keyboard_stays()
+{
+	QWidget window;
+	QVBoxLayout column(&window);
+	told_to_hide first;
+	QLineEdit second, read_only;
+	QPushButton button;
+	read_only.setReadOnly(true);
+	for (QWidget *each : QWidgetList{ &first, &second, &read_only, &button })
+		column.addWidget(each);
+	window.show();
+	window.activateWindow();
+	QTest::qWait(20);
+	first.setFocus();
+	second.setFocus();
+	check(first.stayed == 1 && first.hidden == 0 && qApp->autoSipEnabled(), "the keyboard stays from one field to the next");
+	for (QWidget *next : QWidgetList{ &read_only, &button }) {
+		first.setFocus();
+		next->setFocus();
+	}
+	check(first.stayed == 1 && first.hidden == 2, "and goes where nothing is written");
+	QTableWidget table(2, 2);
+	table.setItem(0, 0, new QTableWidgetItem(QStringLiteral("cell")));
+	column.addWidget(&table);
+	table.setCurrentCell(0, 0);
+	QTest::qWait(20);
+	first.setFocus();
+	table.setFocus();
+	check(first.stayed == 1 && first.hidden == 3, "as in a table whose cells could be edited");
+}
+
 void test_commit_by_buttons()
 {
 	qtkit_set_finger(1);
@@ -596,6 +641,7 @@ void test_commit_by_buttons()
 	check(put_away_later(false, true, keys_do::come_again) == 1, "but not one that comes for something else later");
 	check(put_away_later(false, false) == 0, "and where nobody pressed anything of Qt's, as in a web page, one up is let be");
 #endif
+	test_keyboard_stays();
 	qtkit_set_finger(-1);
 }
 

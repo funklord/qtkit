@@ -1470,7 +1470,15 @@ Decides: fields
   Android while it was being shown; and by Qt, whose word for it is wrong after
   a hide that Android refuses, so Android's insets are what is asked. That way is what `make test-phone`, `finger/step`, makes;
   fuzzypickles' own steps were not run here. fuzzypickles had met the same
-  leaving a conversation, and asked again after 150 ms. Only within a second of
+  leaving a conversation, and asked again after 150 ms. **Between two fields it
+  stays** (netcfgd, 2026-12-28): `QWidget::focusOutEvent()` has it go and the
+  next field has it come, and Android, asked for both at once, sometimes ended
+  with none, or with one over a window that was as high as without. Not asked to
+  go, it has nothing to get wrong (`make test-phone`, `to-and-fro`). It is asked
+  to show itself for the next all the same, as only that tells Android the field's
+  kind and its Enter key. The Done of a
+  last field is Qt's own hiding, and where a program goes on from it to another
+  field the keyboard is asked for again if it has not come 0.6 s later. Only within a second of
   a press or a key that Qt has seen: hydra's web page is Android's own and brings
   the keyboard up for itself, and Qt's asking puts that away too. Not taken: the button
   standing in for a list with the focus, as there is then no keyboard.
@@ -1482,6 +1490,9 @@ Decides: fields
   name offered for changing is written on from its end. Not as the focus leaves
   a line that was typed in, which hydra's address does: a picker beside a line
   puts its letters where the cursor is, and would put them first.
+- **The keyboard for a field the program gave the focus** (`qtkit_bring_keyboard`;
+  hydra's find bar, beerssh's password prompt, ours): Android brings it for a
+  finger alone.
 - **Hosts, users and codes** are typed as they are after
   `qtkit_plain_typing(field)`: netcfgd did it for every field and beerssh and
   fuzznet for some. By the field, as a message wants its capitals.
