@@ -612,6 +612,13 @@ void test_fill_combo()
 	told = 0;
 	check(qtkit_fill_combo(&combo, { one("alice", 1) }) && combo.currentIndex() == 0 && told == 1,
 	      "after it, and one that is gone is the first");
+	const auto card = [](const char *name) { return qtkit_combo_item{ QLatin1String(name) }; };
+	qtkit_fill_combo(&combo, { card("USB"), card("HDMI"), card("USB") }, 2);
+	told = 0;
+	check(qtkit_fill_combo(&combo, { card("USB"), card("HDMI"), card("USB"), card("Null") }) &&
+	          combo.currentIndex() == 2 && told == 0, "of two of one name the second stays chosen");
+	check(qtkit_fill_combo(&combo, { card("Null"), card("USB") }) && combo.currentIndex() == 1,
+	      "and the one left is, where it was one of two");
 	check(qtkit_fill_combo(&combo, { one("alice", 1) }, -1) && combo.currentIndex() == -1, "or what the program says");
 }
 

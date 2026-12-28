@@ -24,6 +24,7 @@
 #include <QTreeWidget>
 #include <QVBoxLayout>
 
+#include <algorithm>
 #include <cstdio>
 
 namespace {
@@ -232,6 +233,57 @@ void test_place()
 		}
 		check(twins.selectedItems().size() == 1 && twins.selectedItems().constFirst()->text(0) == QLatin1String("alone"),
 		      "and one moved to another branch is chosen there");
+	}
+	{
+		QListWidget same;
+		same.setSelectionMode(QAbstractItemView::ExtendedSelection);
+		const auto fill = [&](const QStringList &names) {
+			same.clear();
+			same.addItems(names);
+		};
+		const auto chosen = [&] {
+			QList<int> rows;
+			for (const QModelIndex &at : same.selectionModel()->selectedIndexes())
+				rows << at.row();
+			std::sort(rows.begin(), rows.end());
+			return rows;
+		};
+		const QStringList names{ "alice", "bob", "bob", "bob" };
+		fill(names);
+		same.setCurrentRow(2);
+		{
+			const qtkit_keep_place place(&same);
+			fill(names);
+		}
+		check(chosen() == QList<int>{ 2 } && same.currentRow() == 2, "of rows of one name in one place, the one that was chosen");
+		same.item(3)->setSelected(true);
+		{
+			const qtkit_keep_place place(&same);
+			fill(QStringList{ "zoe" } + names);
+		}
+		check(chosen() == QList<int>{ 3, 4 }, "and both of two, wherever they are now");
+		{
+			const qtkit_keep_place place(&same);
+			fill({ "alice", "bob" });
+		}
+		check(chosen().isEmpty(), "with fewer of them nobody can tell which, and none is");
+		QTreeWidget twins;
+		const auto grow = [&] {
+			twins.clear();
+			for (int i = 0; i < 3; ++i)
+				new QTreeWidgetItem(new QTreeWidgetItem(&twins, { QStringLiteral("disk") }), { QStringLiteral("part") });
+		};
+		grow();
+		twins.show();
+		twins.topLevelItem(2)->setExpanded(true);
+		twins.setCurrentItem(twins.topLevelItem(2)->child(0));
+		{
+			const qtkit_keep_place place(&twins);
+			grow();
+		}
+		check(!twins.topLevelItem(0)->isExpanded() && twins.topLevelItem(2)->isExpanded() &&
+		          twins.currentItem() == twins.topLevelItem(2)->child(0),
+		      "and so with branches, and what is in them");
 	}
 
 	QPlainTextEdit log;
@@ -491,6 +543,18 @@ void ask_menu(QWidget *on, const QPoint &at)
 	QApplication::processEvents();
 }
 
+class widget_asked : public QWidget {
+public:
+	int asked = 0;
+
+protected:
+	void contextMenuEvent(QContextMenuEvent *event) override
+	{
+		++asked;
+		event->ignore();
+	}
+};
+
 class tree_with_menu : public QTreeWidget {
 public:
 	int asked = 0;
@@ -572,6 +636,21 @@ void test_copying()
 	table.verticalHeader()->moveSection(1, 0);
 	table.selectAll();
 	check(qtkit_chosen_text(&table) == QLatin1String("2\t3\n0\t1"), "a table's rows as they were dragged");
+	table.setRowHidden(0, true);
+	check(qtkit_chosen_text(&table) == QLatin1String("2\t3"), "and none that a filter has hidden");
+	table.setRowHidden(0, false);
+	table.clearSelection();
+	table.item(1, 0)->setSelected(true);
+	table.item(0, 1)->setSelected(true);
+	check(qtkit_chosen_text(&table) == QLatin1String("2\t\n\t1"), "cells chosen askew keep their columns");
+
+	widget_asked around;
+	QVBoxLayout in(&around);
+	QListWidget *bare = new QListWidget;
+	in.addWidget(bare);
+	around.show();
+	ask_menu(bare->viewport(), QPoint(5, 5));
+	check(around.asked == 1, "what a view stands in is asked for a menu once");
 }
 
 }

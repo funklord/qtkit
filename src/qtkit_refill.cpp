@@ -118,6 +118,13 @@ bool qtkit_fill_combo(QComboBox *combo, const QList<qtkit_combo_item> &items, st
 		return false;
 	}
 	const QVariant data = combo->itemData(row);
+	const auto same_as_chosen = [&](int at) {
+		return data.isValid() ? combo->itemData(at) == data : combo->itemText(at) == chosen_text;
+	};
+	// Two sound cards of one name: which of them it is.
+	int before = 0;
+	for (int at = 0; at < row; ++at)
+		before += same_as_chosen(at);
 	{
 		const QSignalBlocker quiet(combo);
 		if (!same) {
@@ -130,7 +137,11 @@ bool qtkit_fill_combo(QComboBox *combo, const QList<qtkit_combo_item> &items, st
 		}
 		int now = chosen.value_or(was_empty && !items.isEmpty() ? 0 : -1);
 		if (!chosen && row >= 0) {
-			now = data.isValid() ? combo->findData(data) : combo->findText(chosen_text, Qt::MatchExactly | Qt::MatchCaseSensitive);
+			for (int at = 0; at < combo->count() && before >= 0; ++at)
+				if (same_as_chosen(at)) {
+					now = at;
+					--before;
+				}
 			if (now < 0 && combo->count() > 0)
 				now = 0;
 		}

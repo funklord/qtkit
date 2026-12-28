@@ -8,8 +8,10 @@
 
 #include <QHash>
 #include <QList>
+#include <QModelIndex>
 #include <QPointer>
 #include <QString>
+#include <QStringList>
 #include <QStyledItemDelegate>
 
 #include <functional>
@@ -88,7 +90,9 @@ void qtkit_still_lists(QApplication &application);
 // Copy where nothing else has a menu for it. Called once, in main().
 void qtkit_copy_from_lists(QApplication &application);
 
-// What that copies: the rows and the columns in the order they are shown.
+// What that copies: the rows and the columns in the order they are shown, and
+// none that are hidden. A cell not chosen beside one that is, is left empty. In
+// a view that copies by its own keyPressEvent(), this goes before it.
 QString qtkit_chosen_text(const QAbstractItemView *view);
 
 // A reader's place, kept while what is shown is cleared and filled again:
@@ -96,7 +100,8 @@ QString qtkit_chosen_text(const QAbstractItemView *view);
 // one, and which branches were open. Made before the refill; the destructor
 // puts it back, or restore() before. Rows are known again by the text of
 // `column`, or by what it holds under `role`, and a tree's by those of the
-// branches it is in; one no longer there is chosen no more.
+// branches it is in; one no longer there is chosen no more. Several of one
+// name in one place are told apart by their order, while they are as many.
 class qtkit_keep_place {
 public:
 	explicit qtkit_keep_place(QAbstractScrollArea *view, int column = 0, int role = Qt::DisplayRole);
@@ -113,7 +118,7 @@ private:
 		QString way, own;
 	};
 	row_name name_of(const QModelIndex &index) const;
-	QString way_to(const QString &way, const QModelIndex &index) const;
+	QStringList called(const QModelIndex &parent) const;
 	void note(const QModelIndex &parent, const QString &way);
 	void open(const QModelIndex &parent, const QString &way);
 	void find(const QModelIndex &parent, const QString &way);
@@ -129,6 +134,8 @@ private:
 	QHash<QString, QModelIndexList> m_named;
 	QHash<QString, QModelIndex> m_found;
 	QHash<QString, bool> m_open, m_open_anywhere;
+	// While name_of() is asked for row after row.
+	mutable QHash<QModelIndex, QStringList> m_called;
 	bool m_done = false;
 };
 

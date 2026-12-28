@@ -385,7 +385,9 @@ holder, 2026-12-13: "many fields can be selected but not modified or
 copied"): Qt's Ctrl+C copies the current cell alone, and nothing offers more.
 One call for every view there is or will be, netcfgd's way. New: rows of a
 tree go by their branch, where the first of two branches became one line;
-columns and dragged rows go as they are shown, hidden ones not at all; a view
+columns and dragged rows go as they are shown, hidden ones not at all (rows
+that a filter hid in a table since 2026-12-28: Qt chooses those too), and a
+cell not chosen beside one that is keeps its place; a view
 with a menu by its own event handler keeps it, which nothing else tells of;
 and where nothing can be chosen the row pointed at is copied.
 
@@ -422,6 +424,13 @@ person, was done for whoever had moved to that row.
 | Whatever ends it, looked for every 50 ms while something is owed | new | a menu, a combo box's list and a sheet each end in their own way |
 
 **A combo box filled at each look** is `qtkit_fill_combo()` (2026-12-25), from
+**Rows of one name in one place** (2026-12-28) are told apart by their order,
+as long as they are as many as before the refill: of two the second was chosen,
+and afterwards the first, for Delete to act on. With one more or fewer nobody
+can say which is which, and none is chosen; the first was, for wanting to
+choose something. `qtkit_fill_combo()` goes by the order as well, and takes the
+last there is, as a combo box shows something in any case.
+
 fuzznet's `fzn_combo_fill` and fuzzypickles' `fzp_fill_combo`. Both leave the
 same entries alone, and wait while the list is open; fuzznet's did not know of
 qtkit's sheet, which fuzzypickles shows its combo boxes in. The combo box says

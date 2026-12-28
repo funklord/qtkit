@@ -466,8 +466,9 @@ qtkit_keep_place::qtkit_keep_place(QAbstractScrollArea *view, int column, int ro
 		}
 	if (!m_current.own.isEmpty())
 		m_had.insert(m_current.own, 0);
-	if (qobject_cast<QTreeView *>(view))
+	if (qobject_cast<QTreeView *>(view) || !m_had.isEmpty())
 		note(items->rootIndex(), QString());
+	m_called.clear();
 }
 
 qtkit_keep_place::~qtkit_keep_place()
@@ -480,11 +481,25 @@ QString qtkit_keep_place::key_of(const QModelIndex &index) const
 	return index.isValid() ? index.siblingAtColumn(m_column).data(m_role).toString() : QString();
 }
 
-// A branch by the names on the way to it, as two may have the same one of their
-// own.
-QString qtkit_keep_place::way_to(const QString &way, const QModelIndex &index) const
+// What to add to `parent`'s way for each of its rows. Of several with one name
+// it says which: the second was chosen and after the refill the first was, for
+// the program to delete. And of how many, as with one more or less nobody can
+// tell which is which; then none of them is chosen.
+QStringList qtkit_keep_place::called(const QModelIndex &parent) const
 {
-	return way + QChar(0x1f) + key_of(index);
+	const QAbstractItemModel *model = static_cast<const QAbstractItemView *>(m_view.data())->model();
+	QStringList names;
+	QHash<QString, int> all, before;
+	for (int row = 0; row < model->rowCount(parent); ++row) {
+		names << key_of(model->index(row, 0, parent));
+		++all[names.constLast()];
+	}
+	for (QString &name : names) {
+		const int same = all.value(name);
+		const QString which = same > 1 ? QStringLiteral("\x1e%1/%2").arg(before[name]++).arg(same) : QString();
+		name = QChar(0x1f) + name + which;
+	}
+	return names;
 }
 
 qtkit_keep_place::row_name qtkit_keep_place::name_of(const QModelIndex &index) const
@@ -494,25 +509,28 @@ qtkit_keep_place::row_name qtkit_keep_place::name_of(const QModelIndex &index) c
 	for (QModelIndex at = index; at.isValid() && at != root; at = at.parent())
 		down.prepend(at);
 	QString way;
-	for (const QModelIndex &at : std::as_const(down))
-		way = way_to(way, at);
+	for (const QModelIndex &at : std::as_const(down)) {
+		if (!m_called.contains(at.parent()))
+			m_called.insert(at.parent(), called(at.parent()));
+		way += m_called.value(at.parent()).value(at.row());
+	}
 	return { way, key_of(index) };
 }
 
 void qtkit_keep_place::note(const QModelIndex &parent, const QString &way)
 {
-	const QTreeView *tree = static_cast<const QTreeView *>(m_view.data());
-	const QAbstractItemModel *model = tree->model();
-	for (int row = 0; row < model->rowCount(parent); ++row) {
+	const QTreeView *tree = qobject_cast<const QTreeView *>(m_view.data());
+	const QAbstractItemModel *model = static_cast<const QAbstractItemView *>(m_view.data())->model();
+	const QStringList names = called(parent);
+	for (int row = 0; row < names.size(); ++row) {
 		const QModelIndex at = model->index(row, 0, parent);
 		if (const auto had = m_had.find(key_of(at)); had != m_had.end())
 			++*had;
 		if (model->rowCount(at) == 0)
 			continue;
-		const QString here = way_to(way, at);
-		const bool open = tree->isExpanded(at);
-		if (!m_open.contains(here))
-			m_open.insert(here, open);
+		const QString here = way + names.at(row);
+		const bool open = tree && tree->isExpanded(at);
+		m_open.insert(here, open);
 		if (!m_open_anywhere.contains(key_of(at)))
 			m_open_anywhere.insert(key_of(at), open);
 		note(at, here);
@@ -523,9 +541,10 @@ void qtkit_keep_place::open(const QModelIndex &parent, const QString &way)
 {
 	QTreeView *tree = static_cast<QTreeView *>(m_view.data());
 	const QAbstractItemModel *model = tree->model();
-	for (int row = 0; row < model->rowCount(parent); ++row) {
+	const QStringList names = called(parent);
+	for (int row = 0; row < names.size(); ++row) {
 		const QModelIndex at = model->index(row, 0, parent);
-		const QString here = way_to(way, at);
+		const QString here = way + names.at(row);
 		// Under another branch now, it is known by its own name.
 		if (const auto known = m_open.constFind(here); known != m_open.cend())
 			tree->setExpanded(at, *known);
@@ -538,14 +557,13 @@ void qtkit_keep_place::open(const QModelIndex &parent, const QString &way)
 void qtkit_keep_place::find(const QModelIndex &parent, const QString &way)
 {
 	const QAbstractItemModel *model = static_cast<const QAbstractItemView *>(m_view.data())->model();
-	for (int row = 0; row < model->rowCount(parent); ++row) {
+	const QStringList names = called(parent);
+	for (int row = 0; row < names.size(); ++row) {
 		const QModelIndex at = model->index(row, 0, parent);
-		const QString own = key_of(at), here = way_to(way, at);
+		const QString own = key_of(at), here = way + names.at(row);
 		if (m_had.contains(own)) {
 			m_named[own] << at;
-			// The first holding it, where two do.
-			if (!m_found.contains(here))
-				m_found.insert(here, at);
+			m_found.insert(here, at);
 		}
 		find(at, here);
 	}
@@ -629,19 +647,30 @@ QString text_of(const QAbstractItemView *view, const QModelIndexList &cells)
 	const QHeaderView *columns = columns_of(view);
 	const QTableView *table = qobject_cast<const QTableView *>(view);
 	QMap<QList<int>, QMap<int, QString>> rows;
+	// Of any row: a cell chosen in the second column alone went into a
+	// spreadsheet's first.
+	QMap<int, QString> places;
 	for (const QModelIndex &cell : cells) {
 		if (columns && columns->isSectionHidden(cell.column()))
+			continue;
+		// A tree and a list choose no hidden row; a table does, where its
+		// neighbours are chosen, or all.
+		if (table && table->isRowHidden(cell.row()))
 			continue;
 		QList<int> row = standing(cell);
 		// A table's rows can be dragged into another order.
 		if (table)
 			row.last() = table->verticalHeader()->visualIndex(cell.row());
-		rows[row][columns ? columns->visualIndex(cell.column()) : cell.column()] =
-		    cell.data(Qt::DisplayRole).toString();
+		const int place = columns ? columns->visualIndex(cell.column()) : cell.column();
+		rows[row][place] = cell.data(Qt::DisplayRole).toString();
+		places.insert(place, QString());
 	}
 	QStringList lines;
-	for (const QMap<int, QString> &row : std::as_const(rows))
-		lines << QStringList(row.values()).join(QLatin1Char('\t'));
+	for (const QMap<int, QString> &row : std::as_const(rows)) {
+		QMap<int, QString> whole = places;
+		whole.insert(row);
+		lines << QStringList(whole.values()).join(QLatin1Char('\t'));
+	}
 	return lines.join(QLatin1Char('\n'));
 }
 
@@ -682,7 +711,10 @@ private:
 		m_asking = true;
 		QCoreApplication::sendEvent(on, event);
 		m_asking = false;
-		if (event->isAccepted() || !view)
+		const bool taken = event->isAccepted();
+		// Or Qt asks what the view stands in once more.
+		event->accept();
+		if (taken || !view)
 			return true;
 		QString text = qtkit_chosen_text(view);
 		// A view of which nothing can be chosen has rows to copy all the same.
@@ -700,7 +732,6 @@ private:
 		action->setShortcut(QKeySequence::Copy);
 		connect(action, &QAction::triggered, this, [text] { copy(text); });
 		qtkit_popup_menu(menu, view, event->globalPos());
-		event->accept();
 		return true;
 	}
 
