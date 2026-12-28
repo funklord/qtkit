@@ -986,6 +986,7 @@ for it as it is made.
 | The window's callback wrapped | all four | an activity of one's own moves the home-screen icon's name |
 | Android 13's Back callback registered too | new | the four turn it off in the manifest, where a swipe is then a key. A program that says nothing has it on, and its swipes went by Qt |
 | Registered again as the window gets the focus | new | the latest is asked first: Qt registers its own each time the program comes back, and the keyboard its own as it is shown, which is to go before ours |
+| And as the program is resumed | new, 2026-12-28 | an intent to the program in front resumes it with the focus where it was, and Qt's own callback was the latest from then on: a Back as a drop-down opened could stop it for good (`race-after`) |
 | The key left alone where the callback has had it | new | the Back key comes by both |
 
 **How Java gets into a program's package**: `qtkit.pri` adds it to `INSTALLS`,

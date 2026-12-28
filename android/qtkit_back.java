@@ -1,8 +1,10 @@
 package se.vibes.qtkit;
 
 import android.app.Activity;
+import android.app.Application;
 import android.content.Context;
 import android.os.Build;
+import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.Window;
 import android.window.OnBackInvokedCallback;
@@ -70,12 +72,55 @@ public final class qtkit_back {
 				}
 			}));
 			register(activity);
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+				follow(activity);
+			}
 		});
 		return true;
 	}
 
+	/* An intent to the program in front pauses it and resumes it with the focus
+	 * where it was: Qt's was the latest again, and a Back as a drop-down opened
+	 * stopped the program for good. */
+	private static void follow(Activity activity) {
+		activity.registerActivityLifecycleCallbacks(new Application.ActivityLifecycleCallbacks() {
+			@Override
+			public void onActivityPostResumed(Activity which) {
+				register(activity);
+			}
+
+			@Override
+			public void onActivityCreated(Activity which, Bundle state) {
+			}
+
+			@Override
+			public void onActivityStarted(Activity which) {
+			}
+
+			@Override
+			public void onActivityResumed(Activity which) {
+			}
+
+			@Override
+			public void onActivityPaused(Activity which) {
+			}
+
+			@Override
+			public void onActivityStopped(Activity which) {
+			}
+
+			@Override
+			public void onActivitySaveInstanceState(Activity which, Bundle state) {
+			}
+
+			@Override
+			public void onActivityDestroyed(Activity which) {
+			}
+		});
+	}
+
 	/* The latest registered is asked first. Qt registers its own each time
-	 * the program comes back, before the window has the focus; the keyboard
+	 * the program is resumed, before the window has the focus; the keyboard
 	 * as it is shown, and so goes before this one. */
 	private static void register(Activity activity) {
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
