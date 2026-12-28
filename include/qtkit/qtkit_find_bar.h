@@ -52,6 +52,7 @@ protected:
 
 private:
 	void fit_finger();
+	void fit_count();
 	void go(bool forward);
 
 	QLineEdit *m_field;

@@ -30,7 +30,7 @@ qtkit_find_bar::qtkit_find_bar(QWidget *parent)
 	// the buttons beside it would move.
 	m_count->setObjectName(QStringLiteral("find_count"));
 	m_count->setTextFormat(Qt::PlainText);
-	m_count->setMinimumWidth(m_count->fontMetrics().horizontalAdvance(tr("No matches")) + 4);
+	fit_count();
 	row->addWidget(m_count);
 
 	m_case->setObjectName(QStringLiteral("find_case"));
@@ -90,9 +90,17 @@ void qtkit_find_bar::fit_finger()
 	}
 }
 
+// So that the buttons after it stay where they are.
+void qtkit_find_bar::fit_count()
+{
+	m_count->setMinimumWidth(m_count->fontMetrics().horizontalAdvance(tr("No matches")) + 4);
+}
+
 void qtkit_find_bar::changeEvent(QEvent *event)
 {
 	QWidget::changeEvent(event);
+	if (event->type() == QEvent::FontChange || event->type() == QEvent::StyleChange)
+		fit_count();
 	// qtkit_set_touch() says so by this one.
 	if (event->type() == QEvent::StyleChange)
 		fit_finger();
