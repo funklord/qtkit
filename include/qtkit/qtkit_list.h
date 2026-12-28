@@ -95,8 +95,8 @@ QString qtkit_chosen_text(const QAbstractItemView *view);
 // where it was scrolled, and in an item view the rows chosen, the current
 // one, and which branches were open. Made before the refill; the destructor
 // puts it back, or restore() before. Rows are known again by the text of
-// `column`, or by what it holds under `role`; one no longer there is chosen
-// no more.
+// `column`, or by what it holds under `role`, and a tree's by those of the
+// branches it is in; one no longer there is chosen no more.
 class qtkit_keep_place {
 public:
 	explicit qtkit_keep_place(QAbstractScrollArea *view, int column = 0, int role = Qt::DisplayRole);
@@ -108,16 +108,26 @@ public:
 
 private:
 	QString key_of(const QModelIndex &index) const;
+	// A row by the names on the way to it, and by its own.
+	struct row_name {
+		QString way, own;
+	};
+	row_name name_of(const QModelIndex &index) const;
 	QString way_to(const QString &way, const QModelIndex &index) const;
 	void note(const QModelIndex &parent, const QString &way);
 	void open(const QModelIndex &parent, const QString &way);
-	void find(const QModelIndex &parent, QHash<QString, QModelIndex> &found) const;
+	void find(const QModelIndex &parent, const QString &way);
+	QModelIndex now_at(const row_name &row) const;
 
 	QPointer<QAbstractScrollArea> m_view;
 	int m_column, m_role;
 	int m_down = 0, m_across = 0;
-	QString m_current;
-	QStringList m_chosen;
+	row_name m_current;
+	QList<row_name> m_chosen;
+	// How many rows had the own name of one of those, and what has it now.
+	QHash<QString, int> m_had;
+	QHash<QString, QModelIndexList> m_named;
+	QHash<QString, QModelIndex> m_found;
 	QHash<QString, bool> m_open, m_open_anywhere;
 	bool m_done = false;
 };

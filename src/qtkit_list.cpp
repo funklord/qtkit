@@ -21,6 +21,7 @@
 #include <QMenu>
 #include <QMouseEvent>
 #include <QScrollBar>
+#include <QSet>
 #include <QSignalBlocker>
 #include <QTableView>
 #include <QTimer>
@@ -454,11 +455,17 @@ qtkit_keep_place::qtkit_keep_place(QAbstractScrollArea *view, int column, int ro
 	QAbstractItemView *items = qobject_cast<QAbstractItemView *>(view);
 	if (!items || !items->model() || !items->selectionModel())
 		return;
-	m_current = key_of(items->currentIndex());
+	m_current = name_of(items->currentIndex());
 	// Rows, whatever of them was chosen: a cell's row may be elsewhere now.
+	QSet<QString> seen;
 	for (const QModelIndex &index : items->selectionModel()->selectedIndexes())
-		if (const QString key = key_of(index); !key.isEmpty() && !m_chosen.contains(key))
-			m_chosen << key;
+		if (const row_name row = name_of(index); !row.own.isEmpty() && !seen.contains(row.way)) {
+			seen << row.way;
+			m_chosen << row;
+			m_had.insert(row.own, 0);
+		}
+	if (!m_current.own.isEmpty())
+		m_had.insert(m_current.own, 0);
 	if (qobject_cast<QTreeView *>(view))
 		note(items->rootIndex(), QString());
 }
@@ -480,12 +487,26 @@ QString qtkit_keep_place::way_to(const QString &way, const QModelIndex &index) c
 	return way + QChar(0x1f) + key_of(index);
 }
 
+qtkit_keep_place::row_name qtkit_keep_place::name_of(const QModelIndex &index) const
+{
+	const QModelIndex root = static_cast<const QAbstractItemView *>(m_view.data())->rootIndex();
+	QModelIndexList down;
+	for (QModelIndex at = index; at.isValid() && at != root; at = at.parent())
+		down.prepend(at);
+	QString way;
+	for (const QModelIndex &at : std::as_const(down))
+		way = way_to(way, at);
+	return { way, key_of(index) };
+}
+
 void qtkit_keep_place::note(const QModelIndex &parent, const QString &way)
 {
 	const QTreeView *tree = static_cast<const QTreeView *>(m_view.data());
 	const QAbstractItemModel *model = tree->model();
 	for (int row = 0; row < model->rowCount(parent); ++row) {
 		const QModelIndex at = model->index(row, 0, parent);
+		if (const auto had = m_had.find(key_of(at)); had != m_had.end())
+			++*had;
 		if (model->rowCount(at) == 0)
 			continue;
 		const QString here = way_to(way, at);
@@ -514,17 +535,32 @@ void qtkit_keep_place::open(const QModelIndex &parent, const QString &way)
 	}
 }
 
-void qtkit_keep_place::find(const QModelIndex &parent, QHash<QString, QModelIndex> &found) const
+void qtkit_keep_place::find(const QModelIndex &parent, const QString &way)
 {
 	const QAbstractItemModel *model = static_cast<const QAbstractItemView *>(m_view.data())->model();
 	for (int row = 0; row < model->rowCount(parent); ++row) {
 		const QModelIndex at = model->index(row, 0, parent);
-		const QString key = key_of(at);
-		// The first holding it, where two do.
-		if (!found.contains(key))
-			found.insert(key, at);
-		find(at, found);
+		const QString own = key_of(at), here = way_to(way, at);
+		if (m_had.contains(own)) {
+			m_named[own] << at;
+			// The first holding it, where two do.
+			if (!m_found.contains(here))
+				m_found.insert(here, at);
+		}
+		find(at, here);
 	}
+}
+
+// Under another branch now, by its own name where no other has or had it: the
+// one still there of two called the same is not the one that is gone.
+QModelIndex qtkit_keep_place::now_at(const row_name &row) const
+{
+	if (row.own.isEmpty())
+		return QModelIndex();
+	if (const auto found = m_found.constFind(row.way); found != m_found.cend())
+		return *found;
+	const QModelIndexList named = m_named.value(row.own);
+	return named.size() == 1 && m_had.value(row.own) <= 1 ? named.constFirst() : QModelIndex();
 }
 
 void qtkit_keep_place::restore()
@@ -534,12 +570,11 @@ void qtkit_keep_place::restore()
 	m_done = true;
 	QAbstractItemView *items = qobject_cast<QAbstractItemView *>(m_view.data());
 	if (items && items->model() && items->selectionModel()) {
-		QHash<QString, QModelIndex> found;
-		if (!m_current.isEmpty() || !m_chosen.isEmpty())
-			find(items->rootIndex(), found);
+		if (!m_had.isEmpty())
+			find(items->rootIndex(), QString());
 		if (qobject_cast<QTreeView *>(items) && !m_open.isEmpty())
 			open(items->rootIndex(), QString());
-		if (const QModelIndex at = found.value(m_current); at.isValid() && !m_current.isEmpty()) {
+		if (const QModelIndex at = now_at(m_current); at.isValid()) {
 			// Without going to it: a tree opens whatever is folded over the
 			// row it goes to, and a branch folded over the current one opened
 			// at each refill (diskcfgd).
@@ -552,12 +587,12 @@ void qtkit_keep_place::restore()
 		    items->selectionBehavior() == QAbstractItemView::SelectRows
 		        ? QItemSelectionModel::Select | QItemSelectionModel::Rows
 		        : QItemSelectionModel::SelectionFlags(QItemSelectionModel::Select);
-		for (const QString &key : std::as_const(m_chosen)) {
-			if (const QModelIndex at = found.value(key); at.isValid())
+		for (const row_name &row : std::as_const(m_chosen)) {
+			if (const QModelIndex at = now_at(row); at.isValid())
 				items->selectionModel()->select(at, how);
 			else
 				qCDebug(list_log, "the chosen row \"%s\" is gone from %s after its refill; not chosen again",
-				        qPrintable(key), items->metaObject()->className());
+				        qPrintable(row.own), items->metaObject()->className());
 		}
 		// The bars' range is worked out with the rows, and a value past it
 		// now would be cut to the top.

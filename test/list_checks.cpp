@@ -206,6 +206,32 @@ void test_place()
 		}
 		check(!twins.topLevelItem(0)->child(0)->isExpanded() && twins.topLevelItem(1)->child(0)->isExpanded(),
 		      "of two branches of one name, the one that was open is");
+		const auto file = [&](int top) { return twins.topLevelItem(top)->child(0)->child(0); };
+		twins.setCurrentItem(file(1));
+		{
+			const qtkit_keep_place place(&twins);
+			grow();
+		}
+		check(twins.selectedItems() == QList<QTreeWidgetItem *>{ file(1) } && twins.currentItem() == file(1),
+		      "and of two rows of one name, the one that was chosen");
+		{
+			const qtkit_keep_place place(&twins);
+			grow();
+			delete file(1);
+		}
+		check(twins.selectedItems().isEmpty(), "which is not the other once it is gone");
+		file(0)->setText(0, QStringLiteral("alone"));
+		twins.setCurrentItem(file(0));
+		{
+			const qtkit_keep_place place(&twins);
+			grow();
+			file(0)->setText(0, QStringLiteral("alone"));
+			QTreeWidgetItem *moved = file(0);
+			twins.topLevelItem(0)->child(0)->removeChild(moved);
+			twins.topLevelItem(1)->child(1)->addChild(moved);
+		}
+		check(twins.selectedItems().size() == 1 && twins.selectedItems().constFirst()->text(0) == QLatin1String("alone"),
+		      "and one moved to another branch is chosen there");
 	}
 
 	QPlainTextEdit log;
